@@ -1,9 +1,9 @@
-// Accueil : bannière + recherche, catégories, produits mis en avant, nouveautés, présentation.
+// Accueil : bannière + recherche, catégories, produits mis en avant, nouveautés, contact WhatsApp.
 // Chaque bloc vide (texte non renseigné, aucun produit) est masqué.
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ArrowRight, Clock, MapPin } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { CategoryTiles } from "@/components/site/category-tiles";
 import { ProductGrid } from "@/components/site/product-card";
 import { SearchBox } from "@/components/site/search-box";
@@ -41,7 +41,6 @@ async function HomeContent() {
   ]);
   const showFeatured = settings.showFeatured && featured.length > 0;
   const showNew = settings.showNewArrivals && newest.length > 0;
-  const hasInfo = settings.aboutText || settings.address || settings.openingHours || settings.mapsEmbedUrl;
 
   return (
     <>
@@ -120,28 +119,6 @@ async function HomeContent() {
               <WhatsappIcon className="size-5" />
               Écrire sur WhatsApp
             </a>
-          </section>
-        )}
-
-        {hasInfo && (
-          <section aria-labelledby="about" className="grid gap-6 lg:grid-cols-2">
-            <div className="grid content-start gap-4">
-              <h2 id="about" className="text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Le magasin</h2>
-              {settings.aboutText && <p className="whitespace-pre-line leading-relaxed text-slate-700">{settings.aboutText}</p>}
-              <ul className="grid gap-2 text-sm text-slate-700">
-                {settings.address && <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="whitespace-pre-line">{settings.address}</span></li>}
-                {settings.openingHours && <li className="flex gap-2"><Clock className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="whitespace-pre-line">{settings.openingHours}</span></li>}
-              </ul>
-            </div>
-            {settings.mapsEmbedUrl && (
-              <iframe
-                src={settings.mapsEmbedUrl}
-                title={`Plan d'accès — ${settings.storeName}`}
-                loading="lazy"
-                referrerPolicy="no-referrer-when-downgrade"
-                className="aspect-[4/3] w-full rounded-2xl border-0 ring-1 ring-slate-200"
-              />
-            )}
           </section>
         )}
       </div>
