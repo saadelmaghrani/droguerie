@@ -4,8 +4,9 @@
 import { APIConnectionError, APIError } from "openai";
 
 export type AiErrorKind =
-  | "not_configured" // clé absente du .env
+  | "not_configured" // aucune clé (ni dans l'admin, ni dans le .env)
   | "malformed_key" // clé présente mais mal formatée (guillemets, espaces…) : jamais envoyée à OpenAI
+  | "key_unreadable" // clé enregistrée dans l'admin mais indéchiffrable (APP_ENCRYPTION_KEY changée)
   | "invalid_key" // 401 : clé fausse, supprimée ou révoquée
   | "expired_key" // 401 « expired_secret_key » : clé expirée
   | "forbidden" // 403 : pays non pris en charge, droits de la clé
@@ -22,17 +23,20 @@ export type AiErrorKind =
 
 const MANUAL = "Vous pouvez remplir la fiche manuellement.";
 const UNAVAILABLE = `L'assistant IA n'est pas disponible pour le moment. ${MANUAL} Si cela dure, contactez votre prestataire.`;
+const SETTINGS = "Paramètres › Assistant IA";
 
 /**
  * Messages AFFICHÉS dans l'admin : langage simple pour le commerçant, toujours une solution manuelle.
+ * Problème de clé : le commerçant la gère lui-même → on lui dit où la corriger (Paramètres).
  * Aucun détail technique (fichier de configuration, nom de variable, code HTTP, commande) :
  * ceux-ci sont dans TECH_HINTS, écrits uniquement dans le journal du serveur (logAiError).
  */
 export const AI_MESSAGES: Record<AiErrorKind, string> = {
-  not_configured: UNAVAILABLE,
-  malformed_key: UNAVAILABLE,
-  invalid_key: UNAVAILABLE,
-  expired_key: UNAVAILABLE,
+  not_configured: `Aucune clé API OpenAI n'est configurée. Renseignez-la dans ${SETTINGS}. ${MANUAL}`,
+  malformed_key: `La clé API OpenAI enregistrée est mal recopiée. Corrigez-la dans ${SETTINGS}. ${MANUAL}`,
+  key_unreadable: `La clé API OpenAI enregistrée ne peut plus être lue. Saisissez-la de nouveau dans ${SETTINGS}. ${MANUAL}`,
+  invalid_key: `La clé API OpenAI est refusée par OpenAI (fausse, supprimée ou désactivée). Créez une nouvelle clé sur platform.openai.com puis enregistrez-la dans ${SETTINGS}. ${MANUAL}`,
+  expired_key: `La clé API OpenAI a expiré. Créez une nouvelle clé sur platform.openai.com puis enregistrez-la dans ${SETTINGS}. ${MANUAL}`,
   forbidden: UNAVAILABLE,
   model: UNAVAILABLE,
   cutout_unavailable: UNAVAILABLE,
@@ -48,13 +52,15 @@ export const AI_MESSAGES: Record<AiErrorKind, string> = {
 
 const KEYS_URL = "https://platform.openai.com/api-keys";
 const RESTART = "puis recharger la config (npm run dev : automatique ; production : redémarrer le site)";
+const NEW_KEY = `nouvelle clé sur ${KEYS_URL}, à enregistrer dans Paramètres › Assistant IA (prioritaire) ou OPENAI_API_KEY du .env`;
 
 /** Consigne technique pour le développeur / prestataire — JOURNAL SERVEUR UNIQUEMENT, jamais affichée. */
 export const TECH_HINTS: Record<AiErrorKind, string> = {
-  not_configured: `OPENAI_API_KEY absente : l'ajouter dans le .env du serveur, ${RESTART}`,
-  malformed_key: `OPENAI_API_KEY mal formatée (guillemets, espaces, exemple, coupée) — non envoyée à OpenAI : la corriger dans le .env, ${RESTART}`,
-  invalid_key: `HTTP 401 clé refusée (fausse/supprimée/révoquée) : nouvelle clé sur ${KEYS_URL}, remplacer OPENAI_API_KEY dans le .env, ${RESTART}`,
-  expired_key: `HTTP 401 expired_secret_key : nouvelle clé sur ${KEYS_URL}, remplacer OPENAI_API_KEY dans le .env, ${RESTART}`,
+  not_configured: `Aucune clé : la saisir dans Paramètres › Assistant IA, ou OPENAI_API_KEY dans le .env ${RESTART}`,
+  malformed_key: "Clé mal formatée (guillemets, espaces, exemple, coupée) — non envoyée à OpenAI : la corriger dans Paramètres › Assistant IA (ou le .env)",
+  key_unreadable: "Clé de l'admin indéchiffrable : APP_ENCRYPTION_KEY absente ou changée depuis l'enregistrement → remettre l'ancienne valeur, ou ressaisir la clé dans Paramètres › Assistant IA",
+  invalid_key: `HTTP 401 clé refusée (fausse/supprimée/révoquée) : ${NEW_KEY}`,
+  expired_key: `HTTP 401 expired_secret_key : ${NEW_KEY}`,
   forbidden: "HTTP 403 : pays non pris en charge ou permissions insuffisantes de la clé (platform.openai.com)",
   billing: "HTTP 429 insufficient_quota : recharger le crédit (platform.openai.com › Billing)",
   spend_limit: "HTTP 429 *_spend_limit_exceeded : relever la limite (platform.openai.com › Limits)",
@@ -74,11 +80,11 @@ export function logAiError(context: string, error: AiError, keyHint?: string | n
   console.error(parts.filter(Boolean).join(" — "));
 }
 
-/** L'administrateur doit agir sur son compte OpenAI (bandeau d'alerte, pas une simple erreur passagère). */
-/** Erreurs liées à la clé elle-même (à corriger dans le .env). */
-export const KEY_ERROR_KINDS: AiErrorKind[] = ["not_configured", "malformed_key", "invalid_key", "expired_key"];
+/** Erreurs liées à la clé elle-même (à corriger dans Paramètres › Assistant IA). */
+export const KEY_ERROR_KINDS: AiErrorKind[] = ["not_configured", "malformed_key", "key_unreadable", "invalid_key", "expired_key"];
 
-export const ACCOUNT_ACTION_KINDS: AiErrorKind[] = ["not_configured", "malformed_key", "invalid_key", "expired_key", "forbidden", "billing", "spend_limit", "model", "budget"];
+/** L'administrateur doit agir sur son compte OpenAI ou sa clé (bandeau d'alerte, pas une simple erreur passagère). */
+export const ACCOUNT_ACTION_KINDS: AiErrorKind[] = ["not_configured", "malformed_key", "key_unreadable", "invalid_key", "expired_key", "forbidden", "billing", "spend_limit", "model", "budget"];
 
 export class AiError extends Error {
   constructor(

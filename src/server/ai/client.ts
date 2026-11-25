@@ -1,9 +1,10 @@
 // Configuration et client OpenAI. Côté SERVEUR uniquement : "server-only" fait échouer la
-// compilation si ce fichier est importé par un composant navigateur. La clé n'est lue que dans
-// process.env (jamais préfixée NEXT_PUBLIC_, donc jamais envoyée au navigateur).
+// compilation si ce fichier est importé par un composant navigateur. La clé (base chiffrée ou .env)
+// ne quitte jamais le serveur : le navigateur ne reçoit au plus que ses 4 derniers caractères.
 import "server-only";
 
 import OpenAI from "openai";
+import { decryptSecret } from "@/server/crypto/secret-box";
 import { AiError } from "./errors";
 import { inspectApiKey, keyHint } from "./key-check";
 
@@ -28,36 +29,74 @@ export function isAiFeatureEnabled(): boolean {
   return process.env.AI_ENABLED?.trim().toLowerCase() === "true";
 }
 
-export function isAiConfigured(): boolean {
-  return Boolean(process.env.OPENAI_API_KEY?.trim());
+export type ApiKeySource = "admin" | "env";
+
+/**
+ * Clé OpenAI à utiliser, par ordre de priorité :
+ *   1. clé saisie dans l'admin (Paramètres › Assistant IA), chiffrée en base ;
+ *   2. sinon OPENAI_API_KEY du .env (repli, ex. installation par le prestataire) ;
+ *   3. sinon aucune (key = null).
+ * `unreadable` : une clé est enregistrée mais ne peut plus être déchiffrée (APP_ENCRYPTION_KEY changée
+ * ou absente) — PAS de repli sur le .env dans ce cas : l'admin doit la saisir de nouveau.
+ * Relue à chaque appel (une requête légère) : une clé changée dans l'admin sert immédiatement.
+ */
+export type ResolvedApiKey = { key: string | null; source: ApiKeySource | null; last4: string | null; updatedAt: Date | null; unreadable: boolean };
+
+export async function resolveApiKey(): Promise<ResolvedApiKey> {
+  // Import à la demande : les tests des fonctions IA (sans base de données) peuvent importer ce module.
+  const { prisma } = await import("@/lib/prisma");
+  const row = await prisma.storeSettings.findUnique({
+    where: { id: 1 },
+    select: { openaiApiKeyEncrypted: true, openaiApiKeyLast4: true, openaiApiKeyUpdatedAt: true },
+  });
+  if (row?.openaiApiKeyEncrypted) {
+    const key = decryptSecret(row.openaiApiKeyEncrypted);
+    return { key, source: "admin", last4: row.openaiApiKeyLast4, updatedAt: row.openaiApiKeyUpdatedAt, unreadable: key === null };
+  }
+  const env = process.env.OPENAI_API_KEY?.trim();
+  return env
+    ? { key: env, source: "env", last4: env.slice(-4), updatedAt: null, unreadable: false }
+    : { key: null, source: null, last4: null, updatedAt: null, unreadable: false };
 }
 
-/** « sk-…abcd » de la clé lue en ce moment (null si absente) : pour savoir QUELLE clé a échoué. */
-export function currentKeyHint(): string | null {
-  const key = process.env.OPENAI_API_KEY?.trim();
+export async function isAiConfigured(): Promise<boolean> {
+  const { key } = await resolveApiKey();
+  return inspectApiKey(key).ok;
+}
+
+/** « sk-…abcd » de la clé utilisée en ce moment (null si absente) : pour savoir QUELLE clé a échoué. */
+export async function currentKeyHint(): Promise<string | null> {
+  const { key } = await resolveApiKey();
   return key ? keyHint(key) : null;
+}
+
+/** Client pour une clé précise, sans cache (ex. « Tester la clé » avant de l'enregistrer). */
+export function createOpenAiClient(apiKey: string): OpenAI {
+  return new OpenAI({
+    apiKey,
+    timeout: 60_000,
+    // Le SDK réessaie déjà les erreurs passagères (429 de débit, 5xx). Une seule nouvelle tentative :
+    // réessayer un crédit épuisé ne sert à rien et ralentirait le message d'erreur.
+    maxRetries: 1,
+  });
 }
 
 let client: OpenAI | null = null;
 let clientKey: string | null = null;
 
 /**
- * Client OpenAI. Lève AiError("not_configured") si la clé est absente, AiError("malformed_key") si elle
- * est visiblement mal recopiée (rien n'est alors envoyé à OpenAI). La clé est relue à chaque appel :
- * si elle change (rechargement du .env), un nouveau client est créé — aucune ancienne clé en cache.
+ * Client OpenAI avec la clé résolue ci-dessus. Lève AiError("not_configured") si aucune clé,
+ * AiError("key_unreadable") si la clé enregistrée est indéchiffrable, AiError("malformed_key") si elle est
+ * visiblement mal recopiée (rien n'est alors envoyé à OpenAI). Si la clé change, un nouveau client est créé.
  */
-export function openai(): OpenAI {
-  const check = inspectApiKey(process.env.OPENAI_API_KEY);
-  if (!check.ok) throw new AiError(check.issue === "missing" ? "not_configured" : "malformed_key", check.issue);
-  const apiKey = process.env.OPENAI_API_KEY!.trim();
+export async function openai(): Promise<OpenAI> {
+  const resolved = await resolveApiKey();
+  if (resolved.unreadable) throw new AiError("key_unreadable", "clé enregistrée dans l'admin indéchiffrable");
+  const check = inspectApiKey(resolved.key);
+  if (!check.ok) throw new AiError(check.issue === "missing" ? "not_configured" : "malformed_key", `${check.issue} (source : ${resolved.source ?? "aucune"})`);
+  const apiKey = resolved.key!.trim();
   if (!client || clientKey !== apiKey) {
-    client = new OpenAI({
-      apiKey,
-      timeout: 60_000,
-      // Le SDK réessaie déjà les erreurs passagères (429 de débit, 5xx). Une seule nouvelle tentative :
-      // réessayer un crédit épuisé ne sert à rien et ralentirait le message d'erreur.
-      maxRetries: 1,
-    });
+    client = createOpenAiClient(apiKey);
     clientKey = apiKey;
   }
   return client;

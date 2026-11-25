@@ -11,7 +11,6 @@ import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { readUploadedFile } from "@/server/media/images";
 import { attachDraftToProduct, createProductDraft, discardDraft, EXTRA_SLOTS, MAX_EXTRAS, type DraftResult } from "./draft-service";
 import { isAiFeatureEnabled } from "./client";
-import { testAiConnection } from "./product-text";
 import { cleanNotes } from "./product-text-prompt";
 
 const uuid = z.uuid();
@@ -72,9 +71,4 @@ export async function attachProductDraftAction(productId: string, draftId: strin
 export async function discardProductDraftAction(draftId: string): Promise<void> {
   await requireAdmin();
   if (uuid.safeParse(draftId).success) await discardDraft(draftId);
-}
-
-export async function testAiConnectionAction() {
-  await requireAdmin();
-  return testAiConnection();
 }

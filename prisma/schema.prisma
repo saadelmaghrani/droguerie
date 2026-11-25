@@ -152,6 +152,13 @@ model StoreSettings {
   metaPixelId      String? @map("meta_pixel_id") // chiffres uniquement
   metaPixelEnabled Boolean @default(false) @map("meta_pixel_enabled")
 
+  // Clé API OpenAI saisie par le magasin dans l'admin (prioritaire sur OPENAI_API_KEY du .env).
+  // CHIFFRÉE (AES-256-GCM, secret APP_ENCRYPTION_KEY du serveur) : jamais lisible dans la base ni
+  // dans une sauvegarde. Jamais envoyée au navigateur : seuls les 4 derniers caractères le sont.
+  openaiApiKeyEncrypted String?   @map("openai_api_key_encrypted")
+  openaiApiKeyLast4     String?   @map("openai_api_key_last4")
+  openaiApiKeyUpdatedAt DateTime? @map("openai_api_key_updated_at")
+
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("store_settings")

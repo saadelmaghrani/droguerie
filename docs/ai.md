@@ -69,17 +69,19 @@ faces jamais photographiées. Les montages et mises en scène gardent la face vi
 - Compte OpenAI **du magasin** sur https://platform.openai.com, **≠ abonnement ChatGPT** (qui ne
   donne pas accès à l'API).
 - Paiement à l'utilisation (Billing) ; fixer un plafond mensuel (Billing › Limits).
-- Clé API dans le `.env` du serveur, puis redémarrer le site.
-- **Paramètres › Assistant IA** (vu par le commerçant) : activé / désactivé / indisponible, utilisations et
-  coût estimé du mois, dernière alerte en langage simple, bouton **Tester la connexion**. Le diagnostic
-  technique est dans le journal du serveur (voir « Erreurs »).
+- Clé API : saisie par le commerçant dans **Paramètres › Assistant IA** (voir ci-dessous), ou à défaut
+  `OPENAI_API_KEY` dans le `.env` du serveur.
+- **Paramètres › Assistant IA** (vu par le commerçant) : activé / désactivé / indisponible, **clé API**
+  (masquée, saisie / remplacement / test / suppression), utilisations et coût estimé du mois, dernière alerte
+  en langage simple. Le diagnostic technique est dans le journal du serveur (voir « Erreurs »).
 
 ## Configuration (`.env`)
 
 | Variable | Rôle |
 |---|---|
 | `AI_ENABLED` | `true` = bouton « Générer avec l'IA » visible (défaut : pause) |
-| `OPENAI_API_KEY` | Clé secrète. Vide = parties OpenAI désactivées. Jamais préfixée `NEXT_PUBLIC_` |
+| `OPENAI_API_KEY` | Clé de **repli**, utilisée seulement si le magasin n'a pas enregistré la sienne dans l'admin. Jamais préfixée `NEXT_PUBLIC_` |
+| `APP_ENCRYPTION_KEY` | Secret (≥ 32 caractères, `openssl rand -base64 32`) qui chiffre la clé saisie dans l'admin. **Obligatoire** pour l'enregistrer. Ne jamais le changer ni le perdre |
 | `OPENAI_MODEL` | Modèle texte + lecture de photo (défaut `gpt-6-luna`, le plus économique) |
 | `OPENAI_IMAGE_MODEL` | Modèle des mises en scène IA optionnelles (défaut `gpt-image-2.5-sunburst`) |
 | `AI_MONTHLY_BUDGET_USD` | Plafond mensuel des dépenses IA du site (défaut 10) |
@@ -121,7 +123,31 @@ placée en fin de liste, visible. Message « Catégorie « X » créée automati
 choisit une autre catégorie ou abandonne. IA désactivée ou en échec : choix manuel inchangé ; la création
 manuelle d'une catégorie se fait toujours dans Catégories.
 
-## Clé API : provenance, contrôle et rechargement
+## Clé API gérée par le magasin (Paramètres › Assistant IA)
+
+Ordre de priorité (`resolveApiKey()`, `src/server/ai/client.ts`, relu à chaque appel — aucun redémarrage) :
+1. **clé enregistrée dans l'admin** (`store_settings.openai_api_key_encrypted`) ;
+2. sinon `OPENAI_API_KEY` du `.env` (repli) ;
+3. sinon aucune → erreur `not_configured` : « Aucune clé API OpenAI n'est configurée. Renseignez-la dans
+   Paramètres › Assistant IA… ».
+
+Clé enregistrée mais **indéchiffrable** (`APP_ENCRYPTION_KEY` changée ou absente) → erreur `key_unreadable`,
+**sans** repli sur le `.env` (sinon le magasin croirait utiliser sa clé) : il doit la ressaisir.
+
+Sécurité :
+- **chiffrée** en base (AES-256-GCM, `src/server/crypto/secret-box.ts`, testé) : illisible dans une sauvegarde
+  ou un export de la base ; le secret `APP_ENCRYPTION_KEY` n'est que dans le `.env` du serveur ;
+- **jamais renvoyée au navigateur** : la page ne reçoit que la provenance, les 4 derniers caractères
+  (`openai_api_key_last4`, affichés `••••••••abcd`) et la date ; le champ de saisie (`type="password"`) est vide ;
+- jamais écrite dans le journal (seulement `sk-…abcd`) ;
+- actions `src/server/ai/key-actions.ts` : `requireAdmin()` d'abord, format vérifié (`inspectApiKey`) avant
+  enregistrement ou test.
+
+« Tester la clé » : teste la clé **saisie** (avant de l'enregistrer) ou, champ vide, la clé en service — une
+requête de quelques jetons (coût négligeable) qui vérifie la clé ET le crédit ; message adapté à chaque cas
+(clé refusée, expirée, crédit épuisé, limite atteinte, OpenAI injoignable…).
+
+## Clé `.env` : provenance, contrôle et rechargement
 
 **D'où vient la clé ?** Next.js cherche `OPENAI_API_KEY` dans cet ordre et garde la PREMIÈRE trouvée :
 1. variable du système (exportée dans le terminal, Docker, hébergeur) ;
@@ -138,7 +164,7 @@ Règle du projet : **la clé est uniquement dans `.env`** (aucun `.env.local`, a
 - avant chaque appel : une clé mal formatée n'est PAS envoyée à OpenAI (erreur `malformed_key`) ;
 - chaque échec : `logAiError()` écrit le type, la consigne technique et l'indice `sk-…abcd` de la clé utilisée ;
 - Paramètres › Assistant IA (commerçant) : seulement « activé / désactivé / indisponible », la consommation,
-  la dernière alerte en langage simple et « Tester la connexion » — aucun détail technique ;
+  la dernière alerte en langage simple et la clé API masquée (« Tester la clé ») — aucun détail technique ;
 - les échecs liés à la clé enregistrent son indice : si la clé a été changée depuis, l'ancienne alerte n'est
   plus affichée.
 

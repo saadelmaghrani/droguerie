@@ -118,7 +118,7 @@ export async function sceneFromOpenAi(
   singleItem = true,
 ): Promise<{ png: Buffer; model: string; inputTokens: number; outputTokens: number }> {
   const model = aiImageModel();
-  const client = openai(); // lève not_configured si la clé est absente
+  const client = await openai(); // lève not_configured si aucune clé (admin ou .env)
   const input = await sharp(original).autoOrient().resize(1536, 1536, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
   const response = await client.images.edit(
     {

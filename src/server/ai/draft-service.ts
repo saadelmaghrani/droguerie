@@ -96,8 +96,9 @@ async function runPart<T>(
     return { ok: true, value: result.value };
   } catch (error) {
     const aiError = classifyOpenAiError(error);
+    const failedKeyHint = KEY_ERROR_KINDS.includes(aiError.kind) ? await currentKeyHint() : null;
     // Détail technique : journal du serveur uniquement. L'admin ne voit que aiError.message (langage simple).
-    logAiError(`Brouillon ${ctx.draftId} (${type})`, aiError, KEY_ERROR_KINDS.includes(aiError.kind) ? currentKeyHint() : null);
+    logAiError(`Brouillon ${ctx.draftId} (${type})`, aiError, failedKeyHint);
     if (aiError.kind !== "not_configured") {
       await prisma.aiGeneration.create({
         data: {
@@ -110,7 +111,7 @@ async function runPart<T>(
           model: fallbackModel,
           durationMs: Date.now() - started,
           // « [clé sk-…abcd] » : permet de savoir plus tard si l'erreur concernait la clé ACTUELLE (jamais la clé entière).
-          errorMessage: `${aiError.kind}: ${KEY_ERROR_KINDS.includes(aiError.kind) ? `[clé ${currentKeyHint() ?? "absente"}] ` : ""}${aiError.detail ?? ""}`.slice(0, 500),
+          errorMessage: `${aiError.kind}: ${KEY_ERROR_KINDS.includes(aiError.kind) ? `[clé ${failedKeyHint ?? "absente"}] ` : ""}${aiError.detail ?? ""}`.slice(0, 500),
         },
       });
     }

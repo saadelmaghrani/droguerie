@@ -263,8 +263,12 @@ export function NewProductAi({
                   <p className="flex items-start gap-1.5 text-amber-800">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                     <span>
-                      La rédaction automatique n&apos;est pas disponible pour le moment : seules les photos (fond blanc et montages) seront
-                      préparées. Écrivez le nom et la description vous-même.
+                      La rédaction automatique n&apos;est pas disponible : aucune clé API OpenAI valide n&apos;est configurée. Seules les photos
+                      (fond blanc et montages) seront préparées. Ajoutez la clé dans{" "}
+                      <Link href="/admin/parametres#ia" className="font-medium underline underline-offset-2">
+                        Paramètres › Assistant IA
+                      </Link>
+                      .
                     </span>
                   </p>
                 )}

@@ -1,27 +1,29 @@
 // Encadré « Assistant IA » des Paramètres, en langage simple pour le commerçant : état (disponible ou
-// non), consommation du mois, dernière alerte et bouton de test. Composant serveur.
-// AUCUN détail technique ici (fichier de configuration, variable, clé, code HTTP) : le diagnostic
+// non), clé API (gérée par le magasin, affichée masquée), consommation du mois, dernière alerte. Composant serveur.
+// AUCUN détail technique ici (fichier de configuration, variable, code HTTP) : le diagnostic
 // complet est écrit dans le journal du serveur (démarrage : instrumentation.ts ; erreurs : logAiError).
+// La clé elle-même ne sort JAMAIS d'ici : seuls source / 4 derniers caractères / date sont transmis.
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { aiMonthlyBudgetUsd, isAiFeatureEnabled } from "@/server/ai/client";
+import { aiMonthlyBudgetUsd, isAiFeatureEnabled, resolveApiKey } from "@/server/ai/client";
 import { AI_MESSAGES, KEY_ERROR_KINDS } from "@/server/ai/errors";
 import { inspectApiKey } from "@/server/ai/key-check";
 import { getAiUsageSummary } from "@/server/ai/product-text";
-import { AiTestButton } from "./ai-test-button";
+import { AiKeyForm } from "./ai-key-form";
 
 const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Casablanca" });
 
 export async function AiSettingsCard() {
   const enabled = isAiFeatureEnabled();
-  const check = inspectApiKey(process.env.OPENAI_API_KEY);
-  const ready = check.ok;
+  const resolved = await resolveApiKey();
+  const check = inspectApiKey(resolved.key);
+  const ready = check.ok && !resolved.unreadable;
   const usage = await getAiUsageSummary(ready);
   const lastError = usage.lastAccountError;
   // L'échec enregistré concernait une AUTRE clé que celle installée maintenant : il est réglé, on ne l'affiche plus.
   const outdated = Boolean(
-    lastError?.keyHint && check.hint && lastError.keyHint !== check.hint && KEY_ERROR_KINDS.includes(lastError.kind),
+    lastError && KEY_ERROR_KINDS.includes(lastError.kind) && (lastError.keyHint ? check.hint && lastError.keyHint !== check.hint : ready),
   );
   const budget = aiMonthlyBudgetUsd();
   const budgetUsed = budget > 0 ? Math.min(100, Math.round((usage.monthCostUsd / budget) * 100)) : 100;
@@ -46,9 +48,9 @@ export async function AiSettingsCard() {
           <p className="flex items-start gap-2 font-medium">
             <CircleX className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
             <span>
-              Assistant IA indisponible pour le moment.{" "}
+              Assistant IA indisponible : aucune clé API valide.{" "}
               <span className="font-normal text-muted-foreground">
-                Vos produits se créent et se modifient normalement à la main. Si cela dure, contactez votre prestataire.
+                Ajoutez votre clé ci-dessous. En attendant, vos produits se créent et se modifient normalement à la main.
               </span>
             </span>
           </p>
@@ -81,7 +83,14 @@ export async function AiSettingsCard() {
           </dl>
         )}
 
-        {enabled && ready && <AiTestButton />}
+        <AiKeyForm
+          status={{
+            source: resolved.source,
+            last4: resolved.last4,
+            updatedAt: resolved.updatedAt?.toISOString() ?? null,
+            unreadable: resolved.unreadable,
+          }}
+        />
 
         {enabled && (
           <details className="rounded-lg border px-3 py-2">

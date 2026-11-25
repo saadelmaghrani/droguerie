@@ -13,7 +13,7 @@ async function NewProductContent() {
   await requireAdmin();
   const categories = await listCategoryOptions();
   // Toujours un formulaire vierge (voir new-product-form.tsx) ; l'édition utilise ProductForm directement.
-  return <NewProductForm categories={categories} aiEnabled={isAiFeatureEnabled()} aiConfigured={isAiConfigured()} />;
+  return <NewProductForm categories={categories} aiEnabled={isAiFeatureEnabled()} aiConfigured={await isAiConfigured()} />;
 }
 
 export default function NewProductPage() {

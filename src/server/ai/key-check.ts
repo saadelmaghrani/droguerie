@@ -23,6 +23,17 @@ export const KEY_ISSUE_MESSAGES: Record<KeyIssue, string> = {
   too_short: "OPENAI_API_KEY est trop courte : la clé a probablement été coupée lors du copier-coller.",
 };
 
+/** Mêmes problèmes, pour le formulaire « Clé API » des Paramètres (langage simple). */
+export const KEY_ISSUE_FORM_MESSAGES: Record<KeyIssue, string> = {
+  missing: "Collez votre clé API OpenAI.",
+  placeholder: "Ce texte est un exemple, pas une vraie clé.",
+  quoted: "Retirez les guillemets autour de la clé.",
+  whitespace: "La clé contient un espace ou un retour à la ligne : recopiez-la en un seul morceau.",
+  invalid_chars: "La clé contient un caractère spécial : recopiez-la depuis platform.openai.com.",
+  bad_prefix: "Ce n'est pas une clé API OpenAI : elle doit commencer par « sk- ».",
+  too_short: "Clé trop courte : elle a probablement été coupée lors du copier-coller.",
+};
+
 const MIN_LENGTH = 40;
 // Ancré au DÉBUT de la clé : une vraie clé (aléatoire) ne doit jamais être prise pour un exemple.
 const PLACEHOLDER = /^(?:sk-)?(?:x{3,}|change|votre|your|exemple|example|remplacer|replace|todo|cle|key)|\.\.\.|…|[<>]/i;

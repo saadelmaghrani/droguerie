@@ -1,6 +1,6 @@
 import { APIConnectionError, APIError } from "openai";
 import { describe, expect, it } from "vitest";
-import { AI_MESSAGES, AiError, classifyOpenAiError, kindFromErrorFields, TECH_HINTS } from "./errors";
+import { AI_MESSAGES, AiError, classifyOpenAiError, KEY_ERROR_KINDS, kindFromErrorFields, TECH_HINTS, type AiErrorKind } from "./errors";
 import { buildProductTextPrompt, cleanNotes, estimateCostUsd, NOTES_MAX_LENGTH, parseProductTextOutput, PRODUCT_TEXT_INSTRUCTIONS, PRODUCT_TEXT_SCHEMA, resolveCategory } from "./product-text-prompt";
 
 const apiError = (status: number, code?: string, type?: string) =>
@@ -41,12 +41,16 @@ describe("classification des erreurs OpenAI", () => {
   });
   it("messages affichés à l'admin : aucun détail technique, toujours une solution", () => {
     for (const [kind, message] of Object.entries(AI_MESSAGES)) {
-      expect(message, kind).not.toMatch(/\.env|OPENAI|AI_|npm|HTTP|\b[45]\d\d\b|serveur|clé API|api-keys|MODEL/i);
+      // « clé API » et « OpenAI » sont permis : le magasin gère sa clé lui-même (Paramètres › Assistant IA).
+      // Interdits : noms de variables, fichiers, commandes, codes HTTP.
+      expect(message, kind).not.toMatch(/\.env|OPENAI_|\bAI_|npm|HTTP|\b[45]\d\d\b|serveur|api-keys|_MODEL/);
+      if (KEY_ERROR_KINDS.includes(kind as AiErrorKind)) expect(message, kind).toContain("Paramètres › Assistant IA");
       if (kind !== "no_subject") expect(message, kind).toMatch(/manuellement|à la main/);
     }
   });
   it("la consigne technique reste disponible pour le journal du serveur", () => {
     expect(TECH_HINTS.expired_key).toMatch(/OPENAI_API_KEY/);
+    expect(TECH_HINTS.key_unreadable).toMatch(/APP_ENCRYPTION_KEY/);
     expect(TECH_HINTS.cutout_unavailable).toMatch(/npm run ai:model/);
   });
 });

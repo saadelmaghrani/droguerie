@@ -4,7 +4,8 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { aiModel, currentKeyHint, openai } from "./client";
+import { aiModel, createOpenAiClient, currentKeyHint, openai } from "./client";
+import { keyHint as hintOf } from "./key-check";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, logAiError } from "./errors";
 import {
   buildProductTextPrompt,
@@ -27,7 +28,7 @@ export async function generateProductText(
   categories: readonly CategoryOption[] = [],
 ): Promise<{ suggestion: ProductTextSuggestion; model: string; inputTokens: number; outputTokens: number }> {
   const model = aiModel();
-  const response = await openai().responses.create({
+  const response = await (await openai()).responses.create({
     model,
     instructions: PRODUCT_TEXT_INSTRUCTIONS,
     input: [
@@ -53,14 +54,18 @@ export async function generateProductText(
   return { suggestion, model, inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
 }
 
-/** Appel minimal pour vérifier la clé ET le crédit (une requête de quelques jetons, coût négligeable). */
-export async function testAiConnection(): Promise<
+/**
+ * Appel minimal pour vérifier la clé ET le crédit (une requête de quelques jetons, coût négligeable).
+ * `apiKey` : clé précise à tester (saisie dans l'admin, pas encore enregistrée) ; sinon la clé en service.
+ */
+export async function testAiConnection(apiKey?: string): Promise<
   { ok: true } | { ok: false; kind: AiError["kind"]; message: string; accountAction: boolean }
 > {
   const model = aiModel();
-  const keyHint = currentKeyHint();
+  const keyHint = apiKey ? hintOf(apiKey) : await currentKeyHint();
   try {
-    await openai().responses.create({ model, input: "Réponds OK.", max_output_tokens: 16, store: false });
+    const client = apiKey ? createOpenAiClient(apiKey) : await openai();
+    await client.responses.create({ model, input: "Réponds OK.", max_output_tokens: 16, store: false });
     console.info(`[IA] Test de connexion réussi (modèle ${model}, clé ${keyHint})`);
     return { ok: true };
   } catch (error) {
