@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { localStorage } from "@/server/media/storage";
 
 // Seuls les noms produits par le serveur sont acceptés : aucun « .. », aucune autre extension.
-const ALLOWED = /^(products\/[0-9a-f-]{36}|settings\/(logo|hero))\/[0-9a-f]{32}-(\d{3,4}|orig)\.webp$/;
+const ALLOWED = /^(products\/[0-9a-f-]{36}|settings\/(logo|hero)|categories)\/[0-9a-f]{32}-(\d{3,4}|orig)\.webp$/;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   await connection(); // lecture disque à chaque requête (jamais pendant le build)

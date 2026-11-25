@@ -5,8 +5,9 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { cleanCategoryName, findSimilarCategory, uniqueCategorySlug } from "@/lib/category-match";
 import { prisma } from "@/lib/prisma";
+import { deleteImageFiles } from "@/server/media/images";
 
-export type CategoryField = "name" | "slug" | "description" | "whatsappNumberId";
+export type CategoryField = "name" | "slug" | "description" | "whatsappNumberId" | "image";
 export type ServiceResult = { ok: true; message: string } | { ok: false; message: string; field?: CategoryField };
 
 export type CategoryRow = {
@@ -16,6 +17,8 @@ export type CategoryRow = {
   description: string | null;
   /** Pictogramme choisi par l'admin (null = suggéré d'après le nom). */
   icon: string | null;
+  /** Image personnalisée (clé de stockage), ou null : le site prend alors la photo d'un produit. */
+  imageKey: string | null;
   isActive: boolean;
   whatsappNumberId: string | null;
   whatsapp: { label: string; phone: string; isActive: boolean } | null;
@@ -32,6 +35,8 @@ export type CategoryInput = {
   icon: string | null;
   whatsappNumberId: string | null;
   isActive: boolean;
+  /** Nouvelle image (clé), null pour la retirer, absent pour ne pas y toucher. */
+  imageKey?: string | null;
 };
 
 const NOT_FOUND: ServiceResult = { ok: false, message: "Cette catégorie n'existe plus (elle a peut-être été supprimée)." };
@@ -59,6 +64,7 @@ export async function listCategories(): Promise<CategoryRow[]> {
     slug: c.slug,
     description: c.description,
     icon: c.icon,
+    imageKey: c.imageKey,
     isActive: c.isActive,
     whatsappNumberId: c.whatsappNumberId,
     whatsapp: c.whatsappNumber,
@@ -111,7 +117,12 @@ export async function updateCategory(id: string, data: CategoryInput): Promise<S
   const invalid = await validate(data, id);
   if (invalid) return invalid;
   try {
+    const previous = await prisma.category.findUnique({ where: { id }, select: { imageKey: true } });
     await prisma.category.update({ where: { id }, data });
+    // Image remplacée ou retirée : les anciens fichiers ne servent plus.
+    if (data.imageKey !== undefined && previous?.imageKey && previous.imageKey !== data.imageKey) {
+      await deleteImageFiles(previous.imageKey, "category");
+    }
     return { ok: true, message: `Catégorie « ${data.name} » modifiée.` };
   } catch (error) {
     if (prismaCode(error) === "P2025") return NOT_FOUND;
@@ -181,6 +192,7 @@ export async function deleteCategory(id: string): Promise<ServiceResult> {
     if (prismaCode(error) === "P2025") return NOT_FOUND;
     throw error;
   }
+  if (category.imageKey) await deleteImageFiles(category.imageKey, "category");
   return { ok: true, message: `Catégorie « ${category.name} » supprimée.` };
 }
 

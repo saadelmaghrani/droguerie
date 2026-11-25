@@ -17,6 +17,7 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { CategoryIcon, categoryIconKey } from "@/lib/category-icons";
+import { mediaUrl } from "@/lib/media";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -175,8 +176,13 @@ export function CategoriesManager({
                         </Button>
                       </div>
 
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted" aria-hidden>
-                        <CategoryIcon icon={categoryIconKey(row.icon, row.name)} className="size-5" />
+                      <span className="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted" aria-hidden>
+                        {row.imageKey ? (
+                          // eslint-disable-next-line @next/next/no-img-element -- vignette déjà redimensionnée
+                          <img src={mediaUrl(row.imageKey, 320)} alt="" loading="lazy" className="size-full object-cover" />
+                        ) : (
+                          <CategoryIcon icon={categoryIconKey(row.icon, row.name)} className="size-5" />
+                        )}
                       </span>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">

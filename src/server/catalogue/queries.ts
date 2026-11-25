@@ -92,22 +92,29 @@ export type PublicCategory = {
   /** Pictogramme à afficher (choix de l'admin ou suggestion d'après le nom). */
   icon: CategoryIconKey;
   productCount: number;
-  /** Photo principale d'un produit de la catégorie (vignette), ou null. */
+  /**
+   * Vignette de la catégorie, par ordre de priorité :
+   *   1. image personnalisée choisie dans l'admin (coverIsCustom = true) ;
+   *   2. sinon, photo principale d'un produit visible (mis en avant, puis le plus récent) ;
+   *   3. sinon null → le site affiche le pictogramme.
+   */
   coverKey: string | null;
+  coverIsCustom: boolean;
 };
 
 /** Catégories visibles contenant au moins un produit visible, dans l'ordre choisi par l'admin. */
 export async function getPublicCategories(): Promise<PublicCategory[]> {
   "use cache";
   cached();
-  const rows = await prisma.$queryRaw<{ id: string; name: string; slug: string; description: string | null; icon: string | null; product_count: bigint; cover_key: string | null }[]>`
-    SELECT c.id, c.name, c.slug, c.description, c.icon,
+  const rows = await prisma.$queryRaw<{ id: string; name: string; slug: string; description: string | null; icon: string | null; product_count: bigint; image_key: string | null; product_cover_key: string | null }[]>`
+    SELECT c.id, c.name, c.slug, c.description, c.icon, c.image_key,
       count(p.id) AS product_count,
-      (SELECT i.storage_key FROM products p2
+      -- Calculée seulement si la catégorie n'a pas d'image personnalisée.
+      CASE WHEN c.image_key IS NULL THEN (SELECT i.storage_key FROM products p2
          JOIN product_images i ON i.product_id = p2.id AND i.position = 0
         WHERE p2.category_id = c.id AND p2.status = 'PUBLISHED'
         ORDER BY p2.is_featured DESC, p2.published_at DESC NULLS LAST
-        LIMIT 1) AS cover_key
+        LIMIT 1) END AS product_cover_key
     FROM categories c
     JOIN products p ON p.category_id = c.id AND p.status = 'PUBLISHED'
     WHERE c.is_active
@@ -121,7 +128,8 @@ export async function getPublicCategories(): Promise<PublicCategory[]> {
     description: r.description,
     icon: categoryIconKey(r.icon, r.name),
     productCount: Number(r.product_count),
-    coverKey: r.cover_key,
+    coverKey: r.image_key ?? r.product_cover_key,
+    coverIsCustom: r.image_key !== null,
   }));
 }
 

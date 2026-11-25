@@ -7,6 +7,8 @@ import { z } from "zod";
 import { CATEGORY_ICON_KEYS } from "@/lib/category-icons";
 import { isValidSlug, SLUG_MAX_LENGTH } from "@/lib/slug";
 import { requireAdmin } from "@/server/auth/dal";
+import { deleteImageFiles, processImage, readUploadedFile } from "@/server/media/images";
+import { downloadImage } from "@/server/media/remote-image";
 import {
   createCategory,
   deleteCategory,
@@ -24,6 +26,8 @@ export type CategoryFormValues = {
   icon: string;
   whatsappNumberId: string;
   isActive: boolean;
+  /** Empreinte du choix d'image envoyé (sert à effacer l'erreur dès que l'admin change d'image). */
+  image: string;
 };
 
 export type CategoryFormState =
@@ -52,6 +56,34 @@ const formSchema = z.object({
   icon: z.union([z.enum(CATEGORY_ICON_KEYS), z.literal("")], { error: "Pictogramme invalide." }),
 });
 
+/**
+ * Image demandée par le formulaire (champ caché imageAction) :
+ *   keep   → ne rien changer (undefined)      remove → retirer (null)
+ *   file   → fichier envoyé (imageFile)       url    → image téléchargée depuis imageUrl
+ * Retourne la clé de la nouvelle image déjà enregistrée sur le disque.
+ */
+async function readCategoryImage(formData: FormData): Promise<{ ok: true; imageKey: string | null | undefined } | { ok: false; error: string }> {
+  const action = formData.get("imageAction");
+  if (action === "remove") return { ok: true, imageKey: null };
+  if (action !== "file" && action !== "url") return { ok: true, imageKey: undefined };
+
+  let file: File;
+  if (action === "file") {
+    const upload = readUploadedFile(formData.get("imageFile"));
+    if (!upload.ok) return { ok: false, error: upload.error };
+    file = upload.file;
+  } else {
+    const url = String(formData.get("imageUrl") ?? "");
+    if (!url.trim()) return { ok: false, error: "Collez l'adresse d'une image." };
+    if (url.length > 12_000_000) return { ok: false, error: "Image collée trop lourde." };
+    const remote = await downloadImage(url);
+    if (!remote.ok) return { ok: false, error: remote.error };
+    file = remote.file;
+  }
+  const processed = await processImage(file, "category");
+  return processed.ok ? { ok: true, imageKey: processed.image.key } : { ok: false, error: processed.error };
+}
+
 export async function saveCategory(_previous: CategoryFormState, formData: FormData): Promise<CategoryFormState> {
   await requireAdmin();
 
@@ -64,6 +96,7 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
     icon: text("icon", 40),
     // Interrupteur : présent dans le formulaire uniquement s'il est activé.
     isActive: formData.get("isActive") === "on",
+    image: text("imageSignature", 300),
   };
 
   const parsed = formSchema.safeParse({ id: formData.get("id") ?? "", ...values });
@@ -79,6 +112,12 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
     return { ok: false, message: "Veuillez corriger les champs indiqués.", fieldErrors, values };
   }
 
+  // Image traitée APRÈS la validation des champs (inutile de télécharger si le nom est invalide).
+  const image = await readCategoryImage(formData);
+  if (!image.ok) {
+    return { ok: false, message: "Veuillez corriger les champs indiqués.", fieldErrors: { image: image.error }, values };
+  }
+
   const { id, name, slug, description, whatsappNumberId, icon } = parsed.data;
   const data = {
     name,
@@ -87,10 +126,17 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
     icon: icon || null,
     whatsappNumberId: whatsappNumberId === DEFAULT_WHATSAPP ? null : whatsappNumberId,
     isActive: values.isActive,
+    imageKey: image.imageKey,
   };
-  const result = id ? await updateCategory(id, data) : await createCategory(data);
+  const result = await (id ? updateCategory(id, data) : createCategory(data)).catch(async (error: unknown) => {
+    if (image.imageKey) await deleteImageFiles(image.imageKey, "category");
+    throw error;
+  });
 
   if (!result.ok) {
+    // Nouvelle image déjà écrite mais non enregistrée (ex. nom en double) : fichiers supprimés.
+    // Le formulaire garde le choix de l'admin : elle sera renvoyée au prochain essai.
+    if (image.imageKey) await deleteImageFiles(image.imageKey, "category");
     return {
       ok: false,
       message: result.message,

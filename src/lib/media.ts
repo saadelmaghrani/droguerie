@@ -11,6 +11,8 @@ export const IMAGE_PRESETS = {
   logo: { folder: "settings/logo", widths: [128, 256, 512] as const, keepOriginal: false },
   /** Image de la bannière d'accueil. */
   hero: { folder: "settings/hero", widths: [800, 1600, 2400] as const, keepOriginal: false },
+  /** Image personnalisée d'une catégorie (tuiles de l'accueil, aperçu admin). */
+  category: { folder: "categories", widths: [320, 800] as const, keepOriginal: false },
 } as const;
 
 export type ImagePreset = keyof typeof IMAGE_PRESETS;

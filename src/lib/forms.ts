@@ -10,11 +10,13 @@ import { startTransition } from "react";
  * départ, ce qui annulait silencieusement les choix de l'admin après une erreur de saisie.
  *
  * Usage : <form onSubmit={submitWithoutReset(formAction)}>  (formAction vient de useActionState)
+ * `prepare` (facultatif) complète les données avant l'envoi (ex. fichier gardé dans l'état React).
  */
-export function submitWithoutReset(dispatch: (formData: FormData) => void) {
+export function submitWithoutReset(dispatch: (formData: FormData) => void, prepare?: (formData: FormData) => void) {
   return (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    prepare?.(formData);
     startTransition(() => dispatch(formData));
   };
 }

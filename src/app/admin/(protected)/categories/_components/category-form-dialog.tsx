@@ -23,6 +23,7 @@ import { formatPhone } from "@/lib/phone";
 import { isValidSlug, slugify } from "@/lib/slug";
 import { saveCategory, type CategoryFormState } from "@/server/categories/actions";
 import type { CategoryRow, WhatsappOption } from "@/server/categories/service";
+import { appendImageChoice, CategoryImageField, imageSignature, type ImageChoice } from "./category-image-field";
 
 const DEFAULT_WHATSAPP = "default";
 const DESCRIPTION_MAX = 500;
@@ -92,6 +93,7 @@ function CategoryForm({
   const [isActive, setIsActive] = useState(category?.isActive ?? true);
   // "" = pictogramme suggéré automatiquement d'après le nom.
   const [icon, setIcon] = useState<string>(category?.icon ?? "");
+  const [image, setImage] = useState<ImageChoice>({ kind: "keep" });
 
   const successId = state?.ok ? state.submissionId : null;
   useEffect(() => {
@@ -101,12 +103,13 @@ function CategoryForm({
 
   const failure = state && !state.ok ? state : null;
   // Une erreur serveur disparaît dès que l'admin modifie le champ concerné.
-  const errorFor = (field: "name" | "slug" | "description" | "whatsappNumberId", current: string) =>
+  const errorFor = (field: "name" | "slug" | "description" | "whatsappNumberId" | "image", current: string) =>
     failure?.fieldErrors[field] && failure.values[field] === current ? failure.fieldErrors[field] : undefined;
   const nameError = errorFor("name", name);
   const slugError = errorFor("slug", slug) ?? (slug && !isValidSlug(slug) ? "Minuscules, chiffres et tirets uniquement." : undefined);
   const descriptionError = errorFor("description", description);
   const whatsappError = errorFor("whatsappNumberId", whatsappId);
+  const imageError = errorFor("image", imageSignature(image));
   const generalError = failure && Object.keys(failure.fieldErrors).length === 0 ? failure.message : undefined;
 
   const defaultNumber = whatsappOptions.find((o) => o.isDefault);
@@ -117,7 +120,7 @@ function CategoryForm({
   return (
     // onSubmit (et non action) : évite la réinitialisation automatique qui annulait
     // l'interrupteur « Visible » et la liste WhatsApp après une erreur (voir src/lib/forms.ts).
-    <form onSubmit={submitWithoutReset(formAction)} className="grid gap-5" noValidate>
+    <form onSubmit={submitWithoutReset(formAction, (data) => appendImageChoice(data, image))} className="grid gap-5" noValidate>
       <input type="hidden" name="id" value={category?.id ?? ""} />
       <input type="hidden" name="whatsappNumberId" value={whatsappId} />
       <input type="hidden" name="isActive" value={isActive ? "on" : ""} />
@@ -199,6 +202,8 @@ function CategoryForm({
         />
         <FieldError id="cat-description-error" message={descriptionError} />
       </div>
+
+      <CategoryImageField currentKey={category?.imageKey ?? null} choice={image} onChange={setImage} error={imageError} disabled={pending} />
 
       <IconPicker value={icon} onChange={setIcon} name={name} disabled={pending} />
 

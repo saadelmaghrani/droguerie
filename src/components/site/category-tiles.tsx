@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { CategoryIcon } from "@/lib/category-icons";
-import { mediaUrl } from "@/lib/media";
+import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import type { PublicCategory } from "@/server/catalogue/queries";
 
 export const INITIAL_CATEGORIES = 4;
@@ -37,8 +37,16 @@ export function CategoryTiles({ categories }: { categories: PublicCategory[] }) 
             >
               <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-white sm:aspect-[4/3] sm:size-auto">
                 {c.coverKey ? (
+                  // Image personnalisée : remplit la tuile. Photo produit (fond blanc) : entière, centrée.
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={mediaUrl(c.coverKey, 320)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain p-1" />
+                  <img
+                    src={mediaUrl(c.coverKey, 320)}
+                    srcSet={c.coverIsCustom ? mediaSrcSet(c.coverKey, "category") : undefined}
+                    sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 56px"
+                    alt=""
+                    loading="lazy"
+                    className={`absolute inset-0 size-full ${c.coverIsCustom ? "object-cover" : "object-contain p-1"}`}
+                  />
                 ) : (
                   <CategoryIcon icon={c.icon} className="absolute inset-0 m-auto size-7 text-[var(--brand)]" />
                 )}
