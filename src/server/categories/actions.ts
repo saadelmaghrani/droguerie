@@ -8,7 +8,6 @@ import { CATEGORY_ICON_KEYS } from "@/lib/category-icons";
 import { isValidSlug, SLUG_MAX_LENGTH } from "@/lib/slug";
 import { requireAdmin } from "@/server/auth/dal";
 import { deleteImageFiles, processImage, readUploadedFile } from "@/server/media/images";
-import { downloadImage } from "@/server/media/remote-image";
 import {
   createCategory,
   deleteCategory,
@@ -58,29 +57,17 @@ const formSchema = z.object({
 
 /**
  * Image demandée par le formulaire (champ caché imageAction) :
- *   keep   → ne rien changer (undefined)      remove → retirer (null)
- *   file   → fichier envoyé (imageFile)       url    → image téléchargée depuis imageUrl
+ *   keep → ne rien changer (undefined)   remove → retirer (null)   file → fichier envoyé (imageFile)
  * Retourne la clé de la nouvelle image déjà enregistrée sur le disque.
  */
 async function readCategoryImage(formData: FormData): Promise<{ ok: true; imageKey: string | null | undefined } | { ok: false; error: string }> {
   const action = formData.get("imageAction");
   if (action === "remove") return { ok: true, imageKey: null };
-  if (action !== "file" && action !== "url") return { ok: true, imageKey: undefined };
+  if (action !== "file") return { ok: true, imageKey: undefined };
 
-  let file: File;
-  if (action === "file") {
-    const upload = readUploadedFile(formData.get("imageFile"));
-    if (!upload.ok) return { ok: false, error: upload.error };
-    file = upload.file;
-  } else {
-    const url = String(formData.get("imageUrl") ?? "");
-    if (!url.trim()) return { ok: false, error: "Collez l'adresse d'une image." };
-    if (url.length > 12_000_000) return { ok: false, error: "Image collée trop lourde." };
-    const remote = await downloadImage(url);
-    if (!remote.ok) return { ok: false, error: remote.error };
-    file = remote.file;
-  }
-  const processed = await processImage(file, "category");
+  const upload = readUploadedFile(formData.get("imageFile"));
+  if (!upload.ok) return { ok: false, error: upload.error };
+  const processed = await processImage(upload.file, "category");
   return processed.ok ? { ok: true, imageKey: processed.image.key } : { ok: false, error: processed.error };
 }
 
@@ -112,7 +99,7 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
     return { ok: false, message: "Veuillez corriger les champs indiqués.", fieldErrors, values };
   }
 
-  // Image traitée APRÈS la validation des champs (inutile de télécharger si le nom est invalide).
+  // Image traitée APRÈS la validation des champs (inutile de la convertir si le nom est invalide).
   const image = await readCategoryImage(formData);
   if (!image.ok) {
     return { ok: false, message: "Veuillez corriger les champs indiqués.", fieldErrors: { image: image.error }, values };
