@@ -59,11 +59,21 @@ Pour l'ajouter au menu : une ligne dans `_components/nav-items.ts`.
   (pages `[id]`) **et `usePathname()` côté client** (le menu admin est enveloppé pour cette raison).
 - Formulaires à champs contrôlés : `onSubmit={submitWithoutReset(formAction)}` (voir `docs/settings.md`).
 
+## Modèles d'interface
+
+- **Fenêtre modale** (`components/ui/dialog.tsx`) : édition ponctuelle (catégorie, numéro WhatsApp, sections des
+  Paramètres). Centrée, compacte, bouton × libellé « Fermer » pour les lecteurs d'écran.
+- **Cartes + fenêtre d'édition** (Paramètres, `parametres/_components/settings-row.tsx`) : une carte par réglage
+  avec un résumé et un bouton d'action ; la fenêtre ne contient que les champs de ce réglage. À réutiliser pour
+  toute page de configuration (voir `docs/settings.md`).
+- **Panneau latéral** (`components/ui/sheet.tsx`) : menu mobile uniquement.
+
 ## Thème
 
 Les couleurs sont des variables CSS dans `src/app/globals.css` (`--primary`, `--muted`, `--sidebar`…).
 Utiliser les classes du thème (`bg-primary`, `text-muted-foreground`, `border`…) plutôt que des
-couleurs fixes : la couleur principale du site deviendra personnalisable depuis les paramètres.
+couleurs fixes. La couleur principale du **site public** se règle dans Paramètres › Identité (variable
+`--brand`) ; l'administration garde son thème neutre clair.
 
 La police Geist est déclarée dans `src/app/layout.tsx` sous la variable `--font-sans`
 (nom attendu par le thème shadcn).

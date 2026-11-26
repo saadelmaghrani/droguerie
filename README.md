@@ -1,6 +1,7 @@
 # Droguerie — Catalogue en ligne
 
-Site vitrine d'une droguerie de gros au Maroc : catalogue de produits **sans prix**, contact par
+Site vitrine d'une droguerie de gros au Maroc : catalogue de produits avec **prix facultatif, masqué par
+défaut** (« Prix sur demande » ; affiché produit par produit sur décision du magasin), contact par
 **WhatsApp** (numéro selon la catégorie du produit), espace administrateur, assistance IA pour les
 fiches produits et statistiques de visite.
 
@@ -35,7 +36,8 @@ Espace administrateur : http://localhost:3000/admin (identifiants : `ADMIN_EMAIL
 | Commande | Effet |
 |---|---|
 | `npm run dev` | Serveur de développement |
-| `npm run build` / `npm start` | Build et serveur de production |
+| `npm run build` | Build de production (sortie `standalone`) — vérifie aussi TypeScript |
+| `npm start` | Test local du build uniquement. **La production tourne dans Docker** (`node server.js`, voir `docs/deployment.md`) |
 | `npm run lint` | Analyse du code (ESLint) |
 | `npm test` | Tests unitaires (Vitest) |
 | `npm run clean` | Supprime le cache de compilation `.next` (voir Dépannage) |
@@ -74,12 +76,13 @@ Arrêter toujours le serveur avec `Ctrl + C` plutôt que de fermer brutalement l
 | [`docs/categories.md`](docs/categories.md) | Catégories : champs, règles métier |
 | [`docs/products.md`](docs/products.md) | Produits : recherche, filtres, règles de la fiche |
 | [`docs/images.md`](docs/images.md) | Images : traitement, tailles, sécurité, stockage |
-| [`docs/settings.md`](docs/settings.md) | Paramètres du magasin : champs, sécurité des liens |
+| [`docs/settings.md`](docs/settings.md) | Paramètres du magasin : cartes et fenêtres d'édition, champs, sécurité des liens |
 | [`docs/site.md`](docs/site.md) | Site public : pages, visibilité, recherche, cache |
 | [`docs/statistics.md`](docs/statistics.md) | Statistiques : indicateurs, collecte sans cookie, vie privée |
-| [`docs/ai.md`](docs/ai.md) | IA à l'ajout d'un produit : fond blanc, mises en scène, texte, compte OpenAI, erreurs |
+| [`docs/ai.md`](docs/ai.md) | IA à l'ajout d'un produit : fond blanc, images IA, texte, clé API du magasin, erreurs |
+| [`docs/deployment.md`](docs/deployment.md) | Mise en production : Docker, Caddy (HTTPS), sauvegardes, restauration, liste de contrôle |
 
 ## Variables d'environnement
 
-Voir [`.env.example`](.env.example) (chaque variable y est commentée). Le fichier `.env` ne doit
-jamais être commité.
+Voir [`.env.example`](.env.example) (développement) et [`.env.production.example`](.env.production.example)
+(serveur) : chaque variable y est commentée. Les fichiers `.env*` ne doivent jamais être commités.

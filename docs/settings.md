@@ -3,35 +3,58 @@
 Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_settings`, `id = 1`).
 **Un champ laissé vide est enregistré `NULL` et le bloc correspondant est masqué sur le site.**
 
+## Présentation de la page
+
+- **Une carte par section**, en grille de 2 colonnes (1 sur mobile) : titre, badge « À remplacer » si un texte
+  de démonstration `[À REMPLACER]` y reste, description, **résumé de la configuration enregistrée**, puis un
+  bouton d'action (« Modifier l'identité », « Configurer l'assistant IA »…). Aucun champ n'est ouvert d'avance.
+- Le bouton ouvre une **fenêtre modale centrée** (512 px max, hauteur selon le contenu, 85 % de l'écran au plus)
+  avec les seuls champs de la section : **Enregistrer** (fenêtre fermée, résumé à jour), **Annuler** / Échap / ×
+  (saisie abandonnée). Une erreur de saisie s'affiche dans la fenêtre, qui reste ouverte.
+- Lien direct : `/admin/parametres#ia` ouvre la fenêtre de l'Assistant IA (utilisé par la page Nouveau produit).
+- Composants : `_components/settings-row.tsx` (carte + fenêtre), `settings-form.tsx` (sections du magasin),
+  `ai-settings-card.tsx` (Assistant IA, composant serveur).
+
 ## Champs et validation
 
 | Section | Champ | Règle |
 |---|---|---|
+| Assistant IA | Activer l'assistant, clé API OpenAI | Voir [ai.md](ai.md) — enregistrés immédiatement, hors du formulaire |
 | Identité | Nom du magasin | Obligatoire, 2 à 60 caractères |
 | | Couleur principale | `#RRGGBB` ; texte des boutons blanc ou foncé calculé automatiquement (contraste WCAG, `src/lib/color.ts`) |
+| | Logo | Envoi d'image, **enregistré immédiatement** (voir [images.md](images.md)) |
 | Bannière | Titre / sous-titre / texte du bouton | 80 / 200 / 30 caractères |
-| Infos pratiques | Présentation, adresse, horaires | 2000 / 200 / 300 caractères |
-| | Téléphone | Même conversion que WhatsApp (`src/lib/phone.ts`) |
-| | Email | Format email |
-| | Carte Google Maps | Code `<iframe>` ou lien acceptés ; **seule l'adresse `https://www.google.com/maps/embed…` est conservée** (`src/lib/external-links.ts`) |
-| Réseaux sociaux | Facebook, Instagram, TikTok | Facultatifs ; https + domaine du réseau obligatoires |
-| Google | Titre / description | 70 / 160 caractères (limites d'affichage Google) |
-| Accueil | « Mis en avant », « Nouveautés » | Interrupteurs |
+| | Image de la bannière | Envoi d'image, **enregistrée immédiatement** |
+| Informations pratiques | Téléphone | Même conversion que WhatsApp (`src/lib/phone.ts`) ; affiché dans le pied de page |
+| | Email | Format email ; affiché dans le pied de page |
+| Réseaux sociaux | Facebook, Instagram, TikTok | Facultatifs ; https + domaine du réseau obligatoires ; icône dans le pied de page |
+| Référencement Google | Titre / description | 70 / 160 caractères (limites d'affichage Google) |
+| Publicité Meta | Pixel activé + identifiant | Chiffres uniquement ; chargé seulement sur le site public |
+| Page d'accueil | « Catégories », « Mis en avant », « Nouveautés » | Interrupteurs (activés par défaut) ; section masquée aussi si vide |
+
+### Champs retirés (données conservées)
+
+Plus affichés sur le site, donc retirés de l'admin le 26/11/2026 : **Présentation** (`about_text`),
+**Carte Google Maps** (`maps_embed_url`), **Adresse** (`address`), **Horaires** (`opening_hours`).
+Les colonnes restent en base et **ne sont jamais réécrites** par l'enregistrement des Paramètres (aucune perte) ;
+elles pourront être supprimées par une migration une fois la décision prise. Le seed ne les remplit plus.
 
 ## Sécurité
 
-- On ne stocke **jamais** de HTML fourni par l'admin : le code `<iframe>` collé est réduit à son
-  adresse, validée (https, domaine Google, chemin `/maps/embed`). Le site générera lui-même l'iframe.
-- Les liens sociaux sont vérifiés (domaine exact ou sous-domaine : `facebook.com.evil.com` est refusé).
+- On ne stocke **jamais** de HTML fourni par l'admin.
+- Les liens sociaux sont vérifiés (domaine exact ou sous-domaine : `facebook.com.evil.com` est refusé),
+  `src/lib/external-links.ts`.
 - L'action `saveStoreSettings` appelle `requireAdmin()` en premier (testé par appel direct).
 
-## Point technique : formulaires et React 19
+## Point technique : un formulaire, plusieurs fenêtres
 
-Les formulaires admin à champs contrôlés (catégories, paramètres) sont envoyés avec
-`onSubmit={submitWithoutReset(formAction)}` (`src/lib/forms.ts`) et non `action={formAction}`.
-Avec `action`, React 19 réinitialise le formulaire après l'envoi : les interrupteurs et listes Radix
-revenaient alors à leur valeur de départ (bug constaté et couvert par des tests de non-régression).
+Toutes les sections du magasin partagent **une seule** action (`saveStoreSettings`). À l'enregistrement d'une
+fenêtre, l'état complet du formulaire est envoyé (`submitWithoutReset(formAction, prepare)`, `src/lib/forms.ts`) :
+les autres sections repartent avec leur valeur enregistrée, inchangée. Fermer ou annuler une fenêtre remet
+l'état sur la configuration enregistrée.
 
-Logo et image de bannière : envoi d'images (voir `docs/images.md`).
+`onSubmit={submitWithoutReset(…)}` et non `action={formAction}` : avec `action`, React 19 réinitialise le
+formulaire après l'envoi et les interrupteurs Radix revenaient à leur valeur de départ (bug constaté, couvert
+par des tests de non-régression).
 
 - **Meta Pixel** : voir [site.md](site.md#meta-facebook-pixel).

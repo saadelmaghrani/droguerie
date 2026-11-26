@@ -4,10 +4,10 @@ Pages (groupe de routes `src/app/(site)/`, mobile d'abord) :
 
 | Adresse | Contenu |
 |---|---|
-| `/` | Bannière + recherche, catégories (tuiles), produits mis en avant, nouveautés, contact WhatsApp, présentation / plan |
+| `/` | Bannière + recherche, catégories (tuiles), produits mis en avant, nouveautés (chaque section activable dans Paramètres › Page d'accueil), contact WhatsApp |
 | `/produits?q=…&page=…` | Catalogue : recherche, pastilles de catégories (défilantes sur mobile), grille 2 → 3 → 4 colonnes, 24 par page |
 | `/categories/<adresse>?q=…` | Même catalogue limité à une catégorie (recherche comprise) |
-| `/produits/<adresse>` | Fiche produit : galerie, nom, marque, référence, description, bouton WhatsApp, produits de la même catégorie |
+| `/produits/<adresse>` | Fiche produit : galerie, nom, marque, référence, prix **seulement s'il est affiché** (sinon « Prix sur demande »), description, bouton WhatsApp, produits de la même catégorie |
 | `/sitemap.xml`, `/robots.txt` | Référencement : pages visibles uniquement ; `/admin` interdit aux moteurs |
 
 En-tête (logo, recherche, bouton Catalogue, menu ☰ des catégories sur mobile) et pied de page
