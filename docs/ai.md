@@ -23,16 +23,19 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 | Photo principale **fond blanc** | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
 | **2 montages** : « studio dégradé avec reflet », « table en bois clair » | Même produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
 | **Nom + description** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs | Texte à relire | ≈ 0,001 $ |
-| *Option* : **2 mises en scène IA** | OpenAI `images.edit`, qualité « medium », même face visible | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
+| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », même face visible ; image 2 **nettement différente** (autre hauteur de caméra, cadrage, lumière ou décor : `PAIR_RULE`) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
    Sans clé OpenAI : photos (fond blanc + montages) seulement.
-3. **Aperçu complet avant enregistrement** :
-   - photo principale : **Fond blanc** (par défaut) ou **Photo d'origine** ;
-   - photos supplémentaires : montages **cochés par défaut** (badge « Produit d'origine ») ; mises en scène IA
-     **décochées** (badge « Générée par l'IA » + avertissement). **2 au maximum** (3 photos par produit) ;
+3. **Aperçu complet avant enregistrement** (`draft-photos.tsx`) :
+   - **Photos du produit** (3 au maximum, la 1re = principale) : par défaut le **fond blanc** (sinon la photo
+     d'origine) puis les montages. Flèches ← → pour réordonner, « Définir comme principale », ✕ pour retirer ;
+   - **Photos proposées** : les 2 images IA **côte à côte**, une case chacune + « Les deux » (1, 2 ou les deux),
+     puis les autres photos (fond blanc, origine, montages non retenus). **« Ajouter au produit »** les insère à
+     la suite, **dans l'ordre où elles ont été cochées** (numéro 1, 2 sur la vignette). Les images IA ne sont
+     jamais ajoutées d'office ;
    - nom et description recopiés dans le formulaire, **modifiables**.
-4. **Créer le produit** : seules les photos choisies sont rattachées, le reste est supprimé.
+4. **Créer le produit** : seules les photos de la liste sont rattachées, dans cet ordre ; le reste est supprimé.
    Avec le fond blanc, l'**originale est conservée** : bouton « Revenir à la photo d'origine » sur la fiche.
 
 ### Limites du détourage (constatées sur des photos réelles)
@@ -41,7 +44,7 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 - Petits éléments colorés près d'un fond chargé (bouchon) : peuvent être coupés.
 - Photos prises **du dessus** (pinceau posé à plat) : les montages « posés » paraissent peu naturels.
 - Conseil photo : produit **debout, de face**, sur un fond uni **contrasté** (mur clair pour un produit foncé, et inversement).
-  En cas de défaut : choisir « Photo d'origine » et décocher les montages.
+  En cas de défaut : retirer le fond blanc et les montages, ajouter « Photo d'origine ».
 
 ### Budget
 
@@ -50,8 +53,9 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 - Paramètres › IA : coût estimé du mois / plafond, avec jauge.
 - Recommandé en plus : plafond sur le compte OpenAI (Billing › Limits).
 
-Pourquoi pas « d'autres angles » : générer une vue de côté ou de dos obligerait l'IA à **inventer** des
-faces jamais photographiées. Les montages et mises en scène gardent la face visible.
+Pourquoi pas « d'autres côtés » : générer une vue de côté ou de dos obligerait l'IA à **inventer** des
+faces jamais photographiées. Les montages et images IA gardent la face visible (règle reconfirmée le
+26/11/2026) ; la 2e image IA varie la perspective, le cadrage, la lumière ou le décor, sans révéler de face cachée.
 
 ## Données
 
@@ -62,7 +66,8 @@ faces jamais photographiées. Les montages et mises en scène gardent la face vi
   Jetons et coût estimé conservés.
 - `product_images.source` : `AI_STUDIO` (fond blanc ou montage : produit d'origine), `AI_GENERATED` (mise en scène IA, badge « Générée par l'IA »).
 - Le serveur ne fait jamais confiance aux clés de fichiers envoyées par le navigateur : il ne reçoit que
-  l'identifiant du brouillon et les choix (fond blanc / origine, emplacements cochés, 2 au maximum).
+  l'identifiant du brouillon et la **liste ordonnée** des emplacements retenus (`original`, `studio`, `montage-*`,
+  `ai-0`, `ai-1` ; 3 au maximum), nettoyée par `normalizeOrder()` (`draft-order.ts`, testé).
 
 ## Compte OpenAI et facturation (à expliquer au client)
 
@@ -234,14 +239,15 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
   pixels quasi blancs (≥ 240) forcés à #FFFFFF (`whitenNearWhite`).
 - **Indication contraire** : choix « Fond des photos IA → Mise en scène (table, studio) » dans la carte
   « Générer avec l'IA » (`sceneBackground = "scene"`) : anciennes consignes `SCENE_PROMPTS`, image non retouchée.
-- Libellés : « Fond blanc IA n » / « Mise en scène IA n ». Les montages locaux (gratuits) sont inchangés.
+- Libellés : « Fond blanc · de face » / « Fond blanc · vue en plongée » ; « Mise en scène · table en bois » /
+  « Mise en scène · vue d'ensemble ». Les montages locaux (gratuits) sont inchangés.
 
 ## Photo principale après génération
 
-- **Par défaut** (`defaultDraftChoice`, `draft-photos.tsx`) : la 1re photo « Générée par l'IA » devient la photo
-  principale ; sans photo IA : fond blanc (détourage) ; sinon la photo d'origine.
-- Choix proposés : Générée par l'IA (recommandé) · variante IA · Fond blanc (détourage) · Photo d'origine.
-  La photo choisie comme principale n'est pas reproposée en photo supplémentaire.
-- **Photo d'origine = sauvegarde** (`attachDraftToProduct`) : si la principale est une photo IA ou le fond blanc,
-  l'originale n'est PAS publiée ; elle est gardée dans `original_storage_key` → « Revenir à la photo d'origine ».
-  Elle n'est publiée que si l'admin choisit explicitement « Photo d'origine ».
+- **Par défaut** (`defaultDraftChoice`, `draft-photos.tsx`) : fond blanc (détourage), sinon la photo d'origine,
+  puis les montages. Les images IA restent dans « Photos proposées » jusqu'à ce que l'admin les ajoute
+  (et peut ensuite en faire la principale).
+- **Photo d'origine = sauvegarde** (`attachDraftToProduct`) : si elle n'est pas dans la liste, l'originale n'est
+  PAS publiée ; elle est gardée dans `original_storage_key` de la principale → « Revenir à la photo d'origine ».
+  Si l'admin l'ajoute à la liste, elle est publiée et aucune sauvegarde n'est faite (un même fichier ne doit pas
+  être référencé deux fois : sa suppression effacerait l'autre).

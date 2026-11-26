@@ -9,7 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/server/auth/dal";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { readUploadedFile } from "@/server/media/images";
-import { attachDraftToProduct, createProductDraft, discardDraft, EXTRA_SLOTS, MAX_EXTRAS, type DraftResult } from "./draft-service";
+import { attachDraftToProduct, createProductDraft, discardDraft, type DraftResult } from "./draft-service";
+import { DRAFT_SLOTS, MAX_PRODUCT_PHOTOS } from "./draft-order";
 import { isAiFeatureEnabled } from "./client";
 import { cleanNotes } from "./product-text-prompt";
 
@@ -52,8 +53,8 @@ export async function generateProductDraftAction(formData: FormData): Promise<Dr
 }
 
 const choiceSchema = z.object({
-  main: z.enum(["studio", "original", "ai-0", "ai-1"]),
-  keep: z.array(z.enum(EXTRA_SLOTS)).max(MAX_EXTRAS),
+  // Photos retenues, dans l'ordre (la 1re = principale) ; nettoyé à nouveau par le service.
+  order: z.array(z.enum(DRAFT_SLOTS)).min(1).max(MAX_PRODUCT_PHOTOS),
 });
 
 /** Après « Créer le produit » : rattache les photos choisies par l'admin. */

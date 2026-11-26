@@ -1,7 +1,9 @@
 // Photos SUPPLÉMENTAIRES par OpenAI (images.edit), « Générées par l'IA ». Par défaut sur FOND BLANC PUR
 // (#FFFFFF, produit centré et net) ; décor (table, studio dégradé) seulement si l'admin le choisit.
-// ATTENTION : le modèle REDESSINE l'image. Pour limiter l'invention, on ne demande PAS d'autres angles
-// (l'IA devrait alors imaginer les faces cachées) : seulement la MÊME face visible, dans un autre décor.
+// ATTENTION : le modèle REDESSINE l'image. Pour limiter l'invention, on ne demande PAS d'autres côtés
+// (l'IA devrait alors imaginer les faces cachées) : seulement la MÊME face visible (décision confirmée le
+// 26/11/2026). Les 2 images d'une paire doivent pourtant être NETTEMENT différentes (pas deux quasi-doublons) :
+// l'image 2 change la hauteur de caméra, le cadrage, la lumière et/ou le décor (PAIR_RULE).
 // L'interface les présente comme « générées par l'IA », décochées par défaut.
 import "server-only";
 
@@ -36,9 +38,15 @@ remove all the other units entirely (no partial copies, no extra handles, edges,
 The kept unit must remain identical to the original (same packaging, label and details).`;
 export const PACK_RULE = `QUANTITY: this product is sold as a set / pack: keep every item that belongs to the set, exactly as shown.`;
 
+/** Image 2 d'une paire : différence franche avec l'image 1, sans révéler de face cachée. */
+export const PAIR_RULE = `VARIATION: this is the SECOND image of a pair. The first image is a straight-on, eye-level front packshot.
+This image must look CLEARLY DIFFERENT from it — a different camera height and perspective, different framing and a different light
+direction — never a near-duplicate. The change of viewpoint must not reveal any side, back or top that is not visible in the original
+photo: if such a surface is hidden in the original, keep it out of view.`;
+
 /**
- * PAR DÉFAUT : photo « packshot » sur blanc pur, comme la photo principale. Deux variantes d'éclairage,
- * même cadrage. Aucun décor (atelier, table, sol), aucun fond coloré ou dégradé.
+ * PAR DÉFAUT : photo « packshot » sur blanc pur, comme la photo principale. Aucun décor (atelier, table, sol),
+ * aucun fond coloré ou dégradé. Image 1 : de face, à hauteur d'œil ; image 2 : vue en légère plongée, lumière latérale.
  */
 const WHITE_BACKGROUND = `BACKGROUND: pure white #FFFFFF everywhere around the product — seamless, flat and uniform.
 No workshop, no table or floor surface, no horizon line, no wall, no props, no gradient, no vignette, no coloured or grey backdrop,
@@ -47,12 +55,15 @@ FRAMING: product perfectly centered, fully visible and uncropped, filling about 
 on all sides. Product in sharp focus, crisp edges, true-to-life colours.`;
 
 export const WHITE_PROMPTS = [
-  `Professional e-commerce packshot of this product. Bright, even, shadowless studio lighting from the front.
+  `Professional e-commerce packshot of this product, photographed straight-on at eye level, facing the camera.
+Bright, even, shadowless studio lighting from the front.
 ${WHITE_BACKGROUND}
 ${STRICT_RULES}`,
-  `Professional e-commerce packshot of this product. Soft diffused studio lighting from above and both sides that brings out its
-shape, materials and the legibility of its printed labels.
+  `Professional e-commerce photo of this product seen from a slightly elevated camera (about 20 to 30 degrees above, looking down
+at the same front face), with natural perspective. Directional soft light from the upper left that models its shape and materials,
+with a soft contact shadow falling to the lower right.
 ${WHITE_BACKGROUND}
+${PAIR_RULE}
 ${STRICT_RULES}`,
 ] as const;
 
@@ -61,8 +72,10 @@ export const SCENE_PROMPTS = [
   `Catalogue photo of this product placed on a clean light wooden tabletop, against a softly blurred, bright neutral background
 (well-lit shop or workshop ambience). Natural soft daylight, realistic shadow, product centered and in sharp focus.
 ${STRICT_RULES}`,
-  `Premium studio photo of this product on a seamless soft light-grey to white gradient backdrop with a subtle glossy floor
-reflection and gentle rim lighting. Product centered, slightly larger in frame, in sharp focus.
+  `Lifestyle catalogue photo of this product standing on a light stone or concrete surface near a bright window, photographed from
+a higher three-quarter-from-above camera angle with a wider framing: the product sits off-centre (rule of thirds) with calm empty
+space around it, warm natural side light and long soft shadows. No other objects or products. Product in sharp focus.
+${PAIR_RULE}
 ${STRICT_RULES}`,
 ] as const;
 

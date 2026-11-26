@@ -86,7 +86,7 @@ export function ProductForm({
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   // Création avec l'IA : proposition générée (photos + texte) et choix de l'admin.
   const [draft, setDraft] = useState<ProductDraft | null>(null);
-  const [draftChoice, setDraftChoice] = useState<DraftChoice>({ main: "original", keep: [] });
+  const [draftChoice, setDraftChoice] = useState<DraftChoice>({ order: [] });
   const [generating, setGenerating] = useState(false);
   // Catégorie proposée par l'IA (existante ou nouvelle) et choix « nouvelle catégorie » en cours.
   const [aiCategory, setAiCategory] = useState<CategorySuggestion | null>(null);
@@ -181,7 +181,7 @@ export function ProductForm({
     <form
       onSubmit={(event) => {
         // Nouveau produit : au moins une photo choisie (ou générée) avant la création.
-        if (!product && !draft && pendingImages.length === 0) {
+        if (!product && (draft ? draftChoice.order.length === 0 : pendingImages.length === 0)) {
           event.preventDefault();
           setPhotoMissing(true);
           toast.error("Ajoutez la photo principale du produit avant de le créer.");
@@ -313,7 +313,7 @@ export function ProductForm({
             </CardContent>
           </Card>
 
-          <Card id="photos" className={photoMissing && !product && !draft && pendingImages.length === 0 ? "ring-2 ring-destructive/60" : undefined}>
+          <Card id="photos" className={photoMissing && !product && (draft ? draftChoice.order.length === 0 : pendingImages.length === 0) ? "ring-2 ring-destructive/60" : undefined}>
             <CardHeader>
               <CardTitle>
                 Photos
@@ -321,7 +321,7 @@ export function ProductForm({
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              {photoMissing && !product && !draft && pendingImages.length === 0 && (
+              {photoMissing && !product && (draft ? draftChoice.order.length === 0 : pendingImages.length === 0) && (
                 <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
                   <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                   Ajoutez au moins une photo : la première sera la photo principale.
@@ -331,7 +331,7 @@ export function ProductForm({
                 <ProductImages productId={product.id} productName={product.name} images={product.images} />
               ) : (
                 draft ? (
-                  <DraftPhotos draft={draft} choice={draftChoice} onChange={setDraftChoice} disabled={pending || uploadProgress !== null} />
+                  <DraftPhotos key={draft.draftId} draft={draft} choice={draftChoice} onChange={setDraftChoice} disabled={pending || uploadProgress !== null} />
                 ) : (
                   <PendingImages images={pendingImages} onChange={setPendingImages} disabled={pending || uploadProgress !== null || generating} />
                 )

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { enforceWhiteBackground, PACK_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
+import { enforceWhiteBackground, PACK_RULE, PAIR_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
 import { cutoutModelPath } from "./studio-cutout";
 
 describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
@@ -22,6 +22,14 @@ describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
     expect(scenePrompt(1, "scene", false)).not.toContain(SINGLE_ITEM_RULE);
   });
 
+  it("paire : l'image 2 est demandée nettement différente, sans face cachée", () => {
+    for (const background of ["white", "scene"] as const) {
+      expect(scenePrompt(0, background)).not.toContain(PAIR_RULE);
+      expect(scenePrompt(1, background)).toContain(PAIR_RULE);
+    }
+    expect(PAIR_RULE).toMatch(/CLEARLY DIFFERENT/);
+    expect(PAIR_RULE).toMatch(/must not reveal any side/);
+  });
   it("décor seulement sur choix explicite « scene »", () => {
     expect(scenePrompt(0, "scene")).toMatch(/wooden tabletop/);
   });

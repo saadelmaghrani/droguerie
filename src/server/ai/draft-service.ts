@@ -9,7 +9,7 @@
 //    Chaque partie peut échouer seule : les autres restent utilisables.
 //    Plafond mensuel du site vérifié AVANT tout appel payant (budget.ts).
 // 2. attachDraftToProduct : après « Créer le produit », SEULES les photos choisies par l'admin
-//    sont rattachées ; les autres fichiers sont supprimés.
+//    sont rattachées, DANS SON ORDRE (la 1re = principale) ; les autres fichiers sont supprimés.
 // 3. Brouillon abandonné (page fermée) : tout est supprimé après 24 h.
 import "server-only";
 
@@ -26,13 +26,13 @@ import { estimateCostUsd, type CategorySuggestion, type ProductTextHints } from 
 import { budgetError, ESTIMATED_COST_USD } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeMontage, composeWhite, cutoutProduct, MONTAGE_LABELS, type CutoutProduct, type MontageStyle } from "./studio-cutout";
+import { normalizeOrder, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
+
+export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 
 export type DraftImage = { key: string; width: number; height: number };
 export type DraftPart<T> = { ok: true; value: T } | { ok: false; message: string; accountAction: boolean };
 export type DraftText = { name: string; description: string; category: CategorySuggestion | null };
-/** Photos supplémentaires proposées : montages locaux (fidèles) puis, en option, mises en scène IA. */
-export const EXTRA_SLOTS = ["montage-studio", "montage-table", "ai-0", "ai-1"] as const;
-export type ExtraSlot = (typeof EXTRA_SLOTS)[number];
 export type DraftExtra = { slot: ExtraSlot; kind: "montage" | "ai"; label: string; part: DraftPart<DraftImage> };
 export type DraftResult =
   | {
@@ -45,23 +45,17 @@ export type DraftResult =
     }
   | { ok: false; message: string };
 
-/** 3 photos maximum par produit : la principale + 2 supplémentaires. */
-export const MAX_EXTRAS = 2;
-/** Photos générées par l'IA proposables comme photo principale. */
-export const AI_SLOTS = ["ai-0", "ai-1"] as const satisfies readonly ExtraSlot[];
-export type AiSlot = (typeof AI_SLOTS)[number];
-/**
- * main : photo générée par l'IA (« ai-0 »/« ai-1 »), fond blanc local (« studio ») ou photo d'origine.
- * Sauf si « original » est choisie, la photo d'origine n'est PAS publiée : elle est gardée en sauvegarde
- * (original_storage_key) pour « Revenir à la photo d'origine ».
- */
-export type DraftChoice = { main: "studio" | "original" | AiSlot; keep: ExtraSlot[] };
-
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 const MONTAGES: { slot: ExtraSlot; style: MontageStyle }[] = [
   { slot: "montage-studio", style: "studio" },
   { slot: "montage-table", style: "table" },
 ];
+
+/** Libellés des 2 images IA (consignes distinctes : voir scenes-openai.ts). */
+const AI_LABELS: Record<SceneBackground, readonly [string, string]> = {
+  white: ["Fond blanc · de face", "Fond blanc · vue en plongée"],
+  scene: ["Mise en scène · table en bois", "Mise en scène · vue d'ensemble"],
+};
 
 type PartOutcome = { value: unknown; output: object; model: string; inputTokens?: number; outputTokens?: number; costUsd: number };
 
@@ -190,7 +184,7 @@ export async function createProductDraft(
             outputTokens: result.outputTokens,
             costUsd: estimateImageCostUsd(result.model, result.inputTokens, result.outputTokens),
           };
-        }).then((part): DraftExtra => ({ slot, kind: "ai", label: `${background === "white" ? "Fond blanc IA" : "Mise en scène IA"} ${index + 1}`, part }));
+        }).then((part): DraftExtra => ({ slot, kind: "ai", label: AI_LABELS[background][index], part }));
       })
     : [];
   const text = runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {
@@ -217,50 +211,46 @@ export async function createProductDraft(
 
 type ImageOutput = DraftImage & { role: "studio" | "extra"; slot?: ExtraSlot };
 
-/** Rattache les photos CHOISIES au produit créé ; supprime les fichiers non retenus. */
+/**
+ * Rattache les photos CHOISIES au produit créé, dans l'ordre de l'admin (la 1re = principale) ;
+ * supprime les fichiers non retenus. La photo d'origine, si elle n'est pas publiée, reste en sauvegarde
+ * sur la photo principale (« Revenir à la photo d'origine »).
+ */
 export async function attachDraftToProduct(productId: string, draftId: string, choice: DraftChoice): Promise<{ ok: true; count: number } | { ok: false; message: string }> {
   const draft = await prisma.productDraft.findUnique({ where: { id: draftId } });
   if (!draft || draft.consumedAt) return { ok: false, message: "Les photos générées ont expiré : ajoutez-les depuis la fiche." };
   const generations = await prisma.aiGeneration.findMany({ where: { draftId, status: "PENDING" } });
   const outputOf = (g: (typeof generations)[number]) => g.output as unknown as ImageOutput;
-  const studioGen = generations.find((g) => g.type === "IMAGE_STUDIO" && outputOf(g).role === "studio");
-  const extraGens = generations.filter((g) => g.type !== "TEXT" && outputOf(g).role === "extra");
+  const imageGens = generations.filter((g) => g.type !== "TEXT");
+  const slotOf = (g: (typeof generations)[number]): DraftSlot | undefined => (outputOf(g).role === "studio" ? "studio" : outputOf(g).slot);
+  const genBySlot = new Map(imageGens.flatMap((g) => (slotOf(g) ? [[slotOf(g)!, g] as const] : [])));
 
-  const useStudio = choice.main === "studio" && studioGen !== undefined;
-  // Photo IA choisie comme principale (et réellement générée).
-  const mainAi = extraGens.find((g) => g.type === "IMAGE_SCENE" && outputOf(g).slot === choice.main);
-  // Ordre d'affichage : celui des emplacements proposés ; 2 au maximum (3 photos par produit).
-  // La photo devenue principale n'est pas ajoutée une seconde fois en photo supplémentaire.
-  const keptExtras = EXTRA_SLOTS.filter((slot) => choice.keep.includes(slot) && slot !== choice.main)
-    .map((slot) => extraGens.find((g) => outputOf(g).slot === slot))
-    .filter((g): g is (typeof generations)[number] => g !== undefined)
-    .slice(0, MAX_EXTRAS);
-  const unused = [
-    ...(studioGen && (!useStudio || mainAi) ? [outputOf(studioGen).key] : []),
-    ...extraGens.filter((g) => !keptExtras.includes(g) && g !== mainAi).map((g) => outputOf(g).key),
-  ];
+  const order = normalizeOrder(choice.order, new Set<DraftSlot>(["original", ...genBySlot.keys()]));
+  if (order.length === 0) return { ok: false, message: "Aucune photo choisie : ajoutez la photo principale depuis la fiche." };
+  // Photo d'origine non publiée → sauvegarde sur la principale (jamais les deux : un même fichier serait supprimé deux fois).
+  const backupOriginal = !order.includes("original");
+
+  const rows = order.map((slot, position) => {
+    if (slot === "original") {
+      return { storageKey: draft.originalKey, width: draft.originalWidth, height: draft.originalHeight, source: "ORIGINAL" as const, originalStorageKey: null };
+    }
+    const g = genBySlot.get(slot)!;
+    return {
+      storageKey: outputOf(g).key,
+      width: outputOf(g).width,
+      height: outputOf(g).height,
+      // Image IA : redessinée. Fond blanc / montage local : produit d'origine, fond remplacé.
+      source: g.type === "IMAGE_SCENE" ? ("AI_GENERATED" as const) : ("AI_STUDIO" as const),
+      originalStorageKey: position === 0 && backupOriginal ? draft.originalKey : null,
+    };
+  });
+  const usedGens = order.flatMap((slot) => (slot === "original" ? [] : [genBySlot.get(slot)!]));
+  const unused = imageGens.filter((g) => !usedGens.includes(g)).map((g) => outputOf(g).key);
 
   const result = await prisma.$transaction(async (tx) => {
     if ((await tx.productImage.count({ where: { productId } })) > 0) return null; // produit déjà illustré
-    // Photo principale IA ou fond blanc : la photo d'origine est seulement conservée en sauvegarde (non publiée).
-    const main = mainAi
-      ? { storageKey: outputOf(mainAi).key, width: outputOf(mainAi).width, height: outputOf(mainAi).height, source: "AI_GENERATED" as const, originalStorageKey: draft.originalKey }
-      : useStudio
-        ? { storageKey: outputOf(studioGen!).key, width: outputOf(studioGen!).width, height: outputOf(studioGen!).height, source: "AI_STUDIO" as const, originalStorageKey: draft.originalKey }
-        : { storageKey: draft.originalKey, width: draft.originalWidth, height: draft.originalHeight, source: "ORIGINAL" as const, originalStorageKey: null };
-    const rows = [
-      main,
-      ...keptExtras.map((g) => ({
-        storageKey: outputOf(g).key,
-        width: outputOf(g).width,
-        height: outputOf(g).height,
-        // Montage local : produit d'origine posé sur un décor. Mise en scène IA : image redessinée.
-        source: g.type === "IMAGE_SCENE" ? ("AI_GENERATED" as const) : ("AI_STUDIO" as const),
-        originalStorageKey: null,
-      })),
-    ];
     await tx.productImage.createMany({ data: rows.map((r, position) => ({ ...r, productId, position })) });
-    const accepted = new Set([...(mainAi ? [mainAi.id] : useStudio ? [studioGen!.id] : []), ...keptExtras.map((g) => g.id), ...generations.filter((g) => g.type === "TEXT").map((g) => g.id)]);
+    const accepted = new Set([...usedGens.map((g) => g.id), ...generations.filter((g) => g.type === "TEXT").map((g) => g.id)]);
     for (const g of generations) {
       await tx.aiGeneration.update({ where: { id: g.id }, data: { productId, status: accepted.has(g.id) ? "ACCEPTED" : "REJECTED", decidedAt: new Date() } });
     }
