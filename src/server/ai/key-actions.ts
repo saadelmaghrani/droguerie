@@ -90,3 +90,19 @@ export async function testAiApiKeyAction(formData: FormData): Promise<ApiKeyActi
   }
   return { ok: false, message: TEST_MESSAGES[result.kind] ?? "Test impossible pour le moment : réessayez dans quelques minutes.", accountAction: result.accountAction };
 }
+
+/** Interrupteur « Assistant IA » (Paramètres) : prioritaire sur AI_ENABLED du .env, effet immédiat. */
+export async function setAiEnabledAction(enabled: boolean): Promise<ApiKeyActionResult> {
+  await requireAdmin();
+  if (typeof enabled !== "boolean") return { ok: false, message: "Requête invalide." };
+  await getStoreSettings(); // garantit l'existence de la ligne de paramètres
+  await prisma.storeSettings.update({ where: { id: 1 }, data: { aiEnabled: enabled } });
+  console.info(`[IA] Assistant ${enabled ? "activé" : "désactivé"} depuis l'admin.`);
+  refresh();
+  return {
+    ok: true,
+    message: enabled
+      ? "Assistant IA activé : « Générer avec l'IA » est disponible sur la page Nouveau produit."
+      : "Assistant IA désactivé : les produits se créent à la main.",
+  };
+}

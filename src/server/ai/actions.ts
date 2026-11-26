@@ -24,8 +24,8 @@ const draftOptionsSchema = z.object({
 /** Un seul clic : fond blanc + 2 montages locaux + nom/description (+ 2 mises en scène IA si demandées). Rien n'est enregistré sur un produit. */
 export async function generateProductDraftAction(formData: FormData): Promise<DraftResult> {
   const admin = await requireAdmin();
-  if (!isAiFeatureEnabled()) {
-    console.warn("[IA] Génération demandée alors que AI_ENABLED n'est pas à true dans le .env (assistant masqué).");
+  if (!(await isAiFeatureEnabled())) {
+    console.warn("[IA] Génération demandée alors que l'assistant est désactivé (Paramètres › Assistant IA).");
     return { ok: false, message: "L'assistant IA est désactivé. Vous pouvez remplir la fiche manuellement." };
   }
   if (!(formData instanceof FormData)) return { ok: false, message: "Requête invalide." };

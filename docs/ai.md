@@ -1,6 +1,7 @@
 # Intelligence artificielle
 
-**En pause par défaut** : `AI_ENABLED=true` dans le `.env` (puis redémarrer) pour l'activer ; sinon le bouton
+**En pause par défaut** : le magasin l'active dans **Paramètres › Assistant IA** (interrupteur, effet immédiat ;
+valeur de départ : `AI_ENABLED` du `.env`) ; sinon le bouton
 n'apparaît pas et le reste du site fonctionne normalement (Paramètres › IA indique « IA en pause »).
 
 L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`), via un seul bouton
@@ -84,7 +85,7 @@ faces jamais photographiées. Les montages et images IA gardent la face visible 
 
 | Variable | Rôle |
 |---|---|
-| `AI_ENABLED` | `true` = bouton « Générer avec l'IA » visible (défaut : pause) |
+| `AI_ENABLED` | Valeur de départ de l'interrupteur (défaut : pause). Dès que le magasin règle **Paramètres › Assistant IA › Activer l'assistant IA**, ce choix (`store_settings.ai_enabled`) prime, sans redémarrage |
 | `OPENAI_API_KEY` | Clé de **repli**, utilisée seulement si le magasin n'a pas enregistré la sienne dans l'admin. Jamais préfixée `NEXT_PUBLIC_` |
 | `APP_ENCRYPTION_KEY` | Secret (≥ 32 caractères, `openssl rand -base64 32`) qui chiffre la clé saisie dans l'admin. **Obligatoire** pour l'enregistrer. Ne jamais le changer ni le perdre |
 | `OPENAI_MODEL` | Modèle texte + lecture de photo (défaut `gpt-6-luna`, le plus économique) |
@@ -164,7 +165,7 @@ requête de quelques jetons (coût négligeable) qui vérifie la clé ET le cré
 Règle du projet : **la clé est uniquement dans `.env`** (aucun `.env.local`, aucun `export` dans `~/.zshrc`).
 
 **Contrôles mis en place** (`src/server/ai/key-check.ts`, testé ; `key-status.ts`) :
-- au démarrage du serveur (`src/instrumentation.ts`, si `AI_ENABLED=true`), une ligne `[IA] Clé OpenAI : …`
+- au démarrage du serveur (`src/instrumentation.ts`, si l'assistant est activé), une ligne `[IA] Clé OpenAI : …`
   dans le journal : format, fichier de provenance, conflit éventuel ;
 - avant chaque appel : une clé mal formatée n'est PAS envoyée à OpenAI (erreur `malformed_key`) ;
 - chaque échec : `logAiError()` écrit le type, la consigne technique et l'indice `sk-…abcd` de la clé utilisée ;
@@ -207,7 +208,7 @@ Règle du projet : **la clé est uniquement dans `.env`** (aucun `.env.local`, a
 Où lire le diagnostic : terminal de `npm run dev` en local ; `docker compose logs app` (ou équivalent) en production.
 Lignes à chercher : `[IA] Clé OpenAI : …` (au démarrage) et `[IA] Brouillon …` / `[IA] Test de connexion : …`.
 
-**IA désactivée ou en panne : rien n'est bloqué.** Avec `AI_ENABLED` différent de `true`, la carte « Générer
+**IA désactivée ou en panne : rien n'est bloqué.** Assistant désactivé (Paramètres, ou `AI_ENABLED` tant que l'interrupteur n'a jamais été réglé) : la carte « Générer
 avec l'IA » est masquée et l'encadré des Paramètres indique « Assistant IA désactivé ». En cas d'échec, la partie
 concernée est marquée « non générée » et la fiche se remplit à la main ; photos, création, modification,
 remplacement, suppression et photo principale fonctionnent normalement (vérifié de bout en bout dans les deux cas).

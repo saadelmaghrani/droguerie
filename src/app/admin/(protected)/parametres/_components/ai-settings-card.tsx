@@ -5,17 +5,18 @@
 // La clé elle-même ne sort JAMAIS d'ici : seuls source / 4 derniers caractères / date sont transmis.
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { aiMonthlyBudgetUsd, isAiFeatureEnabled, resolveApiKey } from "@/server/ai/client";
+import { aiEnabledSetting, aiMonthlyBudgetUsd, resolveApiKey } from "@/server/ai/client";
 import { AI_MESSAGES, KEY_ERROR_KINDS } from "@/server/ai/errors";
 import { inspectApiKey } from "@/server/ai/key-check";
 import { getAiUsageSummary } from "@/server/ai/product-text";
 import { AiKeyForm } from "./ai-key-form";
+import { AiToggle } from "./ai-toggle";
 
 const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Casablanca" });
 
 export async function AiSettingsCard() {
-  const enabled = isAiFeatureEnabled();
+  const { enabled } = await aiEnabledSetting();
   const resolved = await resolveApiKey();
   const check = inspectApiKey(resolved.key);
   const ready = check.ok && !resolved.unreadable;
@@ -34,12 +35,8 @@ export async function AiSettingsCard() {
         <CardTitle>Assistant IA</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4 text-sm">
-        {!enabled ? (
-          <p className="rounded-lg border bg-muted/50 px-3 py-2 text-muted-foreground">
-            <strong className="text-foreground">Assistant IA désactivé.</strong> Vous créez et modifiez vos produits normalement, à la
-            main. Pour l&apos;activer, contactez votre prestataire.
-          </p>
-        ) : ready ? (
+        <AiToggle enabled={enabled} />
+        {!enabled ? null : ready ? (
           <p className="flex items-center gap-2 font-medium">
             <CircleCheck className="size-4 text-emerald-600" aria-hidden />
             Assistant IA activé

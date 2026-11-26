@@ -59,7 +59,7 @@ export function ProductForm({
 }: {
   product: EditableProduct | null;
   categories: CategoryOption[];
-  /** IA activée (AI_ENABLED) : affiche « Générer avec l'IA » sur la page Nouveau produit. */
+  /** IA activée (Paramètres › Assistant IA, sinon AI_ENABLED) : affiche « Générer avec l'IA » sur la page Nouveau produit. */
   aiEnabled?: boolean;
   aiConfigured?: boolean;
   /** Création terminée (photos envoyées), juste avant d'ouvrir la fiche : voir new-product-form.tsx. */

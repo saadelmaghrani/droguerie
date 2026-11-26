@@ -3,7 +3,10 @@
 // absente, mal recopiée ou lue depuis un autre fichier que prévu — avant le premier clic « Générer ».
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  if (process.env.AI_ENABLED?.trim().toLowerCase() !== "true") return;
+  // Assistant désactivé (Paramètres, sinon AI_ENABLED) : rien à vérifier. Base injoignable au démarrage : repli .env.
+  const { aiEnabledFromEnv, aiEnabledSetting } = await import("./server/ai/client");
+  const enabled = (await aiEnabledSetting().catch(() => ({ enabled: aiEnabledFromEnv() }))).enabled;
+  if (!enabled) return;
   const { describeKeyStatus, getApiKeyStatus } = await import("./server/ai/key-status");
   const status = await getApiKeyStatus();
   const line = describeKeyStatus(status);

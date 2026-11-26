@@ -21,12 +21,26 @@ export function aiModel(): string {
   return process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
 }
 
+/** AI_ENABLED du .env : repli tant que l'interrupteur n'a jamais été réglé dans l'admin. */
+export function aiEnabledFromEnv(): boolean {
+  return process.env.AI_ENABLED?.trim().toLowerCase() === "true";
+}
+
 /**
  * Interrupteur général de l'IA (bouton « Générer avec l'IA » de la page Nouveau produit).
- * En pause par défaut : AI_ENABLED=true dans le .env pour l'activer. Le reste du site n'en dépend pas.
+ * Réglé par le magasin dans Paramètres › Assistant IA (prioritaire) ; sinon AI_ENABLED du .env
+ * (en pause par défaut). Relu à chaque appel : effet immédiat. Le reste du site n'en dépend pas.
  */
-export function isAiFeatureEnabled(): boolean {
-  return process.env.AI_ENABLED?.trim().toLowerCase() === "true";
+export async function aiEnabledSetting(): Promise<{ enabled: boolean; source: "admin" | "env" }> {
+  const { prisma } = await import("@/lib/prisma");
+  const row = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { aiEnabled: true } });
+  return row?.aiEnabled === null || row?.aiEnabled === undefined
+    ? { enabled: aiEnabledFromEnv(), source: "env" }
+    : { enabled: row.aiEnabled, source: "admin" };
+}
+
+export async function isAiFeatureEnabled(): Promise<boolean> {
+  return (await aiEnabledSetting()).enabled;
 }
 
 export type ApiKeySource = "admin" | "env";
