@@ -196,7 +196,7 @@ function Choose({ pending, onFile, categoryNames }: { pending: boolean; onFile: 
             </div>
           </dl>
           <p className="text-muted-foreground">
-            Pas de prix (jamais affichés sur le site). Les photos s&apos;ajoutent ensuite depuis chaque fiche.
+            Pas de prix (à saisir ensuite sur chaque fiche, masqués par défaut). Les photos s&apos;ajoutent ensuite depuis chaque fiche.
           </p>
           <div className="grid gap-1.5">
             <p className="font-medium">Catégories existantes</p>
@@ -268,7 +268,7 @@ function Review({
           {analysis.priceColumns.length > 0 && (
             <p className="flex items-start gap-1.5">
               <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              Colonne « {analysis.priceColumns.join(" », « ")} » ignorée : les prix ne sont jamais importés ni affichés.
+              Colonne « {analysis.priceColumns.join(" », « ")} » ignorée : les prix ne sont pas importés (à saisir sur chaque fiche).
             </p>
           )}
           {analysis.ignoredColumns.length > 0 && (

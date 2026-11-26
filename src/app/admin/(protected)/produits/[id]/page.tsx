@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { ChevronRight } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/server/auth/dal";
+import { priceToInput } from "@/lib/price";
 import { getProduct, listCategoryOptions } from "@/server/products/service";
 import { StatusBadge } from "../_components/status-badge";
 import { ProductForm } from "../_components/product-form";
@@ -42,6 +43,8 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
           categoryId: product.categoryId,
           status: product.status,
           isFeatured: product.isFeatured,
+          price: priceToInput(product.price === null ? null : Number(product.price)),
+          showPrice: product.showPrice,
           imageCount: product._count.images,
           images: product.images,
         }}

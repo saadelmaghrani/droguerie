@@ -205,7 +205,8 @@ model Category {
   @@map("categories")
 }
 
-/// Produit du catalogue. Aucun prix, volontairement.
+/// Produit du catalogue. Prix FACULTATIF et MASQUÉ par défaut (« Prix sur demande via WhatsApp ») :
+/// il n'est montré et envoyé au site public que si show_price est vrai ET qu'un prix est saisi.
 model Product {
   id            String        @id @default(uuid(7)) @db.Uuid
   name          String
@@ -216,6 +217,9 @@ model Product {
   status        ProductStatus @default(DRAFT)
   isFeatured    Boolean       @default(false) @map("is_featured")
   featuredOrder Int?          @map("featured_order")
+  // Prix en dirhams (DH / MAD), 2 décimales. Decimal (pas Float) : montant exact, sans erreur d'arrondi.
+  price         Decimal?      @db.Decimal(10, 2)
+  showPrice     Boolean       @default(false) @map("show_price")
   // RESTRICT : impossible de supprimer une catégorie qui contient encore des produits.
   categoryId    String        @map("category_id") @db.Uuid
   category      Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)

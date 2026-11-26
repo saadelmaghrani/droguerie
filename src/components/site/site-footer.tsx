@@ -69,7 +69,7 @@ export function SiteFooter({ settings, categories }: { settings: PublicSettings;
 
         <section className="grid content-start gap-3">
           <h2 className="text-base font-semibold text-slate-900">Nous contacter</h2>
-          <p className="text-sm text-slate-600">Prix et disponibilité sur demande, directement sur WhatsApp.</p>
+          <p className="text-sm text-slate-600">Prix, disponibilité et commandes : directement sur WhatsApp.</p>
           {settings.defaultWhatsapp && (
             <a
               href={whatsappUrl(settings.defaultWhatsapp, `Bonjour ${settings.storeName}, j'ai une question.`)}
@@ -105,7 +105,7 @@ export function SiteFooter({ settings, categories }: { settings: PublicSettings;
           )}
         </section>
       </div>
-      <p className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500">{settings.storeName} · Aucun prix affiché : demandez-nous sur WhatsApp.</p>
+      <p className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500">{settings.storeName} · Une question, un prix, une disponibilité ? Écrivez-nous sur WhatsApp.</p>
     </footer>
   );
 }

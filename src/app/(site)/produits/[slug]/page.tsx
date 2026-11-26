@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { formatPrice } from "@/lib/price";
 import { ArrowRight } from "lucide-react";
 import { ProductDetail } from "@/components/catalogue/product-detail";
 import { PixelViewContent } from "@/components/site/meta-pixel";
@@ -26,7 +27,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   await connection();
   const product = await getPublicProduct((await params).slug);
   if (!product) return { title: "Produit introuvable", robots: { index: false } };
-  const description = excerpt(product.description, `${product.name} — ${product.category.name}. Prix et disponibilité sur demande via WhatsApp.`);
+  const description = excerpt(
+    product.description,
+    product.price !== null
+      ? `${product.name} — ${product.category.name}. ${formatPrice(product.price)}. Disponibilité et commande via WhatsApp.`
+      : `${product.name} — ${product.category.name}. Prix et disponibilité sur demande via WhatsApp.`,
+  );
   const image = product.images[0];
   return {
     title: product.name,

@@ -2,6 +2,8 @@
 //
 // Règle de visibilité (validée le 21/11/2026), appliquée dans CHAQUE requête :
 //   produit visible ⇔ statut « Publié » ET catégorie visible (is_active).
+// Prix : envoyé au site UNIQUEMENT via publicPrice() (affiché ET renseigné), sinon null — la valeur
+// d'un prix masqué ne sort jamais d'ici (ni HTML, ni données React envoyées au navigateur).
 // Aucune donnée d'administration (brouillons, références internes…) ne sort d'ici.
 import "server-only";
 
@@ -11,6 +13,7 @@ import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { activePixelId } from "@/lib/meta-pixel";
 import { prisma } from "@/lib/prisma";
+import { publicPrice } from "@/lib/price";
 import { pickWhatsappPhone } from "@/lib/product-visibility";
 import type { ProductDetailData } from "@/server/products/preview";
 import type { SocialLinks } from "@/server/settings/service";
@@ -144,6 +147,8 @@ export type ProductCardData = {
   /** Pictogramme de la catégorie : image par défaut si le produit n'a pas de photo. */
   categoryIcon: CategoryIconKey;
   image: { key: string; width: number; height: number } | null;
+  /** Prix à afficher (DH), ou null : masqué ou non renseigné → « Prix sur demande ». */
+  price: number | null;
 };
 
 const visibleWhere = { status: "PUBLISHED" as const, category: { isActive: true } };
@@ -152,6 +157,8 @@ const cardSelect = {
   name: true,
   slug: true,
   brand: true,
+  price: true,
+  showPrice: true,
   category: { select: { name: true, icon: true } },
   images: { where: { position: 0 }, select: { storageKey: true, width: true, height: true } },
 } satisfies Prisma.ProductSelect;
@@ -167,6 +174,7 @@ function toCard(p: CardRow): ProductCardData {
     categoryName: p.category.name,
     categoryIcon: categoryIconKey(p.category.icon, p.category.name),
     image: image ? { key: image.storageKey, width: image.width, height: image.height } : null,
+    price: publicPrice(p.price, p.showPrice),
   };
 }
 
@@ -281,6 +289,7 @@ export async function getPublicProduct(slug: string): Promise<PublicProduct | nu
     categoryId,
     images: product.images,
     whatsappPhone: pickWhatsappPhone(whatsappNumber, defaultNumber),
+    price: publicPrice(product.price, product.showPrice),
     updatedAt: product.updatedAt,
   };
 }

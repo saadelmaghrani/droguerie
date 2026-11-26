@@ -1,8 +1,10 @@
 // Fiche produit du site public. Utilisée aussi par l'aperçu admin (/admin/produits/<id>/apercu)
-// pour que l'aperçu soit exactement ce que verra le client. Aucun prix (cahier des charges).
+// pour que l'aperçu soit exactement ce que verra le client. Prix affiché seulement s'il est à afficher
+// (product.price non null) ; sinon « Prix et disponibilité sur demande ».
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { whatsappUrl } from "@/lib/phone";
+import { formatPrice } from "@/lib/price";
 import { productWhatsappMessage } from "@/lib/product-visibility";
 import type { ProductDetailData } from "@/server/products/preview";
 import { WhatsappIcon } from "@/components/site/whatsapp-icon";
@@ -22,6 +24,8 @@ export function ProductDetail({
   const waHref = product.whatsappPhone
     ? whatsappUrl(product.whatsappPhone, productWhatsappMessage(product.name, product.reference, productUrl))
     : null;
+  const hasPrice = product.price !== null;
+  const ctaLabel = hasPrice ? "Commander sur WhatsApp" : "Demander le prix sur WhatsApp";
   const crumb = (href: string, label: string) =>
     preview ? <span>{label}</span> : <Link href={href} className="hover:text-slate-900 hover:underline">{label}</Link>;
 
@@ -46,9 +50,16 @@ export function ProductDetail({
           </div>
 
           <div className="grid gap-2 rounded-2xl bg-slate-50 p-4 ring-1 ring-slate-200">
-            <p className="text-sm text-slate-600">
-              Prix et disponibilité sur demande : contactez-nous directement sur WhatsApp.
-            </p>
+            {hasPrice ? (
+              <>
+                <p className="text-2xl font-semibold tabular-nums tracking-tight text-slate-900">{formatPrice(product.price!)}</p>
+                <p className="text-sm text-slate-600">Disponibilité et commande : contactez-nous directement sur WhatsApp.</p>
+              </>
+            ) : (
+              <p className="text-sm text-slate-600">
+                Prix et disponibilité sur demande : contactez-nous directement sur WhatsApp.
+              </p>
+            )}
             {product.whatsappPhone ? (
               <a
                 href={waHref!}
@@ -57,7 +68,7 @@ export function ProductDetail({
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 py-2 text-center font-semibold text-slate-900 shadow-sm transition hover:bg-[#1ebe5b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               >
                 <WhatsappIcon className="size-5" />
-                Demander le prix sur WhatsApp
+                {ctaLabel}
               </a>
             ) : (
               <p className="text-sm text-slate-500">Contact WhatsApp momentanément indisponible.</p>
@@ -86,7 +97,7 @@ export function ProductDetail({
               className="flex h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 font-semibold text-slate-900 shadow-sm active:bg-[#1ebe5b]"
             >
               <WhatsappIcon className="size-5 shrink-0" />
-              <span className="truncate">Demander le prix sur WhatsApp</span>
+              <span className="truncate">{ctaLabel}</span>
             </a>
           </div>
         </>

@@ -70,6 +70,7 @@ export function ProductForm({
   const initial: ProductFormValues = product ? {
     name: product.name, slug: product.slug, description: product.description, reference: product.reference,
     brand: product.brand, categoryId: product.categoryId, status: product.status, isFeatured: product.isFeatured,
+    price: product.price, showPrice: product.showPrice,
   } : {
     name: "",
     slug: "",
@@ -79,6 +80,8 @@ export function ProductForm({
     categoryId: "",
     status: "PUBLISHED", // publié par défaut (réellement publié une fois la photo principale en place)
     isFeatured: false,
+    price: "",
+    showPrice: false, // prix masqué par défaut : « Prix sur demande via WhatsApp »
   };
   const [values, setValues] = useState<ProductFormValues>(initial);
   // Création : photos choisies avant l'enregistrement, envoyées juste après la création du produit.
@@ -165,6 +168,8 @@ export function ProductForm({
       ? failure.fieldErrors[field as keyof typeof failure.fieldErrors]
       : undefined;
   const generalError = failure && Object.keys(failure.fieldErrors).length === 0 ? failure.message : undefined;
+  // Prix : erreur serveur (tant que la saisie n'a pas changé) ou oubli évident (afficher sans prix).
+  const priceError = errorOf("price") ?? (values.showPrice && !values.price.trim() && failure ? "Saisissez le prix à afficher, ou désactivez l'affichage." : undefined);
   const inputProps = (field: "name" | "slug" | "description" | "reference" | "brand") => ({
     id: `p-${field}`,
     name: field,
@@ -197,6 +202,7 @@ export function ProductForm({
       <input type="hidden" name="categoryId" value={values.categoryId} />
       <input type="hidden" name="newCategoryName" value={newCategoryName} />
       <input type="hidden" name="isFeatured" value={values.isFeatured ? "on" : ""} />
+      <input type="hidden" name="showPrice" value={values.showPrice ? "on" : ""} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* Colonne principale : contenu de la fiche */}
@@ -458,6 +464,50 @@ export function ProductForm({
                   <p className="text-xs text-muted-foreground">Affiché dans « Produits mis en avant » sur l&apos;accueil.</p>
                 </div>
                 <Switch id="p-featured" checked={values.isFeatured} onCheckedChange={(c) => set("isFeatured", c)} disabled={pending} />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Prix</CardTitle>
+            </CardHeader>
+            <CardContent className="grid gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="p-price">Prix</Label>
+                <div className="flex items-center rounded-lg border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-aria-invalid:border-destructive">
+                  <input
+                    id="p-price"
+                    name="price"
+                    value={values.price}
+                    onChange={(e) => set("price", e.target.value)}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    placeholder="Facultatif"
+                    maxLength={20}
+                    disabled={pending}
+                    aria-invalid={priceError ? true : undefined}
+                    aria-describedby={priceError ? "p-price-error" : "p-price-hint"}
+                    className="h-8 min-w-0 flex-1 bg-transparent px-2.5 text-sm tabular-nums outline-none disabled:opacity-50"
+                  />
+                  <span className="select-none pr-2.5 text-sm text-muted-foreground">DH</span>
+                </div>
+                {priceError ? (
+                  <FieldError id="p-price-error" message={priceError} />
+                ) : (
+                  <p id="p-price-hint" className="text-xs text-muted-foreground">En dirhams. Visible uniquement dans l&apos;administration tant qu&apos;il n&apos;est pas affiché.</p>
+                )}
+              </div>
+              <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+                <div className="grid gap-1">
+                  <Label htmlFor="p-show-price">Afficher le prix sur le site</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {values.showPrice
+                      ? "Le prix est affiché sur la fiche et dans le catalogue."
+                      : "Masqué : le site indique « Prix sur demande » (WhatsApp)."}
+                  </p>
+                </div>
+                <Switch id="p-show-price" checked={values.showPrice} onCheckedChange={(c) => set("showPrice", c)} disabled={pending} />
               </div>
             </CardContent>
           </Card>

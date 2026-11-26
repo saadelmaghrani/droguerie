@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
 import { cleanCategoryName } from "@/lib/category-match";
+import { parsePriceInput } from "@/lib/price";
 import { isValidSlug, SLUG_MAX_LENGTH, slugify } from "@/lib/slug";
 import { requireAdmin } from "@/server/auth/dal";
 import {
@@ -29,6 +30,10 @@ export type ProductFormValues = {
   categoryId: string;
   status: Status;
   isFeatured: boolean;
+  /** Prix tel que saisi (« 49,90 ») ; vide = prix sur demande. */
+  price: string;
+  /** Afficher le prix sur le site (masqué par défaut). */
+  showPrice: boolean;
 };
 
 export type ProductFormState =
@@ -63,6 +68,8 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     categoryId: text("categoryId", 100),
     status: (STATUSES as readonly string[]).includes(text("status")) ? (text("status") as Status) : "DRAFT",
     isFeatured: formData.get("isFeatured") === "on",
+    price: text("price", 40),
+    showPrice: formData.get("showPrice") === "on",
   };
 
   // Nouvelle catégorie proposée par l'IA : seulement à la création, et seulement si aucune catégorie n'est choisie.
@@ -78,6 +85,9 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     for (const issue of parsed.error.issues) fieldErrors[issue.path[0] as ProductField] ??= issue.message;
   }
   if (!values.categoryId && !newCategory) fieldErrors.categoryId ??= "Choisissez une catégorie.";
+  const price = parsePriceInput(values.price);
+  if (!price.ok) fieldErrors.price = price.error;
+  else if (values.showPrice && price.value === null) fieldErrors.price = "Saisissez le prix à afficher, ou décochez « Afficher le prix sur le site ».";
   // Adresse : vide → générée depuis le nom ; sinon elle doit être valide.
   const slug = parsed.success ? parsed.data.slug || slugify(parsed.data.name) : "";
   if (parsed.success && !isValidSlug(slug)) {
@@ -88,7 +98,12 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
   }
 
   const { id, name, description, reference, brand, categoryId, status } = parsed.data;
-  const data = { name, slug, description, reference, brand, categoryId, status, isFeatured: values.isFeatured };
+  const data = {
+    name, slug, description, reference, brand, categoryId, status, isFeatured: values.isFeatured,
+    price: price.ok ? price.value : null,
+    // Sans prix, rien à afficher : l'option reste désactivée.
+    showPrice: values.showPrice && price.ok && price.value !== null,
+  };
   const result = id ? await updateProduct(id, data) : await createProduct(data, newCategory || undefined);
 
   if (!result.ok) {

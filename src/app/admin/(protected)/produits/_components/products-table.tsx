@@ -23,6 +23,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { mediaUrl } from "@/lib/media";
+import { formatPrice } from "@/lib/price";
 import { changeProductStatus, removeProduct, toggleProductFeatured } from "@/server/products/actions";
 import type { ProductListRow } from "@/server/products/service";
 import { StatusBadge } from "./status-badge";
@@ -60,6 +61,7 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
               <th scope="col" className="px-4 py-2.5 md:w-[45%]">Produit</th>
               <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Catégorie</th>
               <th scope="col" className="hidden px-4 py-2.5 sm:table-cell">Statut</th>
+              <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Prix</th>
               <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Photos</th>
               <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Modifié le</th>
               <th scope="col" className="w-px px-2 py-2.5"><span className="sr-only">Actions</span></th>
@@ -113,6 +115,23 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                     {!row.category.isActive && <span className="block text-xs text-amber-700">Catégorie masquée</span>}
                   </td>
                   <td className="hidden px-4 py-3 sm:table-cell"><StatusBadge status={row.status} /></td>
+                  <td className="hidden whitespace-nowrap px-4 py-3 lg:table-cell">
+                    {row.price === null ? (
+                      <span className="text-xs text-muted-foreground">Sur demande</span>
+                    ) : (
+                      <span
+                        className="inline-flex items-center gap-1.5 tabular-nums"
+                        title={row.showPrice ? "Prix affiché sur le site" : "Prix masqué sur le site (« Prix sur demande »)"}
+                      >
+                        {formatPrice(row.price)}
+                        {row.showPrice ? (
+                          <Eye className="size-3.5 text-emerald-600" aria-label="affiché sur le site" />
+                        ) : (
+                          <EyeOff className="size-3.5 text-muted-foreground" aria-label="masqué sur le site" />
+                        )}
+                      </span>
+                    )}
+                  </td>
                   <td className="hidden px-4 py-3 lg:table-cell">
                     {row.imageCount > 0 ? (
                       <span className="tabular-nums">{row.imageCount}/3</span>

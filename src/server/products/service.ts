@@ -12,7 +12,7 @@ import { productImageKeys } from "./images-service";
 
 export const PRODUCTS_PAGE_SIZE = 20;
 
-export type ProductField = "name" | "slug" | "description" | "reference" | "brand" | "categoryId" | "status";
+export type ProductField = "name" | "slug" | "description" | "reference" | "brand" | "categoryId" | "status" | "price";
 export type ServiceResult =
   | { ok: true; message: string; id?: string; pendingPublish?: boolean; /** Catégorie créée automatiquement pour ce produit. */ createdCategory?: string }
   | { ok: false; message: string; field?: ProductField };
@@ -25,6 +25,9 @@ export type ProductListRow = {
   brand: string | null;
   status: ProductStatus;
   isFeatured: boolean;
+  /** Prix (admin uniquement) et son affichage sur le site. */
+  price: number | null;
+  showPrice: boolean;
   category: { id: string; name: string; isActive: boolean };
   imageCount: number;
   /** Clé de la photo principale (vignette), ou null. */
@@ -50,6 +53,9 @@ export type ProductInput = {
   categoryId: string;
   status: ProductStatus;
   isFeatured: boolean;
+  /** Prix en DH (null = sur demande) ; affiché sur le site seulement si showPrice. */
+  price: number | null;
+  showPrice: boolean;
 };
 
 const NOT_FOUND: ServiceResult = { ok: false, message: "Ce produit n'existe plus (il a peut-être été supprimé)." };
@@ -130,6 +136,8 @@ export async function listProducts(query: ProductListQuery): Promise<{
         brand: p.brand,
         status: p.status,
         isFeatured: p.isFeatured,
+        price: p.price === null ? null : Number(p.price),
+        showPrice: p.showPrice,
         category: p.category,
         imageCount: p._count.images,
         primaryImageKey: p.images[0]?.storageKey ?? null,

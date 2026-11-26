@@ -3,6 +3,7 @@
 import "server-only";
 
 import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
+import { publicPrice } from "@/lib/price";
 import { prisma } from "@/lib/prisma";
 import { pickWhatsappPhone } from "@/lib/product-visibility";
 import type { ProductStatusValue } from "@/lib/product-status";
@@ -20,6 +21,8 @@ export type ProductDetailData = {
   images: { id: string; storageKey: string; width: number; height: number }[];
   /** Numéro WhatsApp résolu (catégorie, sinon défaut), ou null. */
   whatsappPhone: string | null;
+  /** Prix à afficher (DH) : seulement si « Afficher le prix » ET renseigné, sinon null (jamais la valeur masquée). */
+  price: number | null;
 };
 
 export async function getProductDetail(id: string): Promise<ProductDetailData | null> {
@@ -50,5 +53,6 @@ export async function getProductDetail(id: string): Promise<ProductDetailData | 
     category,
     images: product.images,
     whatsappPhone: pickWhatsappPhone(whatsappNumber, defaultNumber),
+    price: publicPrice(product.price, product.showPrice),
   };
 }
