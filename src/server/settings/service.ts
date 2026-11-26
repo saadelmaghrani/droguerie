@@ -15,8 +15,6 @@ export type StoreSettingsData = {
   heroTitle: string | null;
   heroSubtitle: string | null;
   heroCtaLabel: string | null;
-  address: string | null;
-  openingHours: string | null;
   phone: string | null;
   email: string | null;
   socialLinks: SocialLinks;
@@ -50,8 +48,6 @@ export async function getStoreSettings(): Promise<StoreSettingsData & { updatedA
     heroTitle: row.heroTitle,
     heroSubtitle: row.heroSubtitle,
     heroCtaLabel: row.heroCtaLabel,
-    address: row.address,
-    openingHours: row.openingHours,
     phone: row.phone,
     email: row.email,
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
@@ -76,8 +72,6 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
     heroTitle: text(s.heroTitle),
     heroSubtitle: text(s.heroSubtitle),
     heroCtaLabel: text(s.heroCtaLabel),
-    address: text(s.address),
-    openingHours: text(s.openingHours),
     phone: s.phone ? formatPhone(s.phone) : "",
     email: text(s.email),
     facebook: s.socialLinks.facebook ?? "",

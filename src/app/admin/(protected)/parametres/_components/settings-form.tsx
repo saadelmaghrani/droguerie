@@ -48,7 +48,7 @@ type SectionId = "identite" | "banniere" | "infos" | "reseaux" | "seo" | "meta" 
 const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   identite: ["storeName", "primaryColor"],
   banniere: ["heroTitle", "heroSubtitle", "heroCtaLabel"],
-  infos: ["address", "openingHours", "phone", "email"],
+  infos: ["phone", "email"],
   reseaux: ["facebook", "instagram", "tiktok"],
   seo: ["seoTitle", "seoDescription"],
   meta: ["metaPixelId"],
@@ -75,8 +75,6 @@ const FIELD_LABELS: Partial<Record<TextField, string>> = {
   storeName: "Nom du magasin",
   heroTitle: "Titre de la bannière",
   heroSubtitle: "Sous-titre de la bannière",
-  address: "Adresse",
-  openingHours: "Horaires",
   seoTitle: "Titre Google",
   seoDescription: "Description Google",
 };
@@ -199,7 +197,7 @@ export function SettingsForm({
     ),
     banniere: join([saved.heroTitle ? `« ${shorten(saved.heroTitle)} »` : "Sans titre", heroImageKey ? "image" : "sans image"], ""),
     infos: join(
-      [saved.phone && formatPhone(saved.phone), saved.email, saved.address && "adresse", saved.openingHours && "horaires"],
+      [saved.phone && formatPhone(saved.phone), saved.email],
       "Aucune information",
     ),
     reseaux: join(socials.map((k) => SOCIAL_NETWORKS[k].label), "Aucun réseau"),
@@ -328,12 +326,6 @@ export function SettingsForm({
         {panel("infos", "Informations pratiques", "Chaque information laissée vide est automatiquement masquée sur le site.", (
           <>
               <div className="grid gap-5">
-                <Field id="s-address" label="Adresse" error={errorOf("address")}>
-                  <Textarea {...inputProps("address")} maxLength={200} rows={3} />
-                </Field>
-                <Field id="s-openingHours" label="Horaires" error={errorOf("openingHours")} hint="Une ligne par période, ex. « Lundi – Samedi : 9h – 19h ».">
-                  <Textarea {...inputProps("openingHours")} maxLength={300} rows={3} />
-                </Field>
                 <Field
                   id="s-phone"
                   label="Téléphone"
