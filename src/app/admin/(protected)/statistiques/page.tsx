@@ -89,7 +89,8 @@ async function StatsContent({ searchParams }: { searchParams: SearchParams }) {
       )}
 
       {/* 1. Indicateurs clés */}
-      <section aria-label="Indicateurs clés" className="grid gap-4 md:grid-cols-2">
+      {/* 4 cartes sur une ligne (grand écran), 2 sur tablette, 1 sur mobile. */}
+      <section aria-label="Indicateurs clés" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           title="Visites / Visiteurs"
           help="Visite : nouvelle session après 30 minutes d'inactivité. Visiteur : personne distincte chaque jour (identifiant anonyme, sans cookie)."
@@ -196,7 +197,7 @@ function StatsSkeleton() {
   return (
     <div className="grid gap-6" aria-hidden>
       <Skeleton className="h-12 rounded-xl" />
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-40 rounded-xl" />)}
       </div>
       <Skeleton className="h-80 rounded-xl" />
