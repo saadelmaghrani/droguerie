@@ -79,12 +79,7 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
       // Logo : marges unies retirées (sinon il paraît minuscule dans l'en-tête).
       if (preset === "logo") oriented.trim({ threshold: 20 });
       const data = await oriented
-        // Avatar : carré plein (affiché en cercle), centré sur la zone la plus intéressante (visage, logo).
-        .resize(
-          preset === "avatar"
-            ? { width: target.width, height: target.width, fit: "cover", position: "attention" }
-            : { width: target.width, height: target.width, fit: "inside", withoutEnlargement: true },
-        )
+        .resize({ width: target.width, height: target.width, fit: "inside", withoutEnlargement: true })
         .webp({ quality: target.quality, effort: 4 })
         .toBuffer();
       const fileName = `${key}-${target.suffix}.webp`;

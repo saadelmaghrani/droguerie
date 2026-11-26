@@ -13,8 +13,6 @@ export const IMAGE_PRESETS = {
   hero: { folder: "settings/hero", widths: [800, 1600, 2400] as const, keepOriginal: false },
   /** Image personnalisée d'une catégorie (tuiles de l'accueil, aperçu admin). */
   category: { folder: "categories", widths: [320, 800] as const, keepOriginal: false },
-  /** Photo de profil d'un compte admin : carré recadré (affiché en cercle). */
-  avatar: { folder: "avatars", widths: [128, 256] as const, keepOriginal: false },
 } as const;
 
 export type ImagePreset = keyof typeof IMAGE_PRESETS;
