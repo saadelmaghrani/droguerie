@@ -1,16 +1,8 @@
-// Bloc « utilisateur connecté » en bas du menu : initiales, nom, email, déconnexion.
+// Bloc « utilisateur connecté » en bas du menu : photo de profil (ou initiales), nom, email, déconnexion.
 import { Skeleton } from "@/components/ui/skeleton";
 import { getCurrentAdmin } from "@/server/auth/dal";
+import { AdminAvatar } from "./admin-avatar";
 import { LogoutButton } from "./logout-button";
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]!.toUpperCase())
-    .join("");
-}
 
 export async function AdminUserMenu() {
   const admin = await getCurrentAdmin();
@@ -18,12 +10,7 @@ export async function AdminUserMenu() {
 
   return (
     <div className="flex items-center gap-3 rounded-lg px-2 py-1.5">
-      <span
-        className="flex size-8 shrink-0 items-center justify-center rounded-full bg-sidebar-accent text-xs font-semibold text-sidebar-accent-foreground"
-        aria-hidden
-      >
-        {initials(admin.name) || "A"}
-      </span>
+      <AdminAvatar name={admin.name} avatarKey={admin.avatarKey} />
       <div className="min-w-0 flex-1 leading-tight">
         <p className="truncate text-sm font-medium text-sidebar-foreground">{admin.name}</p>
         <p className="truncate text-xs text-muted-foreground">{admin.email}</p>

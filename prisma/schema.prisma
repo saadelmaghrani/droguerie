@@ -79,6 +79,8 @@ model AdminUser {
   email        String    @unique
   passwordHash String    @map("password_hash") // argon2id, jamais le mot de passe en clair
   name         String
+  // Photo de profil (cercle en bas du menu admin) ; null = initiales du nom.
+  avatarKey    String?   @map("avatar_key")
   lastLoginAt  DateTime? @map("last_login_at")
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")

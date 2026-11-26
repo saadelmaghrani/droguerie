@@ -17,7 +17,7 @@ const RENEW_THRESHOLD_MS = SESSION_DURATION_MS / 2;
 /** Un jeton valide fait 43 caractères (32 octets en base64url). */
 const MAX_TOKEN_LENGTH = 64;
 
-export type SessionAdmin = { id: string; name: string; email: string };
+export type SessionAdmin = { id: string; name: string; email: string; /** Photo de profil, ou null (initiales). */ avatarKey: string | null };
 
 function generateSessionToken(): string {
   return randomBytes(32).toString("base64url");
@@ -57,7 +57,7 @@ export async function validateSessionToken(token: string): Promise<SessionAdmin 
   const id = hashSessionToken(token);
   const session = await prisma.adminSession.findUnique({
     where: { id },
-    include: { adminUser: { select: { id: true, name: true, email: true, isActive: true } } },
+    include: { adminUser: { select: { id: true, name: true, email: true, isActive: true, avatarKey: true } } },
   });
   if (!session) return null;
 
@@ -75,8 +75,8 @@ export async function validateSessionToken(token: string): Promise<SessionAdmin 
     });
   }
 
-  const { id: adminId, name, email } = session.adminUser;
-  return { id: adminId, name, email };
+  const { id: adminId, name, email, avatarKey } = session.adminUser;
+  return { id: adminId, name, email, avatarKey };
 }
 
 /** Déconnexion : la session est supprimée côté serveur (le jeton devient inutilisable). */
