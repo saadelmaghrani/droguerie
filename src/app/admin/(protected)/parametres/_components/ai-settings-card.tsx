@@ -4,7 +4,7 @@
 // AUCUN détail technique ici (fichier de configuration, variable, code HTTP) : le diagnostic
 // complet est écrit dans le journal du serveur (démarrage : instrumentation.ts ; erreurs : logAiError).
 // La clé elle-même ne sort JAMAIS d'ici : seuls source / 4 derniers caractères / date sont transmis.
-import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
+import { CircleCheck, CircleX, Sparkles, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SheetClose } from "@/components/ui/sheet";
@@ -48,6 +48,8 @@ export async function AiSettingsRow() {
       title="Assistant IA"
       description="Activation, clé API OpenAI du magasin et consommation du mois."
       summary={summary}
+      icon={<Sparkles aria-hidden />}
+      actionLabel="Configurer l'assistant IA"
       badge={
         alert || (enabled && !ready) ? (
           <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">

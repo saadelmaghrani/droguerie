@@ -1,11 +1,11 @@
 "use client";
 
-// Une ligne de la liste « Paramètres » : titre, résumé compact de la configuration actuelle et bouton
-// « Modifier », qui ouvre un panneau latéral avec UNIQUEMENT les réglages de ce modèle.
+// Une carte de la page « Paramètres » : titre (+ badge d'état), description, résumé de la configuration
+// enregistrée, puis un bouton d'action (icône + libellé propre à la section) qui ouvre un panneau latéral
+// avec UNIQUEMENT les réglages de cette section. Fermé par défaut.
 // Le contenu du panneau (children) gère lui-même son corps et son pied (voir SettingsSheetBody / Footer).
 // Lien direct possible : /admin/parametres#<id> ouvre le panneau (ex. #ia depuis « Nouveau produit »).
 import { useEffect, useState } from "react";
-import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,8 @@ export function SettingsRow({
   description,
   summary,
   badge,
+  icon,
+  actionLabel,
   open: controlledOpen,
   onOpenChange,
   children,
@@ -25,6 +27,9 @@ export function SettingsRow({
   description: string;
   summary: React.ReactNode;
   badge?: React.ReactNode;
+  /** Icône (élément déjà rendu, ex. <Store /> : transmissible depuis un composant serveur) et libellé du bouton. */
+  icon: React.ReactNode;
+  actionLabel: string;
   /** Ouverture contrôlée par le parent (formulaire) ; sinon gérée ici. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -43,18 +48,19 @@ export function SettingsRow({
   }, []);
 
   return (
-    <li id={id} className="scroll-mt-20">
-      <div className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-4">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-medium">{title}</h2>
-            {badge}
-          </div>
-          <div className="mt-0.5 truncate text-sm text-muted-foreground">{summary}</div>
+    <li id={id} className="grid scroll-mt-20 gap-4 rounded-xl border bg-card p-5 shadow-xs">
+      <div className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-heading text-base font-medium">{title}</h2>
+          {badge}
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} aria-label={`Modifier : ${title}`} className="self-start sm:self-auto">
-          <Pencil aria-hidden />
-          Modifier
+        <p className="text-sm text-muted-foreground">{description}</p>
+        <div className="mt-1 truncate text-sm text-foreground/80">{summary}</div>
+      </div>
+      <div>
+        <Button type="button" variant="outline" onClick={() => setOpen(true)}>
+          {icon}
+          {actionLabel}
         </Button>
       </div>
       <Sheet open={open} onOpenChange={setOpen}>

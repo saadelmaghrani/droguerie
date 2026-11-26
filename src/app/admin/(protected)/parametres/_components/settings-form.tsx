@@ -1,14 +1,27 @@
 "use client";
 
-// Paramètres du magasin : LISTE COMPACTE de modèles de configuration (Identité, Bannière…), chacun avec un
-// résumé et un bouton « Modifier » qui ouvre un panneau avec ses seuls champs (SettingsRow).
+// Paramètres du magasin : une CARTE par section (Identité, Bannière…), avec description, résumé et un bouton
+// d'action qui ouvre un panneau avec ses seuls champs (SettingsRow). Tous les panneaux sont fermés par défaut.
 // Un seul formulaire / une seule action (saveStoreSettings) : à l'enregistrement d'un panneau, TOUTES les
 // valeurs actuelles sont envoyées (les autres modèles sont inchangés). « Annuler » ou fermer : modifications
 // du panneau abandonnées. Le logo et l'image de bannière s'enregistrent immédiatement (comme avant).
 
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CircleAlert, CircleCheck, Loader2, TriangleAlert } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  ImageIcon,
+  LayoutTemplate,
+  Loader2,
+  Megaphone,
+  Phone,
+  Search,
+  Share2,
+  Store,
+  TriangleAlert,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -41,6 +54,22 @@ const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   meta: ["metaPixelId"],
   accueil: [],
 };
+
+/** Bouton d'action de chaque carte. */
+const SECTION_ACTIONS: Record<SectionId, { icon: LucideIcon; label: string }> = {
+  identite: { icon: Store, label: "Modifier l'identité" },
+  banniere: { icon: ImageIcon, label: "Modifier la bannière" },
+  infos: { icon: Phone, label: "Modifier les informations" },
+  reseaux: { icon: Share2, label: "Modifier les réseaux sociaux" },
+  seo: { icon: Search, label: "Modifier le référencement" },
+  meta: { icon: Megaphone, label: "Configurer le Pixel Meta" },
+  accueil: { icon: LayoutTemplate, label: "Choisir les sections" },
+};
+
+function SectionIcon({ id }: { id: SectionId }) {
+  const Icon = SECTION_ACTIONS[id].icon;
+  return <Icon aria-hidden />;
+}
 
 const FIELD_LABELS: Partial<Record<TextField, string>> = {
   storeName: "Nom du magasin",
@@ -201,6 +230,8 @@ export function SettingsForm({
 
   const panel = (id: SectionId, title: string, description: string, body: React.ReactNode) => (
     <SettingsRow
+      icon={<SectionIcon id={id} />}
+      actionLabel={SECTION_ACTIONS[id].label}
       key={id}
       id={`parametres-${id}`}
       title={title}
@@ -242,7 +273,7 @@ export function SettingsForm({
         </div>
       )}
 
-      <ul className="divide-y rounded-xl border bg-card" aria-label="Modèles de configuration">
+      <ul className="grid gap-4" aria-label="Modèles de configuration">
         {aiRow}
         {panel("identite", "Identité", "Nom affiché sur le site, couleur principale des boutons et liens, logo.", (
           <>
