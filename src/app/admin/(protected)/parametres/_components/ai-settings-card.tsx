@@ -1,5 +1,5 @@
 // Ligne « Assistant IA » des Paramètres (liste compacte) : résumé (activé ou non, clé masquée, coût du mois)
-// et, dans le panneau « Modifier », l'interrupteur, la clé API, la consommation et la dernière alerte,
+// et, dans sa fenêtre d'édition, l'interrupteur, la clé API, la consommation et la dernière alerte,
 // en langage simple pour le commerçant. Composant serveur.
 // AUCUN détail technique ici (fichier de configuration, variable, code HTTP) : le diagnostic
 // complet est écrit dans le journal du serveur (démarrage : instrumentation.ts ; erreurs : logAiError).
@@ -7,14 +7,14 @@
 import { CircleCheck, CircleX, Sparkles, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { SheetClose } from "@/components/ui/sheet";
+import { DialogClose } from "@/components/ui/dialog";
 import { aiEnabledSetting, aiMonthlyBudgetUsd, resolveApiKey } from "@/server/ai/client";
 import { AI_MESSAGES, KEY_ERROR_KINDS } from "@/server/ai/errors";
 import { inspectApiKey } from "@/server/ai/key-check";
 import { getAiUsageSummary } from "@/server/ai/product-text";
 import { AiKeyForm } from "./ai-key-form";
 import { AiToggle } from "./ai-toggle";
-import { SettingsRow, SettingsSheetBody, SettingsSheetFooter } from "./settings-row";
+import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
 
 const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Casablanca" });
@@ -58,7 +58,7 @@ export async function AiSettingsRow() {
         ) : null
       }
     >
-      <SettingsSheetBody className="gap-4">
+      <SettingsDialogBody className="gap-4">
         <AiToggle enabled={enabled} />
         {!enabled ? null : ready ? (
           <p className="flex items-center gap-2 font-medium">
@@ -132,14 +132,14 @@ export async function AiSettingsRow() {
             </ul>
           </details>
         )}
-      </SettingsSheetBody>
-      <SettingsSheetFooter>
-        <SheetClose asChild>
+      </SettingsDialogBody>
+      <SettingsDialogFooter>
+        <DialogClose asChild>
           <Button type="button" variant="outline">
             Fermer
           </Button>
-        </SheetClose>
-      </SettingsSheetFooter>
+        </DialogClose>
+      </SettingsDialogFooter>
     </SettingsRow>
   );
 }

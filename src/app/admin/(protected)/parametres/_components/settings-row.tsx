@@ -1,13 +1,14 @@
 "use client";
 
 // Une carte de la page « Paramètres » : titre (+ badge d'état), description, résumé de la configuration
-// enregistrée, puis un bouton d'action (icône + libellé propre à la section) qui ouvre un panneau latéral
-// avec UNIQUEMENT les réglages de cette section. Fermé par défaut.
-// Le contenu du panneau (children) gère lui-même son corps et son pied (voir SettingsSheetBody / Footer).
-// Lien direct possible : /admin/parametres#<id> ouvre le panneau (ex. #ia depuis « Nouveau produit »).
+// enregistrée, puis un bouton d'action (icône + libellé propre à la section) qui ouvre une fenêtre modale
+// CENTRÉE et compacte (512 px max, hauteur selon le contenu, 85 % de l'écran au plus avec défilement
+// interne) avec UNIQUEMENT les réglages de cette section. Fermée par défaut.
+// Le contenu de la fenêtre (children) gère lui-même son corps et son pied (SettingsDialogBody / Footer).
+// Lien direct possible : /admin/parametres#<id> ouvre la fenêtre (ex. #ia depuis « Nouveau produit »).
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 export function SettingsRow({
@@ -39,7 +40,7 @@ export function SettingsRow({
   const open = controlledOpen ?? localOpen;
   const setOpen = (value: boolean) => (onOpenChange ? onOpenChange(value) : setLocalOpen(value));
 
-  // Arrivée par un lien …#id : panneau ouvert directement.
+  // Arrivée par un lien …#id : fenêtre ouverte directement.
   useEffect(() => {
     if (window.location.hash !== `#${id}`) return;
     const frame = requestAnimationFrame(() => setOpen(true));
@@ -64,25 +65,26 @@ export function SettingsRow({
           {actionLabel}
         </Button>
       </div>
-      <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent className="w-full gap-0 data-[side=right]:sm:max-w-lg">
-          <SheetHeader className="border-b pr-12">
-            <SheetTitle>{title}</SheetTitle>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
+      <Dialog open={open} onOpenChange={setOpen}>
+        {/* Centrée (composant Dialog), compacte, hauteur selon le contenu ; seul le corps défile si besoin. */}
+        <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-lg">
+          <DialogHeader className="gap-1 border-b p-4 pr-12">
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
           {children}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </li>
   );
 }
 
-/** Corps défilant du panneau. */
-export function SettingsSheetBody({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("grid flex-1 content-start gap-5 overflow-y-auto p-4", className)}>{children}</div>;
+/** Corps de la fenêtre : défile seulement si le contenu dépasse la hauteur disponible. */
+export function SettingsDialogBody({ className, children }: { className?: string; children: React.ReactNode }) {
+  return <div className={cn("grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4", className)}>{children}</div>;
 }
 
-/** Pied du panneau (boutons), toujours visible. */
-export function SettingsSheetFooter({ children }: { children: React.ReactNode }) {
-  return <SheetFooter className="flex-row justify-end border-t">{children}</SheetFooter>;
+/** Pied de la fenêtre (Annuler / Enregistrer alignés à droite), toujours visible. */
+export function SettingsDialogFooter({ children }: { children: React.ReactNode }) {
+  return <div className="flex shrink-0 flex-row justify-end gap-2 rounded-b-xl border-t bg-muted/50 p-4">{children}</div>;
 }

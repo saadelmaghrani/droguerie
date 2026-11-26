@@ -1,10 +1,10 @@
 "use client";
 
 // Paramètres du magasin : une CARTE par section (Identité, Bannière…), avec description, résumé et un bouton
-// d'action qui ouvre un panneau avec ses seuls champs (SettingsRow). Tous les panneaux sont fermés par défaut.
-// Un seul formulaire / une seule action (saveStoreSettings) : à l'enregistrement d'un panneau, TOUTES les
+// d'action qui ouvre une fenêtre centrée avec ses seuls champs (SettingsRow). Toutes les fenêtres sont fermées par défaut.
+// Un seul formulaire / une seule action (saveStoreSettings) : à l’enregistrement d’une fenêtre, TOUTES les
 // valeurs actuelles sont envoyées (les autres modèles sont inchangés). « Annuler » ou fermer : modifications
-// du panneau abandonnées. Le logo et l'image de bannière s'enregistrent immédiatement (comme avant).
+// de la fenêtre abandonnées. Le logo et l'image de bannière s'enregistrent immédiatement (comme avant).
 
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -35,7 +35,7 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
 import { saveStoreSettings, type SettingsFormState } from "@/server/settings/actions";
 import type { StoreSettingsFormValues } from "@/server/settings/service";
-import { SettingsRow, SettingsSheetBody, SettingsSheetFooter } from "./settings-row";
+import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
 import { StoreImageField } from "./store-image-field";
 
 type Values = StoreSettingsFormValues;
@@ -144,7 +144,7 @@ export function SettingsForm({
     setValues(initial);
   }
 
-  // Succès : fermeture du panneau (retour à la liste), ajustée pendant le rendu. Erreur : le panneau reste ouvert.
+  // Succès : fermeture de la fenêtre (retour aux cartes), ajustée pendant le rendu. Erreur : la fenêtre reste ouverte.
   const submissionId = state?.submissionId;
   const [handledSubmission, setHandledSubmission] = useState(submissionId);
   if (submissionId !== handledSubmission) {
@@ -216,7 +216,7 @@ export function SettingsForm({
     ),
   };
 
-  // Enregistrement d'un panneau : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
+  // Enregistrement d’une fenêtre : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
   const submit = submitWithoutReset(formAction, (data) => {
     for (const [key, value] of Object.entries(values)) data.set(key, typeof value === "boolean" ? (value ? "on" : "") : value);
   });
@@ -247,8 +247,8 @@ export function SettingsForm({
     >
       {/* onSubmit (et non action) : pas de réinitialisation automatique des interrupteurs (voir src/lib/forms.ts). */}
       <form onSubmit={submit} className="contents" noValidate>
-        <SettingsSheetBody>{body}</SettingsSheetBody>
-        <SettingsSheetFooter>
+        <SettingsDialogBody>{body}</SettingsDialogBody>
+        <SettingsDialogFooter>
           <Button type="button" variant="outline" onClick={() => changeOpen(id)(false)} disabled={pending}>
             Annuler
           </Button>
@@ -256,7 +256,7 @@ export function SettingsForm({
             {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
             Enregistrer
           </Button>
-        </SettingsSheetFooter>
+        </SettingsDialogFooter>
       </form>
     </SettingsRow>
   );
