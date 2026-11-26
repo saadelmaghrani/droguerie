@@ -93,26 +93,28 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border bg-background">
-        <table className="w-full text-sm" aria-label="Produits">
-          <thead className="border-b bg-muted/40 text-left text-xs font-medium text-muted-foreground">
+      {/* Tableau clair : en-tête sur fond distinct, lignes aérées séparées par des bordures fines,
+          colonnes alignées (texte à gauche, montants et dates à droite, compteur centré, actions à droite). */}
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-xs">
+        <table className="w-full border-collapse text-sm" aria-label="Produits">
+          <thead className="border-b bg-muted/60 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
             <tr>
-              <th scope="col" className="px-4 py-2.5 md:w-[45%]">Produit</th>
-              <th scope="col" className="hidden px-4 py-2.5 md:table-cell">Catégorie</th>
-              <th scope="col" className="hidden px-4 py-2.5 sm:table-cell">Statut</th>
-              <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Prix</th>
-              <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Photos</th>
-              <th scope="col" className="hidden px-4 py-2.5 lg:table-cell">Modifié le</th>
-              <th scope="col" className="w-px px-2 py-2.5"><span className="sr-only">Actions</span></th>
+              <th scope="col" className="h-11 px-4 text-left align-middle md:w-[40%]">Produit</th>
+              <th scope="col" className="hidden h-11 px-4 text-left align-middle md:table-cell">Catégorie</th>
+              <th scope="col" className="hidden h-11 px-4 text-left align-middle sm:table-cell">Statut</th>
+              <th scope="col" className="hidden h-11 px-4 text-right align-middle lg:table-cell">Prix</th>
+              <th scope="col" className="hidden h-11 px-4 text-center align-middle lg:table-cell">Photos</th>
+              <th scope="col" className="hidden h-11 px-4 text-right align-middle lg:table-cell">Modifié le</th>
+              <th scope="col" className="h-11 w-px px-3 text-right align-middle"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
-          <tbody className="divide-y">
+          <tbody className="divide-y divide-border/70">
             {rows.map((row) => {
               const busy = busyId === row.id && isPending;
               return (
-                <tr key={row.id} className="align-top hover:bg-muted/30">
-                  <td className="max-w-0 px-4 py-3">
-                    <div className="flex items-start gap-2">
+                <tr key={row.id} className="align-middle transition-colors hover:bg-muted/40">
+                  <td className="max-w-0 px-4 py-4">
+                    <div className="flex items-center gap-3">
                       <button
                         type="button"
                         onClick={() => run(row.id, () => toggleProductFeatured(row.id, !row.isFeatured))}
@@ -120,14 +122,14 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                         aria-pressed={row.isFeatured}
                         aria-label={row.isFeatured ? `Retirer « ${row.name} » des produits mis en avant` : `Mettre « ${row.name} » en avant`}
                         title={row.isFeatured ? "Mis en avant (cliquer pour retirer)" : "Mettre en avant"}
-                        className="mt-0.5 shrink-0 rounded text-muted-foreground transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                        className="shrink-0 rounded text-muted-foreground transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                       >
                         <Star className={`size-4 ${row.isFeatured ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />
                       </button>
                       {/* Vignette de la photo principale (320 px, affichée en 40 px) */}
-                      <div className="relative size-10 shrink-0 overflow-hidden rounded-md border bg-muted/40">
+                      <div className="relative size-11 shrink-0 overflow-hidden rounded-lg border bg-muted/40">
                         {row.primaryImageKey ? (
-                          <Image src={mediaUrl(row.primaryImageKey, 320)} alt="" fill sizes="40px" unoptimized className="object-cover" />
+                          <Image src={mediaUrl(row.primaryImageKey, 320)} alt="" fill sizes="44px" unoptimized className="object-cover" />
                         ) : (
                           <ImageOff className="absolute inset-0 m-auto size-4 text-muted-foreground" aria-hidden />
                         )}
@@ -149,12 +151,12 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                       </div>
                     </div>
                   </td>
-                  <td className="hidden px-4 py-3 md:table-cell">
+                  <td className="hidden px-4 py-4 md:table-cell">
                     {row.category.name}
                     {!row.category.isActive && <span className="block text-xs text-amber-700">Catégorie masquée</span>}
                   </td>
-                  <td className="hidden px-4 py-3 sm:table-cell"><StatusBadge status={row.status} /></td>
-                  <td className="hidden whitespace-nowrap px-4 py-3 lg:table-cell">
+                  <td className="hidden px-4 py-4 sm:table-cell"><StatusBadge status={row.status} /></td>
+                  <td className="hidden whitespace-nowrap px-4 py-4 text-right lg:table-cell">
                     {row.price === null ? (
                       <span className="text-xs text-muted-foreground">Sur demande</span>
                     ) : (
@@ -171,7 +173,7 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                       </span>
                     )}
                   </td>
-                  <td className="hidden px-4 py-3 lg:table-cell">
+                  <td className="hidden px-4 py-4 text-center lg:table-cell">
                     {row.imageCount > 0 ? (
                       <span className="tabular-nums">{row.imageCount}/3</span>
                     ) : (
@@ -181,11 +183,11 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                       </span>
                     )}
                   </td>
-                  <td className="hidden whitespace-nowrap px-4 py-3 text-muted-foreground lg:table-cell">
+                  <td className="hidden whitespace-nowrap px-4 py-4 text-right text-muted-foreground tabular-nums lg:table-cell">
                     {dateFormat.format(new Date(row.updatedAt))}
                   </td>
-                  <td className="px-2 py-2">
-                    <div className="flex items-center justify-end gap-1">
+                  <td className="px-3 py-4">
+                    <div className="flex items-center justify-end gap-0.5">
                       {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="En cours…" />}
                       <ViewOnSiteButton row={row} />
                       <DropdownMenu>
