@@ -36,12 +36,10 @@ export type PublicSettings = {
   heroSubtitle: string | null;
   heroCtaLabel: string | null;
   heroImageKey: string | null;
-  aboutText: string | null;
   address: string | null;
   openingHours: string | null;
   phone: string | null;
   email: string | null;
-  mapsEmbedUrl: string | null;
   socialLinks: SocialLinks;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -70,12 +68,10 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     heroSubtitle: row?.heroSubtitle ?? null,
     heroCtaLabel: row?.heroCtaLabel ?? null,
     heroImageKey: row?.heroImageKey ?? null,
-    aboutText: row?.aboutText ?? null,
     address: row?.address ?? null,
     openingHours: row?.openingHours ?? null,
     phone: row?.phone ?? null,
     email: row?.email ?? null,
-    mapsEmbedUrl: row?.mapsEmbedUrl ?? null,
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
     seoTitle: row?.seoTitle ?? null,
     seoDescription: row?.seoDescription ?? null,

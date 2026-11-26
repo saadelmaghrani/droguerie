@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { CircleAlert, CircleCheck, Loader2, MapPin, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isHexColor, readableTextColor } from "@/lib/color";
-import { parseMapsEmbed } from "@/lib/external-links";
 import { parsePixelId } from "@/lib/meta-pixel";
 import { submitWithoutReset } from "@/lib/forms";
 import { formatPhone, normalizePhone } from "@/lib/phone";
@@ -26,7 +25,6 @@ const FIELD_LABELS: Partial<Record<TextField, string>> = {
   storeName: "Nom du magasin",
   heroTitle: "Titre de la bannière",
   heroSubtitle: "Sous-titre de la bannière",
-  aboutText: "Présentation",
   address: "Adresse",
   openingHours: "Horaires",
   seoTitle: "Titre Google",
@@ -127,7 +125,6 @@ export function SettingsForm({
   const placeholders = (Object.keys(FIELD_LABELS) as TextField[]).filter((f) => values[f].includes(PLACEHOLDER_MARK));
   const colorOk = isHexColor(values.primaryColor);
   const phonePreview = values.phone.trim() ? normalizePhone(values.phone) : null;
-  const mapsPreview = values.mapsEmbedUrl.trim() ? parseMapsEmbed(values.mapsEmbedUrl) : null;
   const pixelPreview = parsePixelId(values.metaPixelId);
   const pixelActive = values.metaPixelEnabled && pixelPreview.ok && pixelPreview.value !== null;
 
@@ -197,10 +194,7 @@ export function SettingsForm({
         <StoreImageField kind="hero" label="Image de la bannière" imageKey={heroImageKey} hint="Format paysage conseillé (au moins 1600 px de large). Enregistrée immédiatement." />
       </Section>
 
-      <Section title="Présentation et informations pratiques" description="Chaque bloc laissé vide est automatiquement masqué sur le site.">
-        <Field id="s-aboutText" label="Présentation du magasin" error={errorOf("aboutText")} count={{ value: values.aboutText.length, max: 2000 }}>
-          <Textarea {...inputProps("aboutText")} maxLength={2000} rows={5} />
-        </Field>
+      <Section title="Informations pratiques" description="Chaque information laissée vide est automatiquement masquée sur le site.">
         <div className="grid gap-5 sm:grid-cols-2">
           <Field id="s-address" label="Adresse" error={errorOf("address")}>
             <Textarea {...inputProps("address")} maxLength={200} rows={3} />
@@ -231,35 +225,6 @@ export function SettingsForm({
             <Input {...inputProps("email")} type="email" inputMode="email" autoCapitalize="none" placeholder="contact@exemple.ma" />
           </Field>
         </div>
-        <Field
-          id="s-mapsEmbedUrl"
-          label="Carte Google Maps"
-          error={errorOf("mapsEmbedUrl")}
-          hint={
-            mapsPreview && !mapsPreview.ok ? (
-              <span className="text-destructive">{mapsPreview.error}</span>
-            ) : (
-              <>Dans Google Maps : <strong>Partager → Intégrer une carte → Copier le code</strong>, puis collez-le ici.</>
-            )
-          }
-        >
-          <Textarea {...inputProps("mapsEmbedUrl")} rows={2} spellCheck={false} className="font-mono text-xs" placeholder='<iframe src="https://www.google.com/maps/embed?pb=…"></iframe>' />
-        </Field>
-        {mapsPreview?.ok && (
-          <div className="overflow-hidden rounded-lg border">
-            <p className="flex items-center gap-1.5 border-b bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
-              <MapPin className="size-3.5" aria-hidden />
-              Aperçu de la carte
-            </p>
-            <iframe
-              src={mapsPreview.value}
-              title="Aperçu de la carte Google Maps"
-              className="h-56 w-full"
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-            />
-          </div>
-        )}
       </Section>
 
       <Section title="Réseaux sociaux" description="Facultatif : des icônes apparaîtront dans le pied de page du site.">

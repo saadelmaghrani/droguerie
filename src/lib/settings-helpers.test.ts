@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrastRatio, isHexColor, readableTextColor } from "./color";
-import { parseMapsEmbed, parseSocialUrl } from "./external-links";
+import { parseSocialUrl } from "./external-links";
 
 describe("couleurs", () => {
   it("valide le format #RRGGBB", () => {
@@ -25,30 +25,6 @@ describe("couleurs", () => {
     for (const bg of ["#334155", "#dc2626", "#16a34a", "#2563eb", "#facc15", "#7c3aed", "#0891b2", "#ea580c"]) {
       expect(contrastRatio(bg, readableTextColor(bg))).toBeGreaterThanOrEqual(4.5);
     }
-  });
-});
-
-describe("parseMapsEmbed", () => {
-  const embed = "https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3323";
-  it("accepte l'URL d'intégration", () => {
-    expect(parseMapsEmbed(embed)).toEqual({ ok: true, value: embed });
-  });
-  it("extrait l'adresse d'un code <iframe> complet (&amp; décodé)", () => {
-    const iframe = `<iframe src="https://www.google.com/maps/embed?pb=!1m18&amp;hl=fr" width="600" height="450" style="border:0;" allowfullscreen="" loading="lazy"></iframe>`;
-    expect(parseMapsEmbed(iframe)).toEqual({ ok: true, value: "https://www.google.com/maps/embed?pb=!1m18&hl=fr" });
-  });
-  it.each([
-    ["lien de partage classique", "https://maps.app.goo.gl/abc123"],
-    ["autre site", "https://evil.example.com/maps/embed?pb=1"],
-    ["domaine imitant Google", "https://www.google.com.evil.com/maps/embed?pb=1"],
-    ["http non sécurisé", "http://www.google.com/maps/embed?pb=1"],
-    ["javascript:", "javascript:alert(1)"],
-    ["iframe vers un autre site", `<iframe src="https://evil.com/x"></iframe>`],
-    ["iframe sans src", `<iframe onload="alert(1)"></iframe>`],
-    ["page Google Maps non intégrable", "https://www.google.com/maps/place/Casablanca"],
-    ["texte quelconque", "Casablanca centre"],
-  ])("refuse : %s", (_label, input) => {
-    expect(parseMapsEmbed(input).ok).toBe(false);
   });
 });
 

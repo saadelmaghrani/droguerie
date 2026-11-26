@@ -6,7 +6,7 @@ import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
 import { isHexColor } from "@/lib/color";
 import { parsePixelId } from "@/lib/meta-pixel";
-import { parseMapsEmbed, parseSocialUrl, type SocialNetwork } from "@/lib/external-links";
+import { parseSocialUrl, type SocialNetwork } from "@/lib/external-links";
 import { normalizePhone } from "@/lib/phone";
 import { requireAdmin } from "@/server/auth/dal";
 import { updateStoreSettings, type StoreSettingsFormValues } from "./service";
@@ -32,12 +32,10 @@ const schema = z.object({
   heroTitle: optionalText(80, "Titre"),
   heroSubtitle: optionalText(200, "Sous-titre"),
   heroCtaLabel: optionalText(30, "Texte du bouton"),
-  aboutText: optionalText(2000, "Présentation"),
   address: optionalText(200, "Adresse"),
   openingHours: optionalText(300, "Horaires"),
   phone: z.string().trim().max(40, "Numéro trop long."),
   email: z.union([z.literal(""), z.string().trim().max(120).pipe(z.email("Adresse email invalide."))]),
-  mapsEmbedUrl: z.string().max(4000, "Lien trop long."),
   facebook: z.string().max(400),
   instagram: z.string().max(400),
   tiktok: z.string().max(400),
@@ -56,14 +54,10 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     for (const issue of parsed.error.issues) fieldErrors[issue.path[0] as Field] ??= issue.message;
   }
 
-  // Validations spécifiques (téléphone, carte, réseaux sociaux).
+  // Validations spécifiques (téléphone, réseaux sociaux).
   const phoneInput = read("phone").trim();
   const phone = phoneInput ? normalizePhone(phoneInput) : null;
   if (phone && !phone.ok) fieldErrors.phone ??= phone.error;
-
-  const mapsInput = read("mapsEmbedUrl").trim();
-  const maps = mapsInput ? parseMapsEmbed(mapsInput) : null;
-  if (maps && !maps.ok) fieldErrors.mapsEmbedUrl ??= maps.error;
 
   const pixel = parsePixelId(read("metaPixelId"));
   if (!pixel.ok) fieldErrors.metaPixelId ??= pixel.error;
@@ -90,12 +84,10 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     heroTitle: d.heroTitle,
     heroSubtitle: d.heroSubtitle,
     heroCtaLabel: d.heroCtaLabel,
-    aboutText: d.aboutText,
     address: d.address,
     openingHours: d.openingHours,
     phone: phone?.ok ? phone.value : null,
     email: d.email || null,
-    mapsEmbedUrl: maps?.ok ? maps.value : null,
     socialLinks,
     seoTitle: d.seoTitle,
     seoDescription: d.seoDescription,
