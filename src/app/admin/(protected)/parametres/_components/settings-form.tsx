@@ -273,7 +273,8 @@ export function SettingsForm({
         </div>
       )}
 
-      <ul className="grid gap-4" aria-label="Modèles de configuration">
+      {/* 2 cartes par ligne sur écran large, 1 sur mobile ; cartes d'une même ligne à la même hauteur. */}
+      <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Modèles de configuration">
         {aiRow}
         {panel("identite", "Identité", "Nom affiché sur le site, couleur principale des boutons et liens, logo.", (
           <>

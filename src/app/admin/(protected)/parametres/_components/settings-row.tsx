@@ -48,7 +48,7 @@ export function SettingsRow({
   }, []);
 
   return (
-    <li id={id} className="grid scroll-mt-20 gap-4 rounded-xl border bg-card p-5 shadow-xs">
+    <li id={id} className="flex scroll-mt-20 flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs">
       <div className="grid gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-heading text-base font-medium">{title}</h2>
@@ -57,7 +57,8 @@ export function SettingsRow({
         <p className="text-sm text-muted-foreground">{description}</p>
         <div className="mt-1 truncate text-sm text-foreground/80">{summary}</div>
       </div>
-      <div>
+      {/* mt-auto : bouton toujours en bas de la carte, aligné d'une carte à l'autre. */}
+      <div className="mt-auto">
         <Button type="button" variant="outline" onClick={() => setOpen(true)}>
           {icon}
           {actionLabel}
