@@ -87,13 +87,13 @@ export async function CatalogueView({
       {result.pageCount > 1 && result.rows.length > 0 && (
         <nav aria-label="Pagination" className="flex items-center justify-between gap-2 pt-2">
           {page > 1 ? (
-            <Link href={href(page - 1)} rel="prev" className="inline-flex h-10 items-center gap-1 rounded-full border border-slate-300 px-4 text-sm font-medium hover:border-slate-400">
+            <Link href={href(page - 1)} rel="prev" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-300 px-4 text-sm font-medium hover:border-slate-400">
               <ChevronLeft className="size-4" aria-hidden /> Précédent
             </Link>
           ) : <span />}
           <span className="text-sm text-slate-600" aria-current="page">Page {page} sur {result.pageCount}</span>
           {page < result.pageCount ? (
-            <Link href={href(page + 1)} rel="next" className="inline-flex h-10 items-center gap-1 rounded-full border border-slate-300 px-4 text-sm font-medium hover:border-slate-400">
+            <Link href={href(page + 1)} rel="next" className="inline-flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-slate-300 px-4 text-sm font-medium hover:border-slate-400">
               Suivant <ChevronRight className="size-4" aria-hidden />
             </Link>
           ) : <span />}

@@ -14,6 +14,9 @@ import { ProductsTable } from "./_components/products-table";
 
 export const metadata: Metadata = { title: "Produits" };
 
+/** Boutons « Précédent » / « Suivant » : icône + texte alignés sur une ligne, même taille des deux côtés. */
+const PAGER_BUTTON = "inline-flex items-center gap-1.5 whitespace-nowrap";
+
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) ?? "";
@@ -90,27 +93,34 @@ async function ProductsContent({ searchParams }: { searchParams: SearchParams })
 
       {list.pageCount > 1 && list.rows.length > 0 && (
         <nav aria-label="Pagination" className="flex items-center justify-between gap-2">
-          <Button variant="outline" size="sm" asChild={list.page > 1} disabled={list.page <= 1}>
+          {/* Icône et texte sur une seule ligne, y compris à l'état désactivé (1re / dernière page). */}
+          <Button variant="outline" size="sm" asChild={list.page > 1} disabled={list.page <= 1} className={PAGER_BUTTON}>
             {list.page > 1 ? (
               <Link href={pageHref(list.page - 1)} rel="prev">
                 <ChevronLeft className="size-4" aria-hidden />
                 Précédent
               </Link>
             ) : (
-              <span><ChevronLeft className="size-4" aria-hidden />Précédent</span>
+              <span className={PAGER_BUTTON}>
+                <ChevronLeft className="size-4" aria-hidden />
+                Précédent
+              </span>
             )}
           </Button>
           <span className="text-sm text-muted-foreground" aria-current="page">
             Page {list.page} sur {list.pageCount}
           </span>
-          <Button variant="outline" size="sm" asChild={list.page < list.pageCount} disabled={list.page >= list.pageCount}>
+          <Button variant="outline" size="sm" asChild={list.page < list.pageCount} disabled={list.page >= list.pageCount} className={PAGER_BUTTON}>
             {list.page < list.pageCount ? (
               <Link href={pageHref(list.page + 1)} rel="next">
                 Suivant
                 <ChevronRight className="size-4" aria-hidden />
               </Link>
             ) : (
-              <span>Suivant<ChevronRight className="size-4" aria-hidden /></span>
+              <span className={PAGER_BUTTON}>
+                Suivant
+                <ChevronRight className="size-4" aria-hidden />
+              </span>
             )}
           </Button>
         </nav>
