@@ -16,8 +16,8 @@ export async function GET() {
 
   const csv = toCsv([
     TEMPLATE_HEADERS,
-    ["Éponge grattoir double face x10", first, "Lot de 10 éponges.\nFace abrasive pour les casseroles.", "EP-010", "Spontex", "Publié", "Non"],
-    ["Seau plastique 10 L", second, "", "", "", "Brouillon", ""],
+    ["Éponge grattoir double face x10", first, "Lot de 10 éponges.\nFace abrasive pour les casseroles.", "EP-010", "Spontex", "39,90", "Publié", "Non"],
+    ["Seau plastique 10 L", second, "", "", "", "", "Brouillon", ""],
   ]);
   return new Response("﻿" + csv, {
     headers: {

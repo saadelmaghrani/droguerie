@@ -2,12 +2,13 @@
 // Logique pure (aucun accès base) : la base est lue par src/server/products/import.ts,
 // qui passe ici les catégories et références existantes. Testé par product-import.test.ts.
 import type { CsvRecord } from "./csv";
+import { parsePriceInput } from "./price";
 import type { ProductStatusValue } from "./product-status";
 
 export const IMPORT_MAX_ROWS = 5000;
 export const IMPORT_MAX_BYTES = 5 * 1024 * 1024;
 
-export type ImportField = "name" | "category" | "description" | "reference" | "brand" | "status" | "featured";
+export type ImportField = "name" | "category" | "description" | "reference" | "brand" | "price" | "status" | "featured";
 
 /** Noms de colonnes acceptés (comparés sans accents, majuscules, espaces ni tirets). */
 const HEADER_ALIASES: Record<ImportField, string[]> = {
@@ -16,13 +17,14 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
   description: ["description", "descriptif"],
   reference: ["reference", "ref", "refarticle", "codearticle"],
   brand: ["marque", "brand"],
+  // Prix importé MASQUÉ sur le site (show_price reste désactivé) : à afficher fiche par fiche.
+  price: ["prix", "price", "tarif", "pu", "prixunitaire", "prixht", "prixttc", "prixdh", "prixmad"],
   status: ["statut", "status", "etat"],
   featured: ["misenavant", "enavant", "vedette", "featured"],
 };
-const PRICE_HEADERS = ["prix", "price", "tarif", "pu", "prixunitaire", "prixht", "prixttc"];
 
 /** En-têtes du modèle téléchargeable, dans l'ordre. */
-export const TEMPLATE_HEADERS = ["Nom", "Catégorie", "Description", "Référence", "Marque", "Statut", "Mis en avant"];
+export const TEMPLATE_HEADERS = ["Nom", "Catégorie", "Description", "Référence", "Marque", "Prix", "Statut", "Mis en avant"];
 
 export function normalizeKey(value: string): string {
   return value
@@ -36,7 +38,7 @@ export type HeaderMapping = {
   columns: Partial<Record<ImportField, number>>;
   /** Colonnes non reconnues (ignorées). */
   ignored: string[];
-  /** Colonnes de prix détectées (jamais importées). */
+  /** Colonne de prix importée (prix masqué sur le site par défaut), ou [] s'il n'y en a pas. */
   priceColumns: string[];
   missing: ImportField[];
   duplicated: string[];
@@ -45,17 +47,17 @@ export type HeaderMapping = {
 export function mapHeader(header: string[]): HeaderMapping {
   const columns: HeaderMapping["columns"] = {};
   const ignored: string[] = [];
-  const priceColumns: string[] = [];
   const duplicated: string[] = [];
   header.forEach((raw, index) => {
     const key = normalizeKey(raw);
     if (!key) return;
     const field = (Object.keys(HEADER_ALIASES) as ImportField[]).find((f) => HEADER_ALIASES[f].includes(key));
-    if (field === undefined) (PRICE_HEADERS.includes(key) ? priceColumns : ignored).push(raw.trim());
+    if (field === undefined) ignored.push(raw.trim());
     else if (columns[field] !== undefined) duplicated.push(raw.trim());
     else columns[field] = index;
   });
   const missing = (["name", "category"] as const).filter((f) => columns[f] === undefined);
+  const priceColumns = columns.price === undefined ? [] : [header[columns.price]!.trim()];
   return { columns, ignored, priceColumns, missing, duplicated };
 }
 
@@ -91,6 +93,8 @@ export type ImportRowData = {
   description?: string;
   reference?: string;
   brand?: string;
+  /** Prix en DH (l'affichage sur le site n'est jamais activé par l'import). */
+  price?: number;
   status?: ProductStatusValue;
   isFeatured?: boolean;
 };
@@ -161,6 +165,12 @@ export function validateImportRows(
     if (brand) {
       if (brand.length > 60) errors.push("Marque : 60 caractères maximum.");
       data.brand = brand;
+    }
+    const price = cell("price");
+    if (price) {
+      const parsed = parsePriceInput(price);
+      if (!parsed.ok) errors.push(`Prix « ${price} » : ${parsed.error.replace(/^Prix invalide : /, "")}`);
+      else if (parsed.value !== null) data.price = parsed.value;
     }
     const status = cell("status");
     if (status) {

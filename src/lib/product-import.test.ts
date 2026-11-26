@@ -23,10 +23,20 @@ describe("mapHeader", () => {
   it("signale les colonnes obligatoires manquantes", () => {
     expect(mapHeader(["Nom", "Marque"]).missing).toEqual(["category"]);
   });
-  it("met à part les colonnes de prix (jamais importées) et les colonnes inconnues", () => {
-    const m = mapHeader(["Nom", "Catégorie", "Prix", "Stock"]);
-    expect(m.priceColumns).toEqual(["Prix"]);
+  it("importe la colonne de prix et ignore les colonnes inconnues", () => {
+    const m = mapHeader(["Nom", "Catégorie", "Prix TTC", "Stock"]);
+    expect(m.columns.price).toBe(2);
+    expect(m.priceColumns).toEqual(["Prix TTC"]);
     expect(m.ignored).toEqual(["Stock"]);
+  });
+  it("prix : lu comme dans le formulaire ; invalide → erreur sur la ligne ; vide → aucun prix", () => {
+    const { rows } = run("Nom;Catégorie;Prix\nSeau;Peinture;49,90\nBalai;Peinture;1 250 DH\nPinceau;Peinture;gratuit\nRouleau;Peinture;");
+    expect(rows[0]).toMatchObject({ action: "create", data: { price: 49.9 } });
+    expect(rows[1]).toMatchObject({ action: "create", data: { price: 1250 } });
+    expect(rows[2]).toMatchObject({ action: "error" });
+    expect((rows[2] as { errors: string[] }).errors[0]).toMatch(/Prix « gratuit »/);
+    expect(rows[3]).toMatchObject({ action: "create" });
+    expect((rows[3] as { data: object }).data).not.toHaveProperty("price");
   });
   it("signale une colonne en double", () => {
     expect(mapHeader(["Nom", "Catégorie", "Nom du produit"]).duplicated).toEqual(["Nom du produit"]);
@@ -83,8 +93,9 @@ describe("validateImportRows", () => {
     expect(rows[0]).toMatchObject({ action: "error" });
     if (rows[0]!.action === "error") expect(rows[0]!.errors).toHaveLength(2);
   });
-  it("la colonne prix n'est jamais lue", () => {
+  it("la colonne prix est importée (l'affichage n'est jamais activé par l'import)", () => {
     const { rows } = run("Nom;Catégorie;Prix\nSeau;Peinture;49,90");
-    expect(rows[0]).toEqual({ line: 2, action: "create", data: { name: "Seau", categoryId: "c-peinture", categoryName: "Peinture" } });
+    expect(rows[0]).toEqual({ line: 2, action: "create", data: { name: "Seau", categoryId: "c-peinture", categoryName: "Peinture", price: 49.9 } });
+    expect(JSON.stringify(rows[0])).not.toMatch(/showPrice/);
   });
 });

@@ -115,6 +115,8 @@ export async function importCsv(file: File): Promise<ImportResult> {
             description: d.description ?? null,
             reference: d.reference ?? null,
             brand: d.brand ?? null,
+            price: d.price ?? null,
+            showPrice: false, // prix importé masqué : affiché seulement sur décision, fiche par fiche
             status: d.status ?? "DRAFT",
             isFeatured: d.isFeatured ?? false,
             publishedAt: d.status === "PUBLISHED" ? now : null,
@@ -142,6 +144,8 @@ export async function importCsv(file: File): Promise<ImportResult> {
             description: d.description,
             // La référence sert à retrouver le produit : elle n'est pas réécrite (pas même ses majuscules).
             brand: d.brand,
+            // Prix mis à jour si la cellule est remplie ; le réglage « Afficher le prix » n'est jamais modifié.
+            price: d.price,
             status: d.status,
             isFeatured: d.isFeatured,
             publishedAt: publishedAt.get(productId) ?? (d.status === "PUBLISHED" ? now : undefined),
