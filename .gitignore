@@ -33,9 +33,12 @@ yarn-error.log*
 # env files — secrets jamais versionnés ; seul le modèle .env.example l'est
 .env*
 !.env.example
+!.env.production.example
 
 # Images envoyées (photos, logo, bannière) — sauvegardées séparément, jamais dans Git
 /storage/
+# Sauvegardes locales de test (docker-compose.prod.yml)
+/backups/
 
 # Prisma — client généré automatiquement (recréé par `prisma generate`)
 /src/generated/

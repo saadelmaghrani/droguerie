@@ -1,7 +1,22 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Production (Docker) : dossier .next/standalone autonome (serveur minimal + seuls les fichiers nécessaires).
+  // Sans effet sur `npm run dev`. Voir Dockerfile et docs/deployment.md.
+  output: "standalone",
+  // Version déployée (hash Git, passé au build Docker) : après une mise à jour, un onglet resté ouvert sur
+  // l'ancienne version recharge la page au lieu d'échouer (« version skew »). Vide en local.
+  deploymentId: process.env.DEPLOYMENT_VERSION || undefined,
+  // Les dossiers de données (photos envoyées, modèle IA) sont lus à l'exécution (UPLOAD_DIR, MODELS_DIR) :
+  // jamais copiés dans le livrable, même si le traçage croit les voir utilisés. Idem pour les sources.
+  outputFileTracingExcludes: {
+    "/*": ["./storage/**/*", "./backups/**/*", "./src/**/*"],
+  },
+  // Détourage (onnxruntime-node) : le traçage copie le module .node mais pas la bibliothèque partagée
+  // libonnxruntime.so chargée à côté → ajoutée explicitement (Linux seulement : l'image Docker).
+  outputFileTracingIncludes: {
+    "/*": ["./node_modules/onnxruntime-node/bin/napi-v*/linux/**/*"],
+  },
   // Développement uniquement : autorise l'ouverture du site depuis un téléphone sur le même Wi-Fi
   // (http://<adresse-du-Mac>:3000). Sans effet en production.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.16.*.*", "*.local"],

@@ -1,0 +1,27 @@
+# Caddy : HTTPS automatique (certificat Let's Encrypt renouvelé tout seul) devant l'application Next.js.
+# SITE_DOMAIN et ACME_EMAIL viennent de .env.production (voir docker-compose.prod.yml).
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	# Envoi de photos : 8 Mo par fichier (src/lib/media.ts) + enveloppe ; au-delà, refus immédiat.
+	request_body {
+		max_size 10MB
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "SAMEORIGIN"
+		-Server
+	}
+
+	reverse_proxy app:3000 {
+		# Pages en streaming (Suspense) : envoyées au fur et à mesure, jamais mises en mémoire tampon.
+		flush_interval -1
+	}
+}

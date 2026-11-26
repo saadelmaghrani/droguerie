@@ -1,0 +1,14 @@
+# Fichiers JAMAIS copiés dans l'image Docker (secrets, données, artefacts locaux).
+.git
+.env*
+!.env.example
+node_modules
+.next
+storage
+backups
+coverage
+docs
+*.tsbuildinfo
+.DS_Store
+.claude
+src/generated
