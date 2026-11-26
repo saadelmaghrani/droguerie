@@ -9,6 +9,8 @@
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
+  ArrowDown,
+  ArrowUp,
   CircleAlert,
   CircleCheck,
   ImageIcon,
@@ -29,6 +31,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isHexColor, readableTextColor } from "@/lib/color";
+import { HOME_SECTION_INFO, moveHomeSection, type HomeSection } from "@/lib/home-sections";
 import { parsePixelId } from "@/lib/meta-pixel";
 import { submitWithoutReset } from "@/lib/forms";
 import { formatPhone, normalizePhone } from "@/lib/phone";
@@ -39,7 +42,14 @@ import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./setting
 import { StoreImageField } from "./store-image-field";
 
 type Values = StoreSettingsFormValues;
-type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "showCategories" | "metaPixelEnabled">;
+type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled">;
+
+/** Interrupteur de chaque section de l'accueil. */
+const SECTION_TOGGLE: Record<HomeSection, "showCategories" | "showFeatured" | "showNewArrivals"> = {
+  categories: "showCategories",
+  featured: "showFeatured",
+  newArrivals: "showNewArrivals",
+};
 
 const PLACEHOLDER_MARK = "[À REMPLACER]";
 /** Modèles de configuration, dans l'ordre de la liste. */
@@ -209,14 +219,16 @@ export function SettingsForm({
           ? "Activé, identifiant manquant : rien n'est chargé"
           : "Désactivé",
     accueil: join(
-      [saved.showCategories && "Catégories", saved.showFeatured && "Produits mis en avant", saved.showNewArrivals && "Nouveautés"],
+      saved.homeSectionsOrder.map((id) => saved[SECTION_TOGGLE[id]] && HOME_SECTION_INFO[id].label),
       "Aucune section sous la bannière",
     ),
   };
 
   // Enregistrement d’une fenêtre : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
   const submit = submitWithoutReset(formAction, (data) => {
-    for (const [key, value] of Object.entries(values)) data.set(key, typeof value === "boolean" ? (value ? "on" : "") : value);
+    for (const [key, value] of Object.entries(values)) {
+      data.set(key, typeof value === "boolean" ? (value ? "on" : "") : Array.isArray(value) ? value.join(",") : value);
+    }
   });
   const changeOpen = (id: SectionId) => (next: boolean) => {
     if (next) setOpen(id);
@@ -423,23 +435,58 @@ export function SettingsForm({
             </>
           ),
         )}
-        {panel("accueil", "Page d'accueil", "Sections affichées sous la bannière.", (
+        {panel("accueil", "Page d'accueil", "Sections affichées sous la bannière : activation et ordre d'affichage.", (
           <>
-              {(
-                [
-                  ["showCategories", "Catégories", "Les catégories visibles qui contiennent des produits publiés, dans l'ordre choisi."],
-                  ["showFeatured", "Produits mis en avant", "Les produits cochés « mis en avant » dans leur fiche."],
-                  ["showNewArrivals", "Nouveautés", "Les 8 derniers produits publiés, automatiquement."],
-                ] as const
-              ).map(([key, label, hint]) => (
-                <div key={key} className="flex items-start justify-between gap-4 rounded-lg border p-3">
-                  <div className="grid gap-1">
-                    <Label htmlFor={`s-${key}`}>{label}</Label>
-                    <p className="text-xs text-muted-foreground">{hint} Masquée automatiquement si vide.</p>
-                  </div>
-                  <Switch id={`s-${key}`} checked={values[key]} onCheckedChange={(c) => set(key, c)} disabled={pending} />
-                </div>
-              ))}
+              <p className="text-xs text-muted-foreground">
+                Ordre d&apos;affichage sous la bannière : utilisez les flèches pour changer la position. Une section vide est
+                masquée automatiquement.
+              </p>
+              <ol className="grid gap-2" aria-label="Sections de la page d'accueil, dans l'ordre">
+                {values.homeSectionsOrder.map((id, index) => {
+                  const key = SECTION_TOGGLE[id];
+                  const { label, hint } = HOME_SECTION_INFO[id];
+                  const last = index === values.homeSectionsOrder.length - 1;
+                  return (
+                    <li key={id} data-home-section={id} className="flex items-center gap-3 rounded-lg border p-3">
+                      <span
+                        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold tabular-nums"
+                        aria-label={`Position ${index + 1}`}
+                      >
+                        {index + 1}
+                      </span>
+                      <div className="grid min-w-0 flex-1 gap-0.5">
+                        <Label htmlFor={`s-${key}`}>{label}</Label>
+                        <p className="text-xs text-muted-foreground">{hint}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => set("homeSectionsOrder", moveHomeSection(values.homeSectionsOrder, id, -1))}
+                          disabled={pending || index === 0}
+                          aria-label={`Monter « ${label} »`}
+                          title="Monter"
+                        >
+                          <ArrowUp aria-hidden />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          onClick={() => set("homeSectionsOrder", moveHomeSection(values.homeSectionsOrder, id, 1))}
+                          disabled={pending || last}
+                          aria-label={`Descendre « ${label} »`}
+                          title="Descendre"
+                        >
+                          <ArrowDown aria-hidden />
+                        </Button>
+                        <Switch id={`s-${key}`} checked={values[key]} onCheckedChange={(c) => set(key, c)} disabled={pending} className="ml-1" />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
           </>
         ))}
       </ul>

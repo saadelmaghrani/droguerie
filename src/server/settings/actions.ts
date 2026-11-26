@@ -1,6 +1,7 @@
 "use server";
 // Action serveur des paramètres du magasin. Point d'entrée public : requireAdmin() en premier.
 
+import { normalizeHomeOrder } from "@/lib/home-sections";
 import { refresh } from "next/cache";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
@@ -90,6 +91,8 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     showFeatured: formData.get("showFeatured") === "on",
     showNewArrivals: formData.get("showNewArrivals") === "on",
     showCategories: formData.get("showCategories") === "on",
+    // « categories,featured,newArrivals » : nettoyé et complété (jamais de section perdue).
+    homeSectionsOrder: normalizeHomeOrder(String(formData.get("homeSectionsOrder") ?? "").slice(0, 200)),
     metaPixelId: pixel.ok ? pixel.value : null,
     metaPixelEnabled: pixelEnabled,
   });

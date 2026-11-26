@@ -11,6 +11,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
+import { normalizeHomeOrder, type HomeSection } from "@/lib/home-sections";
 import { activePixelId } from "@/lib/meta-pixel";
 import { prisma } from "@/lib/prisma";
 import { publicPrice } from "@/lib/price";
@@ -44,6 +45,8 @@ export type PublicSettings = {
   showFeatured: boolean;
   showNewArrivals: boolean;
   showCategories: boolean;
+  /** Ordre des sections sous la bannière (Paramètres › Page d'accueil). */
+  homeSectionsOrder: HomeSection[];
   /** Numéro WhatsApp par défaut (contact général), ou null. */
   defaultWhatsapp: string | null;
   /** Meta Pixel à charger (activé ET valide), sinon null. */
@@ -74,6 +77,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     showFeatured: row?.showFeatured ?? true,
     showNewArrivals: row?.showNewArrivals ?? true,
     showCategories: row?.showCategories ?? true,
+    homeSectionsOrder: normalizeHomeOrder(row?.homeSectionsOrder),
     defaultWhatsapp: whatsapp?.phone ?? null,
     metaPixelId: activePixelId(row?.metaPixelEnabled, row?.metaPixelId),
   };

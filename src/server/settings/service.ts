@@ -4,6 +4,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { formatPhone } from "@/lib/phone";
+import { normalizeHomeOrder, type HomeSection } from "@/lib/home-sections";
 import type { SocialNetwork } from "@/lib/external-links";
 
 export type SocialLinks = Partial<Record<SocialNetwork, string>>;
@@ -23,14 +24,16 @@ export type StoreSettingsData = {
   showFeatured: boolean;
   showNewArrivals: boolean;
   showCategories: boolean;
+  /** Ordre des sections sous la bannière (toujours complet : voir normalizeHomeOrder). */
+  homeSectionsOrder: HomeSection[];
   metaPixelId: string | null;
   metaPixelEnabled: boolean;
 };
 
 /** Valeurs affichées dans le formulaire (chaînes vides au lieu de null). */
 export type StoreSettingsFormValues = {
-  [K in Exclude<keyof StoreSettingsData, "socialLinks" | "showFeatured" | "showNewArrivals" | "showCategories" | "metaPixelEnabled">]: string;
-} & { facebook: string; instagram: string; tiktok: string; showFeatured: boolean; showNewArrivals: boolean; showCategories: boolean; metaPixelEnabled: boolean };
+  [K in Exclude<keyof StoreSettingsData, "socialLinks" | "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled">]: string;
+} & { facebook: string; instagram: string; tiktok: string; showFeatured: boolean; showNewArrivals: boolean; showCategories: boolean; homeSectionsOrder: HomeSection[]; metaPixelEnabled: boolean };
 
 const SINGLETON_ID = 1;
 
@@ -56,6 +59,7 @@ export async function getStoreSettings(): Promise<StoreSettingsData & { updatedA
     showFeatured: row.showFeatured,
     showNewArrivals: row.showNewArrivals,
     showCategories: row.showCategories,
+    homeSectionsOrder: normalizeHomeOrder(row.homeSectionsOrder),
     metaPixelId: row.metaPixelId,
     metaPixelEnabled: row.metaPixelEnabled,
     updatedAt: row.updatedAt,
@@ -82,6 +86,7 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
     showFeatured: s.showFeatured,
     showNewArrivals: s.showNewArrivals,
     showCategories: s.showCategories,
+    homeSectionsOrder: s.homeSectionsOrder,
     metaPixelId: text(s.metaPixelId),
     metaPixelEnabled: s.metaPixelEnabled,
   };

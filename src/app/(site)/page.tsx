@@ -1,4 +1,5 @@
-// Accueil : bannière + recherche, catégories, produits mis en avant, nouveautés, contact WhatsApp.
+// Accueil : bannière + recherche, puis catégories / produits mis en avant / nouveautés dans l'ordre choisi
+// dans Paramètres › Page d'accueil, puis contact WhatsApp.
 // Chaque bloc vide (texte non renseigné, aucun produit) est masqué.
 import Link from "next/link";
 import { connection } from "next/server";
@@ -8,6 +9,7 @@ import { CategoryTiles } from "@/components/site/category-tiles";
 import { ProductGrid } from "@/components/site/product-card";
 import { SearchBox } from "@/components/site/search-box";
 import { WhatsappIcon } from "@/components/site/whatsapp-icon";
+import type { HomeSection } from "@/lib/home-sections";
 import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import { whatsappUrl } from "@/lib/phone";
 import {
@@ -43,6 +45,10 @@ async function HomeContent() {
   const showNew = settings.showNewArrivals && newest.length > 0;
   // Catégories : activées dans Paramètres ET au moins une catégorie visible avec des produits publiés.
   const showCategories = settings.showCategories && categories.length > 0;
+  const shown: Record<HomeSection, boolean> = { categories: showCategories, featured: showFeatured, newArrivals: showNew };
+  const visibleSections = settings.homeSectionsOrder.filter((id) => shown[id]);
+  // Images chargées en priorité : seulement pour la 1re grille de produits affichée (haut de page).
+  const firstProductSection = visibleSections.find((id) => id !== "categories");
 
   return (
     <>
@@ -81,25 +87,24 @@ async function HomeContent() {
       </section>
 
       <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10">
-        {showCategories && (
-          <section aria-labelledby="cats">
-            <h2 id="cats" className="mb-4 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Nos catégories</h2>
-            <CategoryTiles categories={categories} />
-          </section>
-        )}
-
-        {showFeatured && (
-          <section>
-            <SectionTitle title="Produits mis en avant" href="/produits" linkLabel="Tout voir" />
-            <ProductGrid products={featured} priorityCount={2} />
-          </section>
-        )}
-
-        {showNew && (
-          <section>
-            <SectionTitle title="Nouveautés" href="/produits" linkLabel="Tout le catalogue" />
-            <ProductGrid products={newest} />
-          </section>
+        {/* Sections dans l'ordre choisi (Paramètres › Page d'accueil) ; activées ET non vides seulement. */}
+        {visibleSections.map((id) =>
+          id === "categories" ? (
+            <section key={id} aria-labelledby="cats">
+              <h2 id="cats" className="mb-4 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Nos catégories</h2>
+              <CategoryTiles categories={categories} />
+            </section>
+          ) : id === "featured" ? (
+            <section key={id}>
+              <SectionTitle title="Produits mis en avant" href="/produits" linkLabel="Tout voir" />
+              <ProductGrid products={featured} priorityCount={id === firstProductSection ? 2 : 0} />
+            </section>
+          ) : (
+            <section key={id}>
+              <SectionTitle title="Nouveautés" href="/produits" linkLabel="Tout le catalogue" />
+              <ProductGrid products={newest} priorityCount={id === firstProductSection ? 2 : 0} />
+            </section>
+          ),
         )}
 
         {categories.length === 0 && (
