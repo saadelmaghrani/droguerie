@@ -1,21 +1,25 @@
-// Encadré « Assistant IA » des Paramètres, en langage simple pour le commerçant : état (disponible ou
-// non), clé API (gérée par le magasin, affichée masquée), consommation du mois, dernière alerte. Composant serveur.
+// Ligne « Assistant IA » des Paramètres (liste compacte) : résumé (activé ou non, clé masquée, coût du mois)
+// et, dans le panneau « Modifier », l'interrupteur, la clé API, la consommation et la dernière alerte,
+// en langage simple pour le commerçant. Composant serveur.
 // AUCUN détail technique ici (fichier de configuration, variable, code HTTP) : le diagnostic
 // complet est écrit dans le journal du serveur (démarrage : instrumentation.ts ; erreurs : logAiError).
 // La clé elle-même ne sort JAMAIS d'ici : seuls source / 4 derniers caractères / date sont transmis.
 import { CircleCheck, CircleX, TriangleAlert } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { SheetClose } from "@/components/ui/sheet";
 import { aiEnabledSetting, aiMonthlyBudgetUsd, resolveApiKey } from "@/server/ai/client";
 import { AI_MESSAGES, KEY_ERROR_KINDS } from "@/server/ai/errors";
 import { inspectApiKey } from "@/server/ai/key-check";
 import { getAiUsageSummary } from "@/server/ai/product-text";
 import { AiKeyForm } from "./ai-key-form";
 import { AiToggle } from "./ai-toggle";
+import { SettingsRow, SettingsSheetBody, SettingsSheetFooter } from "./settings-row";
 
 const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Casablanca" });
 
-export async function AiSettingsCard() {
+export async function AiSettingsRow() {
   const { enabled } = await aiEnabledSetting();
   const resolved = await resolveApiKey();
   const check = inspectApiKey(resolved.key);
@@ -29,12 +33,30 @@ export async function AiSettingsCard() {
   const budget = aiMonthlyBudgetUsd();
   const budgetUsed = budget > 0 ? Math.min(100, Math.round((usage.monthCostUsd / budget) * 100)) : 100;
 
+  const alert = enabled && lastError && !outdated;
+  const summary = [
+    enabled ? (ready ? "Activé" : "Activé, mais sans clé valide") : "Désactivé",
+    resolved.source && !resolved.unreadable ? `clé ••••${resolved.last4}` : "aucune clé",
+    enabled && ready ? `${usd.format(usage.monthCostUsd)} ce mois-ci` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <Card id="ia" className="scroll-mt-20">
-      <CardHeader>
-        <CardTitle>Assistant IA</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-4 text-sm">
+    <SettingsRow
+      id="ia"
+      title="Assistant IA"
+      description="Activation, clé API OpenAI du magasin et consommation du mois."
+      summary={summary}
+      badge={
+        alert || (enabled && !ready) ? (
+          <Badge variant="outline" className="border-amber-300 bg-amber-50 text-amber-900">
+            {enabled && !ready ? "Clé à renseigner" : "Alerte"}
+          </Badge>
+        ) : null
+      }
+    >
+      <SettingsSheetBody className="gap-4">
         <AiToggle enabled={enabled} />
         {!enabled ? null : ready ? (
           <p className="flex items-center gap-2 font-medium">
@@ -53,7 +75,7 @@ export async function AiSettingsCard() {
           </p>
         )}
 
-        {enabled && lastError && !outdated && (
+        {alert && lastError && (
           <div role="alert" className="flex items-start gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span className="break-words">
@@ -108,7 +130,14 @@ export async function AiSettingsCard() {
             </ul>
           </details>
         )}
-      </CardContent>
-    </Card>
+      </SettingsSheetBody>
+      <SettingsSheetFooter>
+        <SheetClose asChild>
+          <Button type="button" variant="outline">
+            Fermer
+          </Button>
+        </SheetClose>
+      </SettingsSheetFooter>
+    </SettingsRow>
   );
 }

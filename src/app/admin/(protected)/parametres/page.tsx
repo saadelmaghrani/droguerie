@@ -4,7 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/server/auth/dal";
 import { getStoreSettings, toFormValues } from "@/server/settings/service";
 import { PageHeader } from "../_components/page-header";
-import { AiSettingsCard } from "./_components/ai-settings-card";
+import { AiSettingsRow } from "./_components/ai-settings-card";
 import { SettingsForm } from "./_components/settings-form";
 
 export const metadata: Metadata = { title: "Paramètres" };
@@ -13,19 +13,19 @@ async function SettingsContent() {
   await requireAdmin(); // 1. vérification de la session, AVANT la lecture des données
   const settings = await getStoreSettings();
   return (
-    <div className="grid gap-6">
-      <AiSettingsCard />
-      <SettingsForm initial={toFormValues(settings)} logoKey={settings.logoKey} heroImageKey={settings.heroImageKey} />
-    </div>
+    <SettingsForm
+      initial={toFormValues(settings)}
+      logoKey={settings.logoKey}
+      heroImageKey={settings.heroImageKey}
+      aiRow={<AiSettingsRow />}
+    />
   );
 }
 
 function SettingsSkeleton() {
   return (
     <div className="grid gap-6" aria-hidden>
-      {[0, 1, 2].map((i) => (
-        <Skeleton key={i} className="h-64 rounded-xl" />
-      ))}
+      <Skeleton className="h-[34rem] rounded-xl" />
     </div>
   );
 }
