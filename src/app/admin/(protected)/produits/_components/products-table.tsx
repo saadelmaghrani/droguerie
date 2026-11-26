@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Ellipsis, Eye, EyeOff, FilePen, ImageOff, Loader2, Pencil, Send, Star, Trash2 } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, EyeOff, FilePen, ImageOff, Loader2, Pencil, Send, Star, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -27,6 +27,45 @@ import { formatPrice } from "@/lib/price";
 import { changeProductStatus, removeProduct, toggleProductFeatured } from "@/server/products/actions";
 import type { ProductListRow } from "@/server/products/service";
 import { StatusBadge } from "./status-badge";
+
+/**
+ * Raison pour laquelle le produit n'est PAS visible sur le site (sinon null). Même règle que le site public :
+ * visible ⇔ statut « Publié » ET catégorie visible (src/server/catalogue/queries.ts).
+ */
+function hiddenReason(row: ProductListRow): string | null {
+  if (row.status === "DRAFT") return "Brouillon : pas encore publié sur le site";
+  if (row.status === "HIDDEN") return "Produit masqué : invisible sur le site";
+  if (!row.category.isActive) return "Catégorie masquée : produit invisible sur le site";
+  return null;
+}
+
+/** Ouvre la fiche publique dans un nouvel onglet ; désactivé (avec la raison) si le produit n'est pas visible. */
+function ViewOnSiteButton({ row }: { row: ProductListRow }) {
+  const reason = hiddenReason(row);
+  if (reason) {
+    // Bouton désactivé dans un <span> : l'info-bulle reste visible au survol et au clavier.
+    return (
+      <span title={reason} tabIndex={0} aria-label={`Voir « ${row.name} » sur le site — indisponible : ${reason}`} className="inline-flex rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <Button variant="ghost" size="icon" disabled aria-hidden tabIndex={-1} className="pointer-events-none">
+          <ExternalLink className="size-4" aria-hidden />
+        </Button>
+      </span>
+    );
+  }
+  return (
+    <Button variant="ghost" size="icon" asChild>
+      <a
+        href={`/produits/${row.slug}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Voir sur le site (nouvel onglet)"
+        aria-label={`Voir « ${row.name} » sur le site (nouvel onglet)`}
+      >
+        <ExternalLink className="size-4" aria-hidden />
+      </a>
+    </Button>
+  );
+}
 
 type ActionResult = { ok: boolean; message: string };
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
@@ -148,6 +187,7 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                   <td className="px-2 py-2">
                     <div className="flex items-center justify-end gap-1">
                       {busy && <Loader2 className="size-4 animate-spin text-muted-foreground" aria-label="En cours…" />}
+                      <ViewOnSiteButton row={row} />
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="ghost" size="icon" disabled={busy} aria-label={`Actions pour ${row.name}`}>
