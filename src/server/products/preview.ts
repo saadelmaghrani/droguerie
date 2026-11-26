@@ -23,6 +23,8 @@ export type ProductDetailData = {
   whatsappPhone: string | null;
   /** Prix à afficher (DH) : seulement si « Afficher le prix » ET renseigné, sinon null (jamais la valeur masquée). */
   price: number | null;
+  /** Commande directe activée : bouton « Acheter » (formulaire de livraison) en plus de WhatsApp. */
+  directOrderEnabled: boolean;
 };
 
 export async function getProductDetail(id: string): Promise<ProductDetailData | null> {
@@ -54,5 +56,6 @@ export async function getProductDetail(id: string): Promise<ProductDetailData | 
     images: product.images,
     whatsappPhone: pickWhatsappPhone(whatsappNumber, defaultNumber),
     price: publicPrice(product.price, product.showPrice),
+    directOrderEnabled: product.directOrderEnabled,
   };
 }

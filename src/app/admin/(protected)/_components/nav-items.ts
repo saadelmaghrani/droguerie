@@ -5,6 +5,7 @@ import {
   MessageCircle,
   Package,
   Settings,
+  ShoppingBag,
   Tags,
   UserCog,
   type LucideIcon,
@@ -19,6 +20,7 @@ export type AdminNavItem = {
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
   { href: "/admin/produits", label: "Produits", icon: Package },
+  { href: "/admin/commandes", label: "Commandes", icon: ShoppingBag },
   { href: "/admin/categories", label: "Catégories", icon: Tags },
   { href: "/admin/whatsapp", label: "WhatsApp", icon: MessageCircle },
   { href: "/admin/statistiques", label: "Statistiques", icon: ChartColumn },

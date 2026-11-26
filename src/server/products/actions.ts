@@ -11,6 +11,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import {
   createProduct,
   deleteProduct,
+  setProductDirectOrder,
   setProductFeatured,
   setProductStatus,
   updateProduct,
@@ -34,6 +35,8 @@ export type ProductFormValues = {
   price: string;
   /** Afficher le prix sur le site (masqué par défaut). */
   showPrice: boolean;
+  /** Commande directe : bouton « Acheter » + formulaire de livraison (désactivé par défaut = WhatsApp seul). */
+  directOrderEnabled: boolean;
 };
 
 export type ProductFormState =
@@ -70,6 +73,7 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     isFeatured: formData.get("isFeatured") === "on",
     price: text("price", 40),
     showPrice: formData.get("showPrice") === "on",
+    directOrderEnabled: formData.get("directOrderEnabled") === "on",
   };
 
   // Nouvelle catégorie proposée par l'IA : seulement à la création, et seulement si aucune catégorie n'est choisie.
@@ -103,6 +107,7 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     price: price.ok ? price.value : null,
     // Sans prix, rien à afficher : l'option reste désactivée.
     showPrice: values.showPrice && price.ok && price.value !== null,
+    directOrderEnabled: values.directOrderEnabled,
   };
   const result = id ? await updateProduct(id, data) : await createProduct(data, newCategory || undefined);
 
@@ -150,6 +155,11 @@ export async function changeProductStatus(id: string, status: Status): Promise<S
 
 export async function toggleProductFeatured(id: string, isFeatured: boolean): Promise<ServiceResult> {
   return runRowAction(id, (validId) => setProductFeatured(validId, Boolean(isFeatured)));
+}
+
+/** Action rapide de la liste : active / désactive la commande directe d'un seul produit. */
+export async function toggleProductDirectOrder(id: string, enabled: boolean): Promise<ServiceResult> {
+  return runRowAction(id, (validId) => setProductDirectOrder(validId, Boolean(enabled)));
 }
 
 export async function removeProduct(id: string): Promise<ServiceResult> {

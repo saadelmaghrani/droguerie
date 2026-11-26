@@ -78,6 +78,7 @@ Arrêter toujours le serveur avec `Ctrl + C` plutôt que de fermer brutalement l
 | [`docs/images.md`](docs/images.md) | Images : traitement, tailles, sécurité, stockage |
 | [`docs/settings.md`](docs/settings.md) | Paramètres du magasin : cartes et fenêtres d'édition, champs, sécurité des liens |
 | [`docs/site.md`](docs/site.md) | Site public : pages, visibilité, recherche, cache |
+| [`docs/orders.md`](docs/orders.md) | Commande directe (bouton « Acheter ») : option par produit, formulaire, sécurité, page Commandes |
 | [`docs/statistics.md`](docs/statistics.md) | Statistiques : indicateurs, collecte sans cookie, vie privée |
 | [`docs/ai.md`](docs/ai.md) | IA à l'ajout d'un produit : fond blanc, images IA, texte, clé API du magasin, erreurs |
 | [`docs/deployment.md`](docs/deployment.md) | Mise en production : Docker, Caddy (HTTPS), sauvegardes, restauration, liste de contrôle |

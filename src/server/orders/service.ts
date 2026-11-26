@@ -1,0 +1,67 @@
+// Commandes directes (bouton « Acheter »). Sans authentification : appelé par actions.ts (formulaire PUBLIC)
+// et par la page admin « Commandes » (qui vérifie l'admin AVANT).
+import "server-only";
+
+import { publicPrice } from "@/lib/price";
+import { createRateWindow } from "@/lib/rate-window";
+import type { OrderFormValues } from "@/lib/order-form";
+import { prisma } from "@/lib/prisma";
+
+/** Produit commandable : visible sur le site (publié + catégorie visible) ET commande directe activée. */
+const orderableWhere = (slug: string) => ({
+  slug,
+  status: "PUBLISHED" as const,
+  directOrderEnabled: true,
+  category: { isActive: true },
+});
+
+export async function getOrderableProduct(slug: string) {
+  return prisma.product.findFirst({
+    where: orderableWhere(slug),
+    select: { id: true, name: true, slug: true, reference: true, price: true, showPrice: true },
+  });
+}
+
+/** Enregistre la demande ; null si le produit n'est plus commandable (masqué, option coupée entre-temps…). */
+export async function createOrder(slug: string, data: OrderFormValues): Promise<{ number: number } | null> {
+  const product = await getOrderableProduct(slug);
+  if (!product) return null;
+  const order = await prisma.order.create({
+    data: {
+      productId: product.id,
+      productName: product.name,
+      productReference: product.reference,
+      // Prix seulement s'il était affiché au client (jamais un prix masqué).
+      unitPrice: publicPrice(product.price, product.showPrice),
+      customerName: data.customerName,
+      city: data.city,
+      address: data.address,
+      phone: data.phone,
+    },
+    select: { number: true },
+  });
+  return order;
+}
+
+export type OrderRow = {
+  id: string;
+  number: number;
+  createdAt: Date;
+  productName: string;
+  productReference: string | null;
+  /** Fiche encore existante (lien) ; null si le produit a été supprimé depuis. */
+  productId: string | null;
+  unitPrice: number | null;
+  customerName: string;
+  city: string;
+  address: string;
+  phone: string;
+};
+
+export async function listOrders(limit = 200): Promise<OrderRow[]> {
+  const rows = await prisma.order.findMany({ orderBy: { createdAt: "desc" }, take: limit });
+  return rows.map((o) => ({ ...o, unitPrice: o.unitPrice === null ? null : Number(o.unitPrice) }));
+}
+
+/** Anti-abus : au plus 5 demandes par adresse IP sur 10 minutes (mémoire du serveur, une instance). */
+export const tooManyOrders = createRateWindow({ max: 5, windowMs: 10 * 60 * 1000 });

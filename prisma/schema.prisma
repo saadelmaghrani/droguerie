@@ -226,6 +226,9 @@ model Product {
   // Prix en dirhams (DH / MAD), 2 décimales. Decimal (pas Float) : montant exact, sans erreur d'arrondi.
   price         Decimal?      @db.Decimal(10, 2)
   showPrice     Boolean       @default(false) @map("show_price")
+  // Commande directe : bouton « Acheter » + formulaire de livraison sur la fiche publique.
+  // Désactivé par défaut : le produit garde le contact WhatsApp seul.
+  directOrderEnabled Boolean   @default(false) @map("direct_order_enabled")
   // RESTRICT : impossible de supprimer une catégorie qui contient encore des produits.
   categoryId    String        @map("category_id") @db.Uuid
   category      Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -236,6 +239,7 @@ model Product {
   images          ProductImage[]
   aiGenerations   AiGeneration[]
   analyticsEvents AnalyticsEvent[]
+  orders          Order[]
 
   @@index([status, categoryId]) // catalogue filtré par catégorie
   @@index([status, publishedAt(sort: Desc)]) // « Nouveautés »
@@ -331,4 +335,27 @@ model AnalyticsEvent {
   @@index([categoryId, type, createdAt])
   @@index([visitorHash, createdAt]) // visite en cours d'un visiteur (sessions de 30 min)
   @@map("analytics_events")
+}
+
+/// Demande de commande envoyée par un visiteur (bouton « Acheter », produits avec commande directe activée).
+/// Le produit est COPIÉ (nom, référence, prix affiché) : la commande reste lisible si la fiche change ou disparaît.
+model Order {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  /// Numéro court communiqué au client (« Demande n° 1042 »).
+  number           Int      @unique @default(autoincrement())
+  productId        String?  @map("product_id") @db.Uuid
+  product          Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName      String   @map("product_name")
+  productReference String?  @map("product_reference")
+  /// Prix affiché sur le site au moment de la commande (null = « Prix sur demande »).
+  unitPrice        Decimal? @map("unit_price") @db.Decimal(10, 2)
+  customerName     String   @map("customer_name")
+  city             String
+  address          String
+  /// Numéro au format international sans « + » (ex. 212612345678), comme les numéros WhatsApp.
+  phone            String
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt(sort: Desc)])
+  @@map("orders")
 }

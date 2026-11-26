@@ -45,6 +45,7 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
           isFeatured: product.isFeatured,
           price: priceToInput(product.price === null ? null : Number(product.price)),
           showPrice: product.showPrice,
+          directOrderEnabled: product.directOrderEnabled,
           imageCount: product._count.images,
           images: product.images,
         }}

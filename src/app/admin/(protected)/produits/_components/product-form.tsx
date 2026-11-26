@@ -70,7 +70,7 @@ export function ProductForm({
   const initial: ProductFormValues = product ? {
     name: product.name, slug: product.slug, description: product.description, reference: product.reference,
     brand: product.brand, categoryId: product.categoryId, status: product.status, isFeatured: product.isFeatured,
-    price: product.price, showPrice: product.showPrice,
+    price: product.price, showPrice: product.showPrice, directOrderEnabled: product.directOrderEnabled,
   } : {
     name: "",
     slug: "",
@@ -82,6 +82,7 @@ export function ProductForm({
     isFeatured: false,
     price: "",
     showPrice: false, // prix masqué par défaut : « Prix sur demande via WhatsApp »
+    directOrderEnabled: false, // commande directe désactivée par défaut : WhatsApp seul
   };
   const [values, setValues] = useState<ProductFormValues>(initial);
   // Création : photos choisies avant l'enregistrement, envoyées juste après la création du produit.
@@ -203,6 +204,7 @@ export function ProductForm({
       <input type="hidden" name="newCategoryName" value={newCategoryName} />
       <input type="hidden" name="isFeatured" value={values.isFeatured ? "on" : ""} />
       <input type="hidden" name="showPrice" value={values.showPrice ? "on" : ""} />
+      <input type="hidden" name="directOrderEnabled" value={values.directOrderEnabled ? "on" : ""} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* Colonne principale : contenu de la fiche */}
@@ -470,7 +472,7 @@ export function ProductForm({
 
           <Card>
             <CardHeader>
-              <CardTitle>Prix</CardTitle>
+              <CardTitle>Prix et commande</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
@@ -508,6 +510,17 @@ export function ProductForm({
                   </p>
                 </div>
                 <Switch id="p-show-price" checked={values.showPrice} onCheckedChange={(c) => set("showPrice", c)} disabled={pending} />
+              </div>
+              <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+                <div className="grid gap-1">
+                  <Label htmlFor="p-direct-order">Commande directe (bouton « Acheter »)</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {values.directOrderEnabled
+                      ? "Le client peut commander via un formulaire de livraison (nom, ville, adresse, téléphone). WhatsApp reste disponible."
+                      : "Désactivée : contact WhatsApp uniquement, comme les autres produits."}
+                  </p>
+                </div>
+                <Switch id="p-direct-order" checked={values.directOrderEnabled} onCheckedChange={(c) => set("directOrderEnabled", c)} disabled={pending} />
               </div>
             </CardContent>
           </Card>

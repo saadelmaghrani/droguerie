@@ -28,6 +28,7 @@ export type ProductListRow = {
   /** Prix (admin uniquement) et son affichage sur le site. */
   price: number | null;
   showPrice: boolean;
+  directOrderEnabled: boolean;
   category: { id: string; name: string; isActive: boolean };
   imageCount: number;
   /** Clé de la photo principale (vignette), ou null. */
@@ -56,6 +57,8 @@ export type ProductInput = {
   /** Prix en DH (null = sur demande) ; affiché sur le site seulement si showPrice. */
   price: number | null;
   showPrice: boolean;
+  /** Bouton « Acheter » (formulaire de livraison) en plus de WhatsApp. */
+  directOrderEnabled: boolean;
 };
 
 const NOT_FOUND: ServiceResult = { ok: false, message: "Ce produit n'existe plus (il a peut-être été supprimé)." };
@@ -138,6 +141,7 @@ export async function listProducts(query: ProductListQuery): Promise<{
         isFeatured: p.isFeatured,
         price: p.price === null ? null : Number(p.price),
         showPrice: p.showPrice,
+        directOrderEnabled: p.directOrderEnabled,
         category: p.category,
         imageCount: p._count.images,
         primaryImageKey: p.images[0]?.storageKey ?? null,
@@ -309,6 +313,21 @@ export async function setProductFeatured(id: string, isFeatured: boolean): Promi
     return {
       ok: true,
       message: isFeatured ? `« ${product.name} » est mis en avant.` : `« ${product.name} » n'est plus mis en avant.`,
+    };
+  } catch (error) {
+    if (prismaCode(error) === "P2025") return NOT_FOUND;
+    throw error;
+  }
+}
+
+export async function setProductDirectOrder(id: string, directOrderEnabled: boolean): Promise<ServiceResult> {
+  try {
+    const product = await prisma.product.update({ where: { id }, data: { directOrderEnabled } });
+    return {
+      ok: true,
+      message: directOrderEnabled
+        ? `Commande directe activée pour « ${product.name} » : bouton « Acheter » sur sa fiche.`
+        : `Commande directe désactivée pour « ${product.name} » : contact WhatsApp uniquement.`,
     };
   } catch (error) {
     if (prismaCode(error) === "P2025") return NOT_FOUND;

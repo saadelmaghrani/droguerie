@@ -292,6 +292,7 @@ export async function getPublicProduct(slug: string): Promise<PublicProduct | nu
     images: product.images,
     whatsappPhone: pickWhatsappPhone(whatsappNumber, defaultNumber),
     price: publicPrice(product.price, product.showPrice),
+    directOrderEnabled: product.directOrderEnabled,
     updatedAt: product.updatedAt,
   };
 }

@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Ellipsis, ExternalLink, Eye, EyeOff, FilePen, ImageOff, Loader2, Pencil, Send, Star, Trash2 } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, EyeOff, FilePen, ImageOff, Loader2, Pencil, Send, ShoppingBag, Star, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -24,7 +24,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { mediaUrl } from "@/lib/media";
 import { formatPrice } from "@/lib/price";
-import { changeProductStatus, removeProduct, toggleProductFeatured } from "@/server/products/actions";
+import { changeProductStatus, removeProduct, toggleProductDirectOrder, toggleProductFeatured } from "@/server/products/actions";
 import type { ProductListRow } from "@/server/products/service";
 import { StatusBadge } from "./status-badge";
 
@@ -155,7 +155,15 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                     {row.category.name}
                     {!row.category.isActive && <span className="block text-xs text-amber-700">Catégorie masquée</span>}
                   </td>
-                  <td className="hidden px-4 py-4 sm:table-cell"><StatusBadge status={row.status} /></td>
+                  <td className="hidden px-4 py-4 sm:table-cell">
+                    <StatusBadge status={row.status} />
+                    {row.directOrderEnabled && (
+                      <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground" title="Commande directe activée : bouton « Acheter » sur la fiche">
+                        <ShoppingBag className="size-3" aria-hidden />
+                        Acheter
+                      </span>
+                    )}
+                  </td>
                   <td className="hidden whitespace-nowrap px-4 py-4 text-right lg:table-cell">
                     {row.price === null ? (
                       <span className="text-xs text-muted-foreground">Sur demande</span>
@@ -228,6 +236,11 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                               Masquer du site
                             </DropdownMenuItem>
                           )}
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => run(row.id, () => toggleProductDirectOrder(row.id, !row.directOrderEnabled))}>
+                            <ShoppingBag aria-hidden />
+                            {row.directOrderEnabled ? "Désactiver la commande directe" : "Activer la commande directe"}
+                          </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem variant="destructive" onSelect={() => setToDelete(row)}>
                             <Trash2 aria-hidden />
