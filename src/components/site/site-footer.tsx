@@ -1,7 +1,7 @@
-// Pied de page : coordonnées, horaires, réseaux sociaux, contact WhatsApp.
+// Pied de page : nom du magasin, téléphone / email, catégories, réseaux sociaux, contact WhatsApp.
 // Un champ vide dans les Paramètres = information masquée.
 import Link from "next/link";
-import { ArrowRight, Clock, Mail, MapPin, Phone } from "lucide-react";
+import { ArrowRight, Mail, Phone } from "lucide-react";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
 import { formatPhone, whatsappUrl } from "@/lib/phone";
 import type { PublicCategory, PublicSettings } from "@/server/catalogue/queries";
@@ -22,26 +22,22 @@ export function SiteFooter({ settings, categories }: { settings: PublicSettings;
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3">
         <section className="grid content-start gap-3">
           <h2 className="text-base font-semibold text-slate-900">{settings.storeName}</h2>
-          <ul className="grid gap-2 text-sm text-slate-600">
-            {settings.address && (
-              <li className="flex gap-2"><MapPin className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="whitespace-pre-line">{settings.address}</span></li>
-            )}
-            {settings.openingHours && (
-              <li className="flex gap-2"><Clock className="mt-0.5 size-4 shrink-0" aria-hidden /><span className="whitespace-pre-line">{settings.openingHours}</span></li>
-            )}
-            {settings.phone && (
-              <li className="flex gap-2">
-                <Phone className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <a href={`tel:+${settings.phone}`} className="hover:underline">{formatPhone(settings.phone)}</a>
-              </li>
-            )}
-            {settings.email && (
-              <li className="flex gap-2">
-                <Mail className="mt-0.5 size-4 shrink-0" aria-hidden />
-                <a href={`mailto:${settings.email}`} className="break-all hover:underline">{settings.email}</a>
-              </li>
-            )}
-          </ul>
+          {(settings.phone || settings.email) && (
+            <ul className="grid gap-2 text-sm text-slate-600">
+              {settings.phone && (
+                <li className="flex gap-2">
+                  <Phone className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <a href={`tel:+${settings.phone}`} className="hover:underline">{formatPhone(settings.phone)}</a>
+                </li>
+              )}
+              {settings.email && (
+                <li className="flex gap-2">
+                  <Mail className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <a href={`mailto:${settings.email}`} className="break-all hover:underline">{settings.email}</a>
+                </li>
+              )}
+            </ul>
+          )}
         </section>
 
         {categories.length > 0 && (
