@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatPrice, parsePriceInput, priceToInput, publicPrice } from "./price";
+import { formatPrice, parsePriceInput, priceMention, priceToInput, publicPrice } from "./price";
 
 describe("prix", () => {
   it.each([
@@ -30,6 +30,12 @@ describe("prix", () => {
     expect(priceToInput(49.9)).toBe("49,90");
     expect(priceToInput(120)).toBe("120");
     expect(priceToInput(null)).toBe("");
+  });
+
+  it("descriptions Google : « Prix sur demande » seulement si aucun prix n'est affiché", () => {
+    expect(priceMention(0, 12)).toBe("Prix sur demande via WhatsApp.");
+    expect(priceMention(3, 12)).toBe("Prix affichés ou sur demande via WhatsApp.");
+    expect(priceMention(12, 12)).toBe("Prix affichés, commande via WhatsApp.");
   });
 
   it("site public : prix seulement si affiché ET renseigné", () => {

@@ -44,6 +44,16 @@ export function formatPrice(value: number): string {
   return `${Number.isInteger(value) ? integer.format(value) : decimals.format(value)} DH`;
 }
 
+/**
+ * Mention « prix » des descriptions Google (catalogue, catégories) selon les produits visibles concernés :
+ * aucun prix affiché → « Prix sur demande via WhatsApp » ; tous → « Prix affichés… » ; sinon les deux.
+ */
+export function priceMention(pricedCount: number, productCount: number): string {
+  if (pricedCount <= 0) return "Prix sur demande via WhatsApp.";
+  if (pricedCount >= productCount) return "Prix affichés, commande via WhatsApp.";
+  return "Prix affichés ou sur demande via WhatsApp.";
+}
+
 /** Prix destiné au site public : seulement s'il est à afficher ET renseigné (> 0), sinon null. */
 export function publicPrice(price: { toString(): string } | number | null | undefined, showPrice: boolean): number | null {
   if (!showPrice || price === null || price === undefined) return null;

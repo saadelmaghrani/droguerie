@@ -9,17 +9,20 @@ import { MetaPixel } from "@/components/site/meta-pixel";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { readableTextColor } from "@/lib/color";
+import { priceMention } from "@/lib/price";
 import { siteUrl } from "@/lib/site-url";
 import { getPublicCategories, getPublicSettings } from "@/server/catalogue/queries";
 
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
-  const s = await getPublicSettings();
+  const [s, categories] = await Promise.all([getPublicSettings(), getPublicCategories()]);
+  const total = categories.reduce((n, c) => n + c.productCount, 0);
+  const priced = categories.reduce((n, c) => n + c.pricedCount, 0);
   return {
     // Adresse de base : rend absolues les images de partage (Facebook, WhatsApp…).
     metadataBase: siteUrl() ?? undefined,
     title: { default: s.seoTitle ?? s.storeName, template: `%s · ${s.storeName}` },
-    description: s.seoDescription ?? `Catalogue de ${s.storeName} : demandez le prix sur WhatsApp.`,
+    description: s.seoDescription ?? `Catalogue de ${s.storeName}. ${priceMention(priced, total)}`,
     openGraph: { siteName: s.storeName, locale: "fr_MA", type: "website" },
   };
 }

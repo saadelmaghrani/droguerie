@@ -97,6 +97,8 @@ export type PublicCategory = {
   /** Pictogramme à afficher (choix de l'admin ou suggestion d'après le nom). */
   icon: CategoryIconKey;
   productCount: number;
+  /** Produits visibles dont le prix est affiché (descriptions Google : « Prix sur demande » sinon). */
+  pricedCount: number;
   /**
    * Vignette de la catégorie, par ordre de priorité :
    *   1. image personnalisée choisie dans l'admin (coverIsCustom = true) ;
@@ -111,9 +113,10 @@ export type PublicCategory = {
 export async function getPublicCategories(): Promise<PublicCategory[]> {
   "use cache";
   cached();
-  const rows = await prisma.$queryRaw<{ id: string; name: string; slug: string; description: string | null; icon: string | null; product_count: bigint; image_key: string | null; product_cover_key: string | null }[]>`
+  const rows = await prisma.$queryRaw<{ id: string; name: string; slug: string; description: string | null; icon: string | null; product_count: bigint; priced_count: bigint; image_key: string | null; product_cover_key: string | null }[]>`
     SELECT c.id, c.name, c.slug, c.description, c.icon, c.image_key,
       count(p.id) AS product_count,
+      count(p.id) FILTER (WHERE p.show_price AND p.price > 0) AS priced_count,
       -- Calculée seulement si la catégorie n'a pas d'image personnalisée.
       CASE WHEN c.image_key IS NULL THEN (SELECT i.storage_key FROM products p2
          JOIN product_images i ON i.product_id = p2.id AND i.position = 0
@@ -133,6 +136,7 @@ export async function getPublicCategories(): Promise<PublicCategory[]> {
     description: r.description,
     icon: categoryIconKey(r.icon, r.name),
     productCount: Number(r.product_count),
+    pricedCount: Number(r.priced_count),
     coverKey: r.image_key ?? r.product_cover_key,
     coverIsCustom: r.image_key !== null,
   }));

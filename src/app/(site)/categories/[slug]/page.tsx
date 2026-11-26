@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CatalogueSkeleton, CatalogueView, readCatalogueParams } from "@/components/site/catalogue-view";
+import { priceMention } from "@/lib/price";
 import { getPublicCategories } from "@/server/catalogue/queries";
 
 type Params = Promise<{ slug: string }>;
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!category) return { title: "Catégorie introuvable" };
   return {
     title: category.name,
-    description: category.description ?? `${category.name} : ${category.productCount} produits. Prix sur demande via WhatsApp.`,
+    description: category.description ?? `${category.name} : ${category.productCount} produits. ${priceMention(category.pricedCount, category.productCount)}`,
   };
 }
 
