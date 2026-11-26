@@ -1,18 +1,30 @@
 import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { enforceWhiteBackground, PACK_RULE, PAIR_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
+import { detailCrop, enforceWhiteBackground, PACK_RULE, PAIR_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
 import { cutoutModelPath } from "./studio-cutout";
 
 describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
-  it.each([0, 1] as const)("prompt %s (blanc) : #FFFFFF, centré, net, sans décor", (index) => {
+  it.each([0, 1] as const)("prompt %s (blanc) : #FFFFFF, net, sans décor, produit jamais modifié", (index) => {
     const prompt = scenePrompt(index, "white");
     expect(prompt).toContain("#FFFFFF");
-    expect(prompt).toMatch(/centered/);
     expect(prompt).toMatch(/sharp focus/);
-    expect(prompt).toMatch(/No workshop, no table or floor surface/);
-    expect(prompt).not.toMatch(/wooden tabletop|gradient backdrop/);
-    expect(prompt).toMatch(/STRICT RULES/); // le produit ne doit jamais être modifié
+    expect(prompt).not.toMatch(/wooden tabletop|gradient backdrop|workshop ambience/);
+    expect(prompt).toMatch(/STRICT RULES/);
+    expect(prompt).toMatch(/Show the SAME visible side/); // jamais de face cachée
+  });
+
+  it("image 1 = packshot entier centré ; image 2 = gros plan (consignes distinctes)", () => {
+    for (const background of ["white", "scene"] as const) {
+      const [first, second] = [scenePrompt(0, background), scenePrompt(1, background)];
+      expect(first).not.toBe(second);
+      expect(first).toMatch(/whole product stays visible and uncropped/);
+      expect(first).not.toMatch(/close-up/i);
+      expect(second).not.toMatch(/whole product stays visible and uncropped/);
+      expect(second).toMatch(/tight close-up/);
+      expect(second).toMatch(/cut off by the borders/);
+    }
+    expect(scenePrompt(0, "white")).toMatch(/centered/);
   });
 
   it("un seul exemplaire par défaut ; tous les articles si lot / pack", () => {
@@ -29,6 +41,33 @@ describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
     }
     expect(PAIR_RULE).toMatch(/CLEARLY DIFFERENT/);
     expect(PAIR_RULE).toMatch(/must not reveal any side/);
+    expect(PAIR_RULE).toMatch(/must not add any text, logo or detail/);
+  });
+
+  it("gros plan garanti : packshot entier rendu par l'IA → recadrage serré (pixels existants)", async () => {
+    // Produit (bleu, étiquette rouge en haut) occupant ~18 % d'une image blanche.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>
+      <rect x="402" y="262" width="220" height="500" fill="#1d4ed8"/><rect x="432" y="300" width="160" height="80" fill="#dc2626"/></svg>`;
+    const input = await sharp(Buffer.from(svg)).png().toBuffer();
+    const out = await sharp(await detailCrop(input)).raw().toBuffer({ resolveWithObject: true });
+    expect(out.info.width).toBe(1024);
+    let colored = 0;
+    let red = 0;
+    for (let i = 0; i < out.data.length; i += out.info.channels) {
+      if (out.data[i]! < 235 || out.data[i + 1]! < 235 || out.data[i + 2]! < 235) colored++;
+      if (out.data[i]! > 200 && out.data[i + 1]! < 80 && out.data[i + 2]! < 80) red++;
+    }
+    const pixels = out.info.width * out.info.height;
+    expect(colored / pixels).toBeGreaterThan(0.4); // le produit remplit l'image (≈ 10 % avant)
+    expect(red / pixels).toBeGreaterThan(0.08); // l'étiquette (partie haute) est dans le cadre, agrandie
+    // Couleurs réelles conservées (aucune invention, seulement un recadrage)
+    expect(red).toBeGreaterThan(0);
+  });
+
+  it("gros plan déjà rendu par l'IA : image inchangée", async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#1d4ed8"/><rect x="100" y="100" width="300" height="120" fill="#dc2626"/></svg>`;
+    const input = await sharp(Buffer.from(svg)).png().toBuffer();
+    expect((await detailCrop(input)).equals(input)).toBe(true);
   });
   it("décor seulement sur choix explicite « scene »", () => {
     expect(scenePrompt(0, "scene")).toMatch(/wooden tabletop/);

@@ -53,8 +53,8 @@ const MONTAGES: { slot: ExtraSlot; style: MontageStyle }[] = [
 
 /** Libellés des 2 images IA (consignes distinctes : voir scenes-openai.ts). */
 const AI_LABELS: Record<SceneBackground, readonly [string, string]> = {
-  white: ["Fond blanc · de face", "Fond blanc · vue en plongée"],
-  scene: ["Mise en scène · table en bois", "Mise en scène · vue d'ensemble"],
+  white: ["Fond blanc · produit entier", "Fond blanc · gros plan"],
+  scene: ["Mise en scène · table en bois", "Mise en scène · gros plan"],
 };
 
 type PartOutcome = { value: unknown; output: object; model: string; inputTokens?: number; outputTokens?: number; costUsd: number };

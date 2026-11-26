@@ -23,7 +23,7 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 | Photo principale **fond blanc** | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
 | **2 montages** : « studio dégradé avec reflet », « table en bois clair » | Même produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
 | **Nom + description** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs | Texte à relire | ≈ 0,001 $ |
-| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », même face visible ; image 2 **nettement différente** (autre hauteur de caméra, cadrage, lumière ou décor : `PAIR_RULE`) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
+| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », même face visible ; image 1 = **produit entier** centré, image 2 = **gros plan** sur la zone visible (consigne propre : `DETAIL_FRAMING` + `PAIR_RULE`) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
    Sans clé OpenAI : photos (fond blanc + montages) seulement.
@@ -239,8 +239,13 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
   pixels quasi blancs (≥ 240) forcés à #FFFFFF (`whitenNearWhite`).
 - **Indication contraire** : choix « Fond des photos IA → Mise en scène (table, studio) » dans la carte
   « Générer avec l'IA » (`sceneBackground = "scene"`) : anciennes consignes `SCENE_PROMPTS`, image non retouchée.
-- Libellés : « Fond blanc · de face » / « Fond blanc · vue en plongée » ; « Mise en scène · table en bois » /
-  « Mise en scène · vue d'ensemble ». Les montages locaux (gratuits) sont inchangés.
+- Libellés : « Fond blanc · produit entier » / « Fond blanc · gros plan » ; « Mise en scène · table en bois » /
+  « Mise en scène · gros plan ». Les montages locaux (gratuits) sont inchangés.
+- **Traitement propre à chaque variante** (fond blanc) : l'image 1 est recentrée comme la photo principale
+  (`enforceWhiteBackground`) ; l'image 2 ne l'est PAS (le recentrage la ramenait au même cadrage que l'image 1 :
+  cause des « deux images identiques » corrigée le 26/11/2026). Si l'IA rend quand même le produit entier,
+  `detailCrop()` recadre localement sur la partie haute du produit (zoom ≈ ×1,6) : seulement des pixels déjà
+  présents, rien d'inventé. Chaque variante = un appel distinct avec sa propre consigne, stocké dans son propre fichier.
 
 ## Photo principale après génération
 
