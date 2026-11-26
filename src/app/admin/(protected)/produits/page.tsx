@@ -34,12 +34,12 @@ async function ProductsContent({ searchParams }: { searchParams: SearchParams })
     listCategoryOptions(),
   ]);
   const filtered = Boolean(q || categoryId || status || withoutPhoto);
-  const pageHref = (page: number) => {
+  const pageHref = (page: number, keepPhoto = withoutPhoto) => {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (categoryId) params.set("categorie", categoryId);
     if (status) params.set("statut", STATUS_INFO[status].url);
-    if (withoutPhoto) params.set("photo", "sans");
+    if (keepPhoto) params.set("photo", "sans");
     if (page > 1) params.set("page", String(page));
     const query = params.toString();
     return `/admin/produits${query ? `?${query}` : ""}`;
@@ -53,7 +53,8 @@ async function ProductsContent({ searchParams }: { searchParams: SearchParams })
         q={q}
         categoryId={categoryId}
         statusUrl={status ? STATUS_INFO[status].url : ""}
-        photo={withoutPhoto ? "sans" : ""}
+        withoutPhoto={withoutPhoto}
+        clearPhotoHref={pageHref(1, false)}
         categories={categories}
       />
 

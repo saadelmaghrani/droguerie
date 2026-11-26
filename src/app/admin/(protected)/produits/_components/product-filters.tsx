@@ -17,16 +17,20 @@ export function ProductFilters({
   q,
   categoryId,
   statusUrl,
-  photo,
+  withoutPhoto,
+  clearPhotoHref,
   categories,
 }: {
   q: string;
   categoryId: string;
   statusUrl: string;
-  photo: string;
+  /** Filtre « sans photo » : posé uniquement par l'alerte du tableau de bord (pas de liste déroulante). */
+  withoutPhoto: boolean;
+  /** Même recherche, sans ce filtre. */
+  clearPhotoHref: string;
   categories: { id: string; name: string; isActive: boolean }[];
 }) {
-  const active = Boolean(q || categoryId || statusUrl || photo);
+  const active = Boolean(q || categoryId || statusUrl || withoutPhoto);
   // Changer une liste déroulante relance la recherche immédiatement.
   const submitOnChange = (e: React.ChangeEvent<HTMLSelectElement>) => e.currentTarget.form?.requestSubmit();
 
@@ -61,10 +65,21 @@ export function ProductFilters({
           </option>
         ))}
       </select>
-      <select name="photo" defaultValue={photo} onChange={submitOnChange} aria-label="Filtrer par photo" className={selectClass}>
-        <option value="">Avec ou sans photo</option>
-        <option value="sans">Sans photo</option>
-      </select>
+      {withoutPhoto && (
+        <>
+          {/* Conservé quand on change un autre filtre ; retiré par la pastille. */}
+          <input type="hidden" name="photo" value="sans" />
+          <Link
+            href={clearPhotoHref}
+            replace
+            aria-label="Retirer le filtre « Sans photo »"
+            className="inline-flex h-8 w-fit items-center gap-1 rounded-full border border-amber-300 bg-amber-50 pr-2 pl-3 text-sm text-amber-900 hover:bg-amber-100"
+          >
+            Sans photo
+            <X className="size-3.5" aria-hidden />
+          </Link>
+        </>
+      )}
       <div className="flex gap-2">
         <Button type="submit" variant="secondary">
           Rechercher
