@@ -147,6 +147,7 @@ model StoreSettings {
 
   showFeatured    Boolean @default(true) @map("show_featured")
   showNewArrivals Boolean @default(true) @map("show_new_arrivals")
+  showCategories  Boolean @default(true) @map("show_categories") // tuiles « Nos catégories » de l'accueil
 
   // Meta (Facebook) Pixel : chargé sur le site public seulement si activé ET identifiant valide.
   metaPixelId      String? @map("meta_pixel_id") // chiffres uniquement

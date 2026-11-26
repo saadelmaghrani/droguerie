@@ -41,6 +41,8 @@ async function HomeContent() {
   ]);
   const showFeatured = settings.showFeatured && featured.length > 0;
   const showNew = settings.showNewArrivals && newest.length > 0;
+  // Catégories : activées dans Paramètres ET au moins une catégorie visible avec des produits publiés.
+  const showCategories = settings.showCategories && categories.length > 0;
 
   return (
     <>
@@ -79,7 +81,7 @@ async function HomeContent() {
       </section>
 
       <div className="mx-auto grid max-w-6xl gap-12 px-4 py-10">
-        {categories.length > 0 && (
+        {showCategories && (
           <section aria-labelledby="cats">
             <h2 id="cats" className="mb-4 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Nos catégories</h2>
             <CategoryTiles categories={categories} />

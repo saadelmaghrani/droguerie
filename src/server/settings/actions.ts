@@ -101,6 +101,7 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     seoDescription: d.seoDescription,
     showFeatured: formData.get("showFeatured") === "on",
     showNewArrivals: formData.get("showNewArrivals") === "on",
+    showCategories: formData.get("showCategories") === "on",
     metaPixelId: pixel.ok ? pixel.value : null,
     metaPixelEnabled: pixelEnabled,
   });

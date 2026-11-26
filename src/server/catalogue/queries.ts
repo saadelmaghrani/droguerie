@@ -47,6 +47,7 @@ export type PublicSettings = {
   seoDescription: string | null;
   showFeatured: boolean;
   showNewArrivals: boolean;
+  showCategories: boolean;
   /** Numéro WhatsApp par défaut (contact général), ou null. */
   defaultWhatsapp: string | null;
   /** Meta Pixel à charger (activé ET valide), sinon null. */
@@ -80,6 +81,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     seoDescription: row?.seoDescription ?? null,
     showFeatured: row?.showFeatured ?? true,
     showNewArrivals: row?.showNewArrivals ?? true,
+    showCategories: row?.showCategories ?? true,
     defaultWhatsapp: whatsapp?.phone ?? null,
     metaPixelId: activePixelId(row?.metaPixelEnabled, row?.metaPixelId),
   };

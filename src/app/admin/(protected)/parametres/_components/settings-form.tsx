@@ -19,7 +19,7 @@ import type { StoreSettingsFormValues } from "@/server/settings/service";
 import { StoreImageField } from "./store-image-field";
 
 type Values = StoreSettingsFormValues;
-type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "metaPixelEnabled">;
+type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "showCategories" | "metaPixelEnabled">;
 
 const PLACEHOLDER_MARK = "[À REMPLACER]";
 const FIELD_LABELS: Partial<Record<TextField, string>> = {
@@ -137,6 +137,7 @@ export function SettingsForm({
     <form onSubmit={submitWithoutReset(formAction)} className="grid gap-6 pb-24" noValidate>
       <input type="hidden" name="showFeatured" value={values.showFeatured ? "on" : ""} />
       <input type="hidden" name="showNewArrivals" value={values.showNewArrivals ? "on" : ""} />
+      <input type="hidden" name="showCategories" value={values.showCategories ? "on" : ""} />
       <input type="hidden" name="metaPixelEnabled" value={values.metaPixelEnabled ? "on" : ""} />
 
       {placeholders.length > 0 && (
@@ -331,6 +332,7 @@ export function SettingsForm({
       <Section title="Page d'accueil" description="Sections affichées sous la bannière.">
         {(
           [
+            ["showCategories", "Catégories", "Les catégories visibles qui contiennent des produits publiés, dans l'ordre choisi."],
             ["showFeatured", "Produits mis en avant", "Les produits cochés « mis en avant » dans leur fiche."],
             ["showNewArrivals", "Nouveautés", "Les 8 derniers produits publiés, automatiquement."],
           ] as const

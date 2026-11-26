@@ -26,14 +26,15 @@ export type StoreSettingsData = {
   seoDescription: string | null;
   showFeatured: boolean;
   showNewArrivals: boolean;
+  showCategories: boolean;
   metaPixelId: string | null;
   metaPixelEnabled: boolean;
 };
 
 /** Valeurs affichées dans le formulaire (chaînes vides au lieu de null). */
 export type StoreSettingsFormValues = {
-  [K in Exclude<keyof StoreSettingsData, "socialLinks" | "showFeatured" | "showNewArrivals" | "metaPixelEnabled">]: string;
-} & { facebook: string; instagram: string; tiktok: string; showFeatured: boolean; showNewArrivals: boolean; metaPixelEnabled: boolean };
+  [K in Exclude<keyof StoreSettingsData, "socialLinks" | "showFeatured" | "showNewArrivals" | "showCategories" | "metaPixelEnabled">]: string;
+} & { facebook: string; instagram: string; tiktok: string; showFeatured: boolean; showNewArrivals: boolean; showCategories: boolean; metaPixelEnabled: boolean };
 
 const SINGLETON_ID = 1;
 
@@ -62,6 +63,7 @@ export async function getStoreSettings(): Promise<StoreSettingsData & { updatedA
     seoDescription: row.seoDescription,
     showFeatured: row.showFeatured,
     showNewArrivals: row.showNewArrivals,
+    showCategories: row.showCategories,
     metaPixelId: row.metaPixelId,
     metaPixelEnabled: row.metaPixelEnabled,
     updatedAt: row.updatedAt,
@@ -91,6 +93,7 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
     seoDescription: text(s.seoDescription),
     showFeatured: s.showFeatured,
     showNewArrivals: s.showNewArrivals,
+    showCategories: s.showCategories,
     metaPixelId: text(s.metaPixelId),
     metaPixelEnabled: s.metaPixelEnabled,
   };
