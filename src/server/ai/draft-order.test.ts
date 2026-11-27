@@ -11,9 +11,10 @@ describe("ordre des photos du brouillon", () => {
     expect(appendToOrder([], ["ai-0"])).toEqual(["ai-0"]);
   });
 
-  it("ordre initial : fond blanc en principale, images IA ajoutées directement, 3 au maximum", () => {
-    expect(initialDraftOrder("studio", ["ai-0"], [])).toEqual(["studio", "ai-0"]);
-    expect(initialDraftOrder("studio", ["ai-0", "ai-1"], ["montage-studio"])).toEqual(["studio", "ai-0", "ai-1"]);
+  it("ordre initial : uniquement les images IA si l'IA a réussi, sinon fond blanc + montages", () => {
+    expect(initialDraftOrder("studio", ["ai-0"], [])).toEqual(["ai-0"]);
+    expect(initialDraftOrder("studio", ["ai-0", "ai-1"], ["montage-studio"])).toEqual(["ai-0", "ai-1"]);
+    expect(initialDraftOrder("studio", [], ["montage-studio"])).toEqual(["studio", "montage-studio"]);
     expect(initialDraftOrder("original", [], ["montage-studio", "montage-table"])).toEqual(["original", "montage-studio", "montage-table"]);
     expect(initialDraftOrder("studio", [], [])).toEqual(["studio"]);
   });
@@ -29,5 +30,8 @@ describe("ordre des photos du brouillon", () => {
     expect(normalizeOrder(["ai-1", "ai-1", "montage-table", "studio"], all)).toEqual(["ai-1", "studio"]);
     expect(normalizeOrder(["ai-0", "ai-1", "studio", "original"], all)).toEqual(["ai-0", "ai-1", "studio"]);
     expect(normalizeOrder([], all)).toEqual([]);
+    // Photos ajoutées à la main : emplacements réservés conservés (plusieurs possibles), 3 au total.
+    expect(normalizeOrder(["upload", "ai-0", "upload"], all)).toEqual(["upload", "ai-0", "upload"]);
+    expect(normalizeOrder(["upload", "upload", "upload", "ai-0"], all)).toEqual(["upload", "upload", "upload"]);
   });
 });

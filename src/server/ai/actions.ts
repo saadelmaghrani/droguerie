@@ -10,7 +10,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { readUploadedFile } from "@/server/media/images";
 import { attachDraftToProduct, createProductDraft, discardDraft, type DraftResult } from "./draft-service";
-import { DRAFT_SLOTS, MAX_PRODUCT_PHOTOS } from "./draft-order";
+import { DRAFT_SLOTS, MAX_PRODUCT_PHOTOS, UPLOAD_ITEM } from "./draft-order";
 import { isAiFeatureEnabled } from "./client";
 import { cleanNotes } from "./product-text-prompt";
 
@@ -54,7 +54,8 @@ export async function generateProductDraftAction(formData: FormData): Promise<Dr
 
 const choiceSchema = z.object({
   // Photos retenues, dans l'ordre (la 1re = principale) ; nettoyé à nouveau par le service.
-  order: z.array(z.enum(DRAFT_SLOTS)).min(1).max(MAX_PRODUCT_PHOTOS),
+  // « upload » : emplacement d'une photo ajoutée à la main (envoyée juste après).
+  order: z.array(z.enum([...DRAFT_SLOTS, UPLOAD_ITEM])).min(1).max(MAX_PRODUCT_PHOTOS),
 });
 
 /** Après « Créer le produit » : rattache les photos choisies par l'admin. */

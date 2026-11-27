@@ -19,28 +19,37 @@ export const MAX_PRODUCT_PHOTOS = 3;
  * Si la photo d'origine n'en fait pas partie, elle est gardée en sauvegarde (non publiée) sur la principale,
  * pour « Revenir à la photo d'origine ».
  */
-export type DraftChoice = { order: DraftSlot[] };
+export type DraftChoice = { order: DraftOrderItem[] };
 
-/** Ordre nettoyé : emplacements disponibles seulement, sans doublon, 3 au maximum. */
-export function normalizeOrder(order: readonly DraftSlot[], available: ReadonlySet<DraftSlot>): DraftSlot[] {
-  const result: DraftSlot[] = [];
-  for (const slot of order) {
-    if (available.has(slot) && !result.includes(slot)) result.push(slot);
+/**
+ * Emplacement réservé à une photo ajoutée À LA MAIN par l'admin avant la création : le fichier est envoyé
+ * juste après le rattachement des photos générées et vient remplir le 1er emplacement libre.
+ */
+export const UPLOAD_ITEM = "upload";
+export type DraftOrderItem = DraftSlot | typeof UPLOAD_ITEM;
+
+/** Ordre nettoyé : emplacements disponibles seulement (photos manuelles gardées), sans doublon, 3 au maximum. */
+export function normalizeOrder(order: readonly DraftOrderItem[], available: ReadonlySet<DraftSlot>): DraftOrderItem[] {
+  const result: DraftOrderItem[] = [];
+  for (const item of order) {
+    if (item === UPLOAD_ITEM) result.push(item);
+    else if (available.has(item) && !result.includes(item)) result.push(item);
   }
   return result.slice(0, MAX_PRODUCT_PHOTOS);
 }
 
 /**
- * Ordre initial après génération : photo fond blanc (sinon la photo d'origine) en principale, puis les images
- * générées par l'IA, puis les montages locaux — directement dans les photos du produit, 3 au maximum.
- * L'admin réordonne ou retire ensuite directement dans « Photos du produit ».
+ * Ordre initial après génération :
+ *  - au moins une image IA réussie → UNIQUEMENT les images IA (la 1re = principale), sans le fond blanc ;
+ *  - sinon (pas d'option IA, ou échec) → fond blanc (sinon photo d'origine) en principale, puis les montages.
+ * 3 au maximum. L'admin réordonne, retire ou ajoute ses propres photos dans « Photos du produit ».
  */
 export function initialDraftOrder(main: "studio" | "original", ai: readonly DraftSlot[], montages: readonly DraftSlot[]): DraftSlot[] {
-  return appendToOrder([main], [...ai, ...montages]);
+  return ai.length > 0 ? appendToOrder([], ai) : appendToOrder([main], montages);
 }
 
-/** Ajoute des photos en fin de liste, dans l'ordre donné (ordre de sélection), sans dépasser 3. */
-export function appendToOrder(order: readonly DraftSlot[], added: readonly DraftSlot[]): DraftSlot[] {
+/** Ajoute des photos en fin de liste, dans l'ordre donné, sans doublon ni dépasser 3. */
+export function appendToOrder<T extends string>(order: readonly T[], added: readonly T[]): T[] {
   const result = [...order];
   for (const slot of added) {
     if (result.length >= MAX_PRODUCT_PHOTOS) break;
@@ -50,7 +59,7 @@ export function appendToOrder(order: readonly DraftSlot[], added: readonly Draft
 }
 
 /** Déplace une photo d'un cran (-1 : vers la gauche / avant ; +1 : vers la droite / après). */
-export function moveInOrder(order: readonly DraftSlot[], slot: DraftSlot, step: -1 | 1): DraftSlot[] {
+export function moveInOrder<T extends string>(order: readonly T[], slot: T, step: -1 | 1): T[] {
   const index = order.indexOf(slot);
   const target = index + step;
   if (index === -1 || target < 0 || target >= order.length) return [...order];
@@ -60,6 +69,6 @@ export function moveInOrder(order: readonly DraftSlot[], slot: DraftSlot, step: 
 }
 
 /** Passe une photo en 1re position (photo principale) ; les autres gardent leur ordre. */
-export function makeMainInOrder(order: readonly DraftSlot[], slot: DraftSlot): DraftSlot[] {
+export function makeMainInOrder<T extends string>(order: readonly T[], slot: T): T[] {
   return order.includes(slot) ? [slot, ...order.filter((s) => s !== slot)] : [...order];
 }

@@ -29,10 +29,11 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
    Sans clé OpenAI : photos (fond blanc + montages) seulement.
 3. **Aperçu complet avant enregistrement** (`draft-photos.tsx`) :
-   - **Photos du produit** (3 au maximum, la 1re = principale) : le **fond blanc** (sinon la photo d'origine) en
-     principale, puis les **images IA ajoutées directement** (badge « IA »), puis les montages s'il reste de la
-     place. Flèches ← → pour réordonner, « Définir comme principale », ✕ pour retirer (la dernière photo ne peut
-     pas l'être), « Rétablir les photos générées » pour annuler les retraits. Plus de zone intermédiaire ;
+   - **Photos du produit** (3 au maximum, la 1re = principale) : **uniquement l'image IA** (ou les 2) en
+     principale, badge « IA » — le fond blanc n'est pas gardé en parallèle. Sans image IA réussie : fond blanc
+     (sinon photo d'origine) puis montages. Emplacement **« Ajouter une photo »** tant qu'il reste de la place
+     (photos de l'admin, enregistrées telles quelles). Flèches ← →, « Définir comme principale », ✕ (la dernière
+     photo ne peut pas être retirée), « Remettre la photo générée retirée ». Aucune zone intermédiaire ;
    - nom et description recopiés dans le formulaire, **modifiables**.
 4. **Créer le produit** : seules les photos de la liste sont rattachées, dans cet ordre ; le reste est supprimé.
    Avec le fond blanc, l'**originale est conservée** : bouton « Revenir à la photo d'origine » sur la fiche.
@@ -249,8 +250,12 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
 ## Photo principale après génération
 
 - **Par défaut** (`defaultDraftChoice`, `draft-photos.tsx`) : fond blanc (détourage), sinon la photo d'origine,
-  puis les images IA et les montages, 3 au maximum (`initialDraftOrder`, testé). L'admin peut retirer une image IA
-  ou en faire la principale.
+  — remplacé par : **uniquement les images IA** si au moins une a réussi, sinon fond blanc + montages
+  (`initialDraftOrder`, testé).
+- **Photos ajoutées à la main avant la création** : envoyées comme `"upload"` dans l'ordre choisi.
+  `attachDraftToProduct` place les photos générées à leur position finale et laisse ces emplacements libres ;
+  les fichiers sont ensuite envoyés (1er emplacement libre), puis `compactProductImages` referme un trou si un
+  envoi a échoué. Sans photo générée retenue, le brouillon est simplement supprimé (`discardProductDraftAction`).
 - **Photo d'origine = sauvegarde** (`attachDraftToProduct`) : si elle n'est pas dans la liste, l'originale n'est
   PAS publiée ; elle est gardée dans `original_storage_key` de la principale → « Revenir à la photo d'origine ».
   Si l'admin l'ajoute à la liste, elle est publiée et aucune sauvegarde n'est faite (un même fichier ne doit pas

@@ -26,7 +26,7 @@ import { estimateCostUsd, type CategorySuggestion, type ProductTextHints } from 
 import { budgetError, ESTIMATED_COST_USD } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeMontage, composeWhite, cutoutProduct, MONTAGE_LABELS, type CutoutProduct, type MontageStyle } from "./studio-cutout";
-import { normalizeOrder, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
+import { normalizeOrder, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 
 export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 
@@ -225,31 +225,36 @@ export async function attachDraftToProduct(productId: string, draftId: string, c
   const slotOf = (g: (typeof generations)[number]): DraftSlot | undefined => (outputOf(g).role === "studio" ? "studio" : outputOf(g).slot);
   const genBySlot = new Map(imageGens.flatMap((g) => (slotOf(g) ? [[slotOf(g)!, g] as const] : [])));
 
+  // Ordre final de l'admin. « upload » = photo ajoutée à la main : emplacement laissé libre, rempli juste
+  // après par l'envoi du fichier (1er emplacement libre), puis compacté (compactProductImages).
   const order = normalizeOrder(choice.order, new Set<DraftSlot>(["original", ...genBySlot.keys()]));
-  if (order.length === 0) return { ok: false, message: "Aucune photo choisie : ajoutez la photo principale depuis la fiche." };
-  // Photo d'origine non publiée → sauvegarde sur la principale (jamais les deux : un même fichier serait supprimé deux fois).
-  const backupOriginal = !order.includes("original");
+  const slots = order.flatMap((item, position) => (item === UPLOAD_ITEM ? [] : [{ slot: item, position }]));
+  if (slots.length === 0) return { ok: false, message: "Aucune photo choisie : ajoutez la photo principale depuis la fiche." };
+  // Photo d'origine non publiée → sauvegarde sur la 1re photo générée retenue (jamais les deux : un même fichier
+  // serait supprimé deux fois).
+  const backupOriginal = !slots.some((s) => s.slot === "original");
 
-  const rows = order.map((slot, position) => {
+  const rows = slots.map(({ slot, position }, index) => {
     if (slot === "original") {
-      return { storageKey: draft.originalKey, width: draft.originalWidth, height: draft.originalHeight, source: "ORIGINAL" as const, originalStorageKey: null };
+      return { position, storageKey: draft.originalKey, width: draft.originalWidth, height: draft.originalHeight, source: "ORIGINAL" as const, originalStorageKey: null };
     }
     const g = genBySlot.get(slot)!;
     return {
+      position,
       storageKey: outputOf(g).key,
       width: outputOf(g).width,
       height: outputOf(g).height,
       // Image IA : redessinée. Fond blanc / montage local : produit d'origine, fond remplacé.
       source: g.type === "IMAGE_SCENE" ? ("AI_GENERATED" as const) : ("AI_STUDIO" as const),
-      originalStorageKey: position === 0 && backupOriginal ? draft.originalKey : null,
+      originalStorageKey: index === 0 && backupOriginal ? draft.originalKey : null,
     };
   });
-  const usedGens = order.flatMap((slot) => (slot === "original" ? [] : [genBySlot.get(slot)!]));
+  const usedGens = slots.flatMap(({ slot }) => (slot === "original" ? [] : [genBySlot.get(slot)!]));
   const unused = imageGens.filter((g) => !usedGens.includes(g)).map((g) => outputOf(g).key);
 
   const result = await prisma.$transaction(async (tx) => {
     if ((await tx.productImage.count({ where: { productId } })) > 0) return null; // produit déjà illustré
-    await tx.productImage.createMany({ data: rows.map((r, position) => ({ ...r, productId, position })) });
+    await tx.productImage.createMany({ data: rows.map((r) => ({ ...r, productId })) });
     const accepted = new Set([...usedGens.map((g) => g.id), ...generations.filter((g) => g.type === "TEXT").map((g) => g.id)]);
     for (const g of generations) {
       await tx.aiGeneration.update({ where: { id: g.id }, data: { productId, status: accepted.has(g.id) ? "ACCEPTED" : "REJECTED", decidedAt: new Date() } });

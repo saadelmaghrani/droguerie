@@ -10,6 +10,7 @@ import { requireAdmin } from "@/server/auth/dal";
 import { processImage, readUploadedFile } from "@/server/media/images";
 import {
   addProductImage,
+  compactImagePositions,
   countProductImages,
   deleteProductImage,
   makePrimaryImage,
@@ -78,6 +79,14 @@ async function run(imageId: unknown, operation: (id: string) => Promise<ImageSer
     invalidateCatalogue();
   }
   return result;
+}
+
+/** Après la création avec l'IA + photos ajoutées à la main : referme un éventuel trou (envoi échoué). */
+export async function compactProductImages(productId: string): Promise<void> {
+  await requireAdmin();
+  if (!uuid.safeParse(productId).success) return;
+  await compactImagePositions(productId);
+  invalidateCatalogue();
 }
 
 export async function removeProductImage(imageId: string): Promise<ImageServiceResult> {

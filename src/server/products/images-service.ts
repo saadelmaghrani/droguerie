@@ -146,6 +146,21 @@ export async function moveImage(imageId: string, direction: "left" | "right"): P
   return (await swapWithPosition(imageId, target)) ?? { ok: true, message: "Ordre des photos mis à jour." };
 }
 
+/**
+ * Referme les trous dans les emplacements (0, 1, 2…) en gardant l'ordre : utile après la création avec l'IA,
+ * si l'envoi d'une photo ajoutée à la main a échoué (sinon la photo principale pourrait manquer).
+ */
+export async function compactImagePositions(productId: string): Promise<void> {
+  await prisma.$transaction(async (tx) => {
+    const images = await tx.productImage.findMany({ where: { productId }, orderBy: { position: "asc" }, select: { id: true, position: true } });
+    // Dans l'ordre croissant, chaque photo descend vers le 1er emplacement libre : jamais de conflit d'unicité,
+    // et les positions restent entre 0 et 2 (contrainte CHECK de la base).
+    for (const [index, image] of images.entries()) {
+      if (image.position !== index) await tx.productImage.update({ where: { id: image.id }, data: { position: index } });
+    }
+  });
+}
+
 /** Clés des photos d'un produit (pour supprimer les fichiers quand le produit est supprimé). */
 export async function productImageKeys(productId: string): Promise<string[]> {
   return (await prisma.productImage.findMany({ where: { productId }, select: { storageKey: true, originalStorageKey: true } }))

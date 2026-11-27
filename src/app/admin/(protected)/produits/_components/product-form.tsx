@@ -27,10 +27,11 @@ import { slugify } from "@/lib/slug";
 import { removeProduct, saveProduct, type ProductFormState, type ProductFormValues } from "@/server/products/actions";
 import { PHOTO_REQUIRED_TO_PUBLISH } from "@/lib/product-visibility";
 import { changeProductStatus } from "@/server/products/actions";
-import { uploadProductImage } from "@/server/products/image-actions";
-import { attachProductDraftAction } from "@/server/ai/actions";
+import { compactProductImages, uploadProductImage } from "@/server/products/image-actions";
+import { attachProductDraftAction, discardProductDraftAction } from "@/server/ai/actions";
+import { UPLOAD_ITEM } from "@/server/ai/draft-order";
 import type { CategorySuggestion } from "@/server/ai/product-text-prompt";
-import { defaultDraftChoice, DraftPhotos, type DraftChoice } from "./draft-photos";
+import { defaultDraftSelection, draftChoiceOf, DraftPhotos, type DraftSelection } from "./draft-photos";
 import { NewProductAi, type ProductDraft } from "./new-product-ai";
 import { PendingImages, type PendingImage } from "./pending-images";
 import { ProductImages, type ProductImage } from "./product-images";
@@ -90,7 +91,7 @@ export function ProductForm({
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   // Création avec l'IA : proposition générée (photos + texte) et choix de l'admin.
   const [draft, setDraft] = useState<ProductDraft | null>(null);
-  const [draftChoice, setDraftChoice] = useState<DraftChoice>({ order: [] });
+  const [draftSelection, setDraftSelection] = useState<DraftSelection>({ order: [], uploads: [] });
   const [generating, setGenerating] = useState(false);
   // Catégorie proposée par l'IA (existante ou nouvelle) et choix « nouvelle catégorie » en cours.
   const [aiCategory, setAiCategory] = useState<CategorySuggestion | null>(null);
@@ -116,15 +117,22 @@ export function ProductForm({
     if (!state.created) return;
     // Création réussie → envoi des photos choisies, puis page de modification du nouveau produit.
     const productId = state.id;
-    const files = draft ? [] : pendingImages.map((i) => i.file);
+    // Avec l'IA : photos générées retenues + photos ajoutées à la main (emplacements réservés, remplis par l'envoi).
+    const { choice, files: draftFiles } = draft ? draftChoiceOf(draftSelection) : { choice: null, files: [] };
+    const files = draft ? draftFiles : pendingImages.map((i) => i.file);
     let cancelled = false;
     (async () => {
-      if (draft) {
-        // Photos générées : seules celles choisies par l'admin sont rattachées au produit.
+      if (draft && choice) {
         setUploadProgress("Ajout des photos choisies…");
         try {
-          const result = await attachProductDraftAction(productId, draft.draftId, draftChoice);
-          if (!result.ok) toast.error(result.message);
+          if (choice.order.some((item) => item !== UPLOAD_ITEM)) {
+            // Photos générées : seules celles choisies par l'admin sont rattachées au produit.
+            const result = await attachProductDraftAction(productId, draft.draftId, choice);
+            if (!result.ok) toast.error(result.message);
+          } else {
+            // Aucune photo générée retenue : le brouillon (fichiers générés) est supprimé.
+            await discardProductDraftAction(draft.draftId);
+          }
         } catch {
           toast.error("Photos non ajoutées. Vous pourrez les ajouter depuis la fiche.");
         }
@@ -139,6 +147,14 @@ export function ProductForm({
           if (!result.ok) toast.error(`Photo ${index + 1} : ${result.message}`);
         } catch {
           toast.error(`Photo ${index + 1} non envoyée. Vous pourrez l'ajouter depuis la fiche.`);
+        }
+      }
+      // Photos générées + manuelles : referme un éventuel trou (envoi échoué) pour garder une photo principale.
+      if (draft && files.length > 0 && !cancelled) {
+        try {
+          await compactProductImages(productId);
+        } catch {
+          // sans gravité : l'ordre reste modifiable depuis la fiche
         }
       }
       // Publication demandée : faite maintenant que la photo est en place (refusée par le serveur sinon).
@@ -187,7 +203,7 @@ export function ProductForm({
     <form
       onSubmit={(event) => {
         // Nouveau produit : au moins une photo choisie (ou générée) avant la création.
-        if (!product && (draft ? draftChoice.order.length === 0 : pendingImages.length === 0)) {
+        if (!product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0)) {
           event.preventDefault();
           setPhotoMissing(true);
           toast.error("Ajoutez la photo principale du produit avant de le créer.");
@@ -218,7 +234,7 @@ export function ProductForm({
               onGenerating={setGenerating}
               onGenerated={(result) => {
                 setDraft(result);
-                setDraftChoice(defaultDraftChoice(result));
+                setDraftSelection(defaultDraftSelection(result));
                 if (result.text.ok) {
                   const { name, description, category: suggested } = result.text.value;
                   setValues((v) => ({ ...v, name, description, slug: slugEdited ? v.slug : slugify(name) }));
@@ -321,7 +337,7 @@ export function ProductForm({
             </CardContent>
           </Card>
 
-          <Card id="photos" className={photoMissing && !product && (draft ? draftChoice.order.length === 0 : pendingImages.length === 0) ? "ring-2 ring-destructive/60" : undefined}>
+          <Card id="photos" className={photoMissing && !product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0) ? "ring-2 ring-destructive/60" : undefined}>
             <CardHeader>
               <CardTitle>
                 Photos
@@ -329,7 +345,7 @@ export function ProductForm({
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              {photoMissing && !product && (draft ? draftChoice.order.length === 0 : pendingImages.length === 0) && (
+              {photoMissing && !product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0) && (
                 <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
                   <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
                   Ajoutez au moins une photo : la première sera la photo principale.
@@ -339,7 +355,7 @@ export function ProductForm({
                 <ProductImages productId={product.id} productName={product.name} images={product.images} />
               ) : (
                 draft ? (
-                  <DraftPhotos key={draft.draftId} draft={draft} choice={draftChoice} onChange={setDraftChoice} disabled={pending || uploadProgress !== null} />
+                  <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />
                 ) : (
                   <PendingImages images={pendingImages} onChange={setPendingImages} disabled={pending || uploadProgress !== null || generating} />
                 )
