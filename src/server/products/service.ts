@@ -34,7 +34,13 @@ export type ProductListRow = {
   /** Clé de la photo principale (vignette), ou null. */
   primaryImageKey: string | null;
   updatedAt: string;
+  /** Date déjà formatée (serveur) : Node et Chrome n'ont pas les mêmes règles horaires pour le Maroc,
+   *  formater dans le navigateur donnait parfois un autre jour → erreur d'hydratation. */
+  updatedAtLabel: string;
 };
+
+
+const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric", timeZone: "Africa/Casablanca" });
 
 export type ProductListQuery = {
   q: string;
@@ -118,7 +124,10 @@ export async function listProducts(query: ProductListQuery): Promise<{
   const products = ids.length
     ? await prisma.product.findMany({
         where: { id: { in: ids } },
-        include: {
+        // Colonnes affichées seulement (pas la description, texte potentiellement long).
+        select: {
+          id: true, name: true, slug: true, reference: true, brand: true, status: true, isFeatured: true,
+          price: true, showPrice: true, directOrderEnabled: true, updatedAt: true,
           category: { select: { id: true, name: true, isActive: true } },
           _count: { select: { images: true } },
           images: { where: { position: 0 }, select: { storageKey: true } },
@@ -146,6 +155,7 @@ export async function listProducts(query: ProductListQuery): Promise<{
         imageCount: p._count.images,
         primaryImageKey: p.images[0]?.storageKey ?? null,
         updatedAt: p.updatedAt.toISOString(),
+        updatedAtLabel: dayFormat.format(p.updatedAt),
       }];
     }),
     total,

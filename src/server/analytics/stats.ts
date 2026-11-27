@@ -121,9 +121,18 @@ export type StatsReport = {
   sources: ShareRow[];
 };
 
-export async function getStatsReport(period: PeriodKey, categoryId: string | null = null): Promise<StatsReport> {
-  // Données plus anciennes que la durée de conservation : supprimées (minimisation des données).
+// Données plus anciennes que la durée de conservation : supprimées (minimisation des données).
+// Au plus une fois par heure : la suppression parcourt toute la table (pas d'index sur la seule date),
+// inutile de la refaire à chaque affichage ou changement de période.
+let lastPurge = 0;
+async function purgeExpiredEvents() {
+  if (Date.now() - lastPurge < 3_600_000) return;
+  lastPurge = Date.now();
   await prisma.analyticsEvent.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - RETENTION_MONTHS * 31 * 86_400_000) } } });
+}
+
+export async function getStatsReport(period: PeriodKey, categoryId: string | null = null): Promise<StatsReport> {
+  await purgeExpiredEvents();
 
   const r = ranges(period);
   const step = r.bucket === "month" ? Prisma.sql`'1 month'::interval` : Prisma.sql`'1 day'::interval`;

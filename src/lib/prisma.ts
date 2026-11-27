@@ -14,7 +14,9 @@ function createPrismaClient() {
   }
   // Prisma 7 passe par un « driver adapter » : ici le pilote PostgreSQL officiel (pg).
   const adapter = new PrismaPg({ connectionString });
-  return new PrismaClient({ adapter });
+  // Diagnostic de performance (désactivé par défaut) : PRISMA_LOG_QUERIES=1 affiche chaque requête SQL
+  // dans le journal du serveur, pour compter les requêtes par page (N+1, doublons).
+  return new PrismaClient({ adapter, ...(process.env.PRISMA_LOG_QUERIES === "1" ? { log: ["query" as const] } : {}) });
 }
 
 // En développement, Next.js recharge les modules à chaque modification de fichier.

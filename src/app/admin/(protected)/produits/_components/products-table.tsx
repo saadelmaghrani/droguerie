@@ -68,7 +68,6 @@ function ViewOnSiteButton({ row }: { row: ProductListRow }) {
 }
 
 type ActionResult = { ok: boolean; message: string };
-const dateFormat = new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
 
 export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
   const [toDelete, setToDelete] = useState<ProductListRow | null>(null);
@@ -192,7 +191,7 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                     )}
                   </td>
                   <td className="hidden whitespace-nowrap px-4 py-4 text-right text-muted-foreground tabular-nums lg:table-cell">
-                    {dateFormat.format(new Date(row.updatedAt))}
+                    {row.updatedAtLabel}
                   </td>
                   <td className="px-3 py-4">
                     <div className="flex items-center justify-end gap-0.5">

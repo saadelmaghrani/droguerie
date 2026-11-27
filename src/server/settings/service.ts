@@ -1,6 +1,8 @@
 // Paramètres du magasin : une seule ligne (id = 1) dans store_settings.
 import "server-only";
 
+import { cache } from "react";
+
 import { prisma } from "@/lib/prisma";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { formatPhone } from "@/lib/phone";
@@ -39,13 +41,17 @@ export type StoreSettingsFormValues = {
 
 const SINGLETON_ID = 1;
 
-/** Lit les paramètres ; crée la ligne avec des valeurs neutres si elle n'existe pas encore. */
-export async function getStoreSettings(): Promise<StoreSettingsData & { updatedAt: Date; logoKey: string | null; heroImageKey: string | null }> {
-  const row = await prisma.storeSettings.upsert({
-    where: { id: SINGLETON_ID },
-    update: {},
-    create: { id: SINGLETON_ID, storeName: "Droguerie", primaryColor: DEFAULT_PRIMARY_COLOR },
-  });
+/** Lit les paramètres ; crée la ligne avec des valeurs neutres si elle n'existe pas encore.
+ *  Lecture simple (1 requête) ; l'upsert (transaction) n'a lieu qu'une fois, à la toute première lecture.
+ *  cache() : une seule lecture par rendu, même si plusieurs composants l'appellent. */
+export const getStoreSettings = cache(async (): Promise<StoreSettingsData & { updatedAt: Date; logoKey: string | null; heroImageKey: string | null }> => {
+  const row =
+    (await prisma.storeSettings.findUnique({ where: { id: SINGLETON_ID } })) ??
+    (await prisma.storeSettings.upsert({
+      where: { id: SINGLETON_ID },
+      update: {},
+      create: { id: SINGLETON_ID, storeName: "Droguerie", primaryColor: DEFAULT_PRIMARY_COLOR },
+    }));
   const social = (row.socialLinks ?? {}) as SocialLinks;
   return {
     storeName: row.storeName,
@@ -69,7 +75,7 @@ export async function getStoreSettings(): Promise<StoreSettingsData & { updatedA
     logoKey: row.logoKey,
     heroImageKey: row.heroImageKey,
   };
-}
+});
 
 export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
   const text = (v: string | null) => v ?? "";

@@ -18,6 +18,7 @@ import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./setting
 
 const usd = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const date = new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "Africa/Casablanca" });
+const longDate = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Casablanca" });
 
 export async function AiSettingsRow() {
   const { enabled } = await aiEnabledSetting();
@@ -108,7 +109,7 @@ export async function AiSettingsRow() {
           status={{
             source: resolved.source,
             last4: resolved.last4,
-            updatedAt: resolved.updatedAt?.toISOString() ?? null,
+            updatedAtLabel: resolved.updatedAt ? longDate.format(resolved.updatedAt) : null,
             unreadable: resolved.unreadable,
           }}
         />

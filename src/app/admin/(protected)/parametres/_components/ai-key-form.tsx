@@ -26,14 +26,13 @@ export type AiKeyStatus = {
   /** admin = saisie ici ; env = fournie par l'installation (.env du serveur) ; null = aucune. */
   source: "admin" | "env" | null;
   last4: string | null;
-  /** Date d'enregistrement (ISO), clé de l'admin uniquement. */
-  updatedAt: string | null;
+  /** Date d'enregistrement déjà formatée par le serveur (évite un écart d'hydratation), clé de l'admin uniquement. */
+  updatedAtLabel: string | null;
   /** Clé enregistrée mais illisible par le serveur : à ressaisir. */
   unreadable: boolean;
 };
 
 const MASK = "••••••••";
-const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Casablanca" });
 const NO_ANSWER: ApiKeyActionResult = { ok: false, message: "Pas de réponse du serveur. Vérifiez votre connexion internet et réessayez." };
 
 function StatusLine({ status }: { status: AiKeyStatus }) {
@@ -52,7 +51,7 @@ function StatusLine({ status }: { status: AiKeyStatus }) {
         <CircleCheck className="size-4 text-emerald-600" aria-hidden />
         <span className="font-medium">Clé configurée</span>
         {masked}
-        {status.updatedAt && <span className="text-muted-foreground">· enregistrée le {dateFormat.format(new Date(status.updatedAt))}</span>}
+        {status.updatedAtLabel && <span className="text-muted-foreground">· enregistrée le {status.updatedAtLabel}</span>}
       </p>
     );
   }
