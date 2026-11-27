@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, ShoppingBag } from "lucide-react";
 import { whatsappUrl } from "@/lib/phone";
 import { formatPrice } from "@/lib/price";
-import { productWhatsappMessage } from "@/lib/product-visibility";
+import { productWhatsappValues, renderWhatsappTemplate } from "@/lib/whatsapp-template";
 import type { ProductDetailData } from "@/server/products/preview";
 import { WhatsappIcon } from "@/components/site/whatsapp-icon";
 import { ProductGallery } from "./product-gallery";
@@ -14,15 +14,26 @@ export function ProductDetail({
   product,
   preview = false,
   productUrl = null,
+  messageTemplate = null,
+  storeName = "",
 }: {
   product: ProductDetailData;
   preview?: boolean;
   /** Adresse complète de la fiche, ajoutée au message WhatsApp (null si SITE_URL n'est pas configurée). */
   productUrl?: string | null;
+  /** Modèle du message WhatsApp (Paramètres) ; null = message par défaut. */
+  messageTemplate?: string | null;
+  storeName?: string;
 }) {
   // Dans l'aperçu, les pages catégorie / accueil du site n'existent pas forcément : pas de liens.
   const waHref = product.whatsappPhone
-    ? whatsappUrl(product.whatsappPhone, productWhatsappMessage(product.name, product.reference, productUrl))
+    ? whatsappUrl(
+        product.whatsappPhone,
+        renderWhatsappTemplate(
+          messageTemplate,
+          productWhatsappValues({ name: product.name, reference: product.reference, price: product.price, categoryName: product.category.name }, productUrl, storeName),
+        ),
+      )
     : null;
   const hasPrice = product.price !== null;
   const ctaLabel = hasPrice ? "Commander sur WhatsApp" : "Demander le prix sur WhatsApp";

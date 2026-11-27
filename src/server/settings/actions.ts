@@ -1,6 +1,7 @@
 "use server";
 // Action serveur des paramètres du magasin. Point d'entrée public : requireAdmin() en premier.
 
+import { DEFAULT_WHATSAPP_TEMPLATE, unknownVariables, WHATSAPP_TEMPLATE_MAX } from "@/lib/whatsapp-template";
 import { normalizeHomeOrder } from "@/lib/home-sections";
 import { refresh } from "next/cache";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
@@ -40,6 +41,7 @@ const schema = z.object({
   tiktok: z.string().max(400),
   seoTitle: optionalText(70, "Titre Google"),
   seoDescription: optionalText(160, "Description Google"),
+  whatsappMessageTemplate: optionalText(WHATSAPP_TEMPLATE_MAX, "Message WhatsApp"),
 });
 
 export async function saveStoreSettings(_previous: SettingsFormState, formData: FormData): Promise<SettingsFormState> {
@@ -57,6 +59,12 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
   const phoneInput = read("phone").trim();
   const phone = phoneInput ? normalizePhone(phoneInput) : null;
   if (phone && !phone.ok) fieldErrors.phone ??= phone.error;
+
+  // Message WhatsApp : variables inconnues refusées (elles disparaîtraient du message, l'admin doit le savoir).
+  const unknown = unknownVariables(read("whatsappMessageTemplate"));
+  if (unknown.length) {
+    fieldErrors.whatsappMessageTemplate ??= `Variable${unknown.length > 1 ? "s" : ""} inconnue${unknown.length > 1 ? "s" : ""} : ${unknown.map((v) => `{${v}}`).join(", ")}. Utilisez les variables proposées.`;
+  }
 
   const pixel = parsePixelId(read("metaPixelId"));
   if (!pixel.ok) fieldErrors.metaPixelId ??= pixel.error;
@@ -88,6 +96,8 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     socialLinks,
     seoTitle: d.seoTitle,
     seoDescription: d.seoDescription,
+    // Identique au message par défaut → null (le défaut suivra d'éventuelles évolutions du site).
+    whatsappMessageTemplate: d.whatsappMessageTemplate && d.whatsappMessageTemplate.replace(/\r\n?/g, "\n") !== DEFAULT_WHATSAPP_TEMPLATE ? d.whatsappMessageTemplate.replace(/\r\n?/g, "\n") : null,
     showFeatured: formData.get("showFeatured") === "on",
     showNewArrivals: formData.get("showNewArrivals") === "on",
     showCategories: formData.get("showCategories") === "on",

@@ -13,9 +13,9 @@ import { WhatsappIcon } from "@/components/site/whatsapp-icon";
 import { mediaUrl } from "@/lib/media";
 import { whatsappUrl } from "@/lib/phone";
 import { formatPrice } from "@/lib/price";
-import { productWhatsappMessage } from "@/lib/product-visibility";
+import { productWhatsappValues, renderWhatsappTemplate } from "@/lib/whatsapp-template";
 import { absoluteUrl } from "@/lib/site-url";
-import { getPublicProduct } from "@/server/catalogue/queries";
+import { getPublicProduct, getPublicSettings } from "@/server/catalogue/queries";
 import { placeOrder } from "@/server/orders/actions";
 
 type Params = Promise<{ slug: string }>;
@@ -24,11 +24,21 @@ export const metadata: Metadata = { title: "Commander", robots: { index: false, 
 
 async function Content({ params }: { params: Params }) {
   await connection();
-  const product = await getPublicProduct((await params).slug);
+  const [product, settings] = await Promise.all([getPublicProduct((await params).slug), getPublicSettings()]);
   if (!product || !product.directOrderEnabled) notFound();
   const image = product.images[0];
   const waHref = product.whatsappPhone
-    ? whatsappUrl(product.whatsappPhone, productWhatsappMessage(product.name, product.reference, absoluteUrl(`/produits/${product.slug}`)))
+    ? whatsappUrl(
+        product.whatsappPhone,
+        renderWhatsappTemplate(
+          settings.whatsappMessageTemplate,
+          productWhatsappValues(
+            { name: product.name, reference: product.reference, price: product.price, categoryName: product.category.name },
+            absoluteUrl(`/produits/${product.slug}`),
+            settings.storeName,
+          ),
+        ),
+      )
     : null;
 
   return (

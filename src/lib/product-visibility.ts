@@ -1,6 +1,7 @@
 // Fiche produit côté site : numéro WhatsApp à utiliser, message prérempli et raisons pour
 // lesquelles un produit n'est pas (ou mal) visible. Logique pure : serveur + navigateur.
 import type { ProductStatusValue } from "./product-status";
+import { renderWhatsappTemplate } from "./whatsapp-template";
 
 type WhatsappCandidate = { phone: string; isActive: boolean } | null | undefined;
 
@@ -21,9 +22,8 @@ export function pickWhatsappPhone(categoryNumber: WhatsappCandidate, defaultNumb
  * Le lien de la fiche (si l'adresse du site est connue) permet au vendeur d'identifier le produit exact.
  */
 export function productWhatsappMessage(productName: string, reference?: string | null, productUrl?: string | null): string {
-  const ref = reference?.trim() ? ` (réf. ${reference.trim()})` : "";
-  const link = productUrl ? `\n${productUrl}` : "";
-  return `Bonjour, je souhaite connaître le prix et la disponibilité de : ${productName}${ref}${link}`;
+  // Message par défaut (modèle historique) ; le magasin peut le personnaliser : voir src/lib/whatsapp-template.ts.
+  return renderWhatsappTemplate(null, { product_name: productName, reference: reference ?? "", product_url: productUrl ?? "" });
 }
 
 export type VisibilityIssue = {

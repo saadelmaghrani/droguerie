@@ -15,6 +15,7 @@ import {
   CircleCheck,
   ImageIcon,
   LayoutTemplate,
+  MessageCircle,
   Loader2,
   Megaphone,
   Phone,
@@ -40,6 +41,7 @@ import { saveStoreSettings, type SettingsFormState } from "@/server/settings/act
 import type { StoreSettingsFormValues } from "@/server/settings/service";
 import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
 import { StoreImageField } from "./store-image-field";
+import { WhatsappTemplateField } from "./whatsapp-template-field";
 
 type Values = StoreSettingsFormValues;
 type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled">;
@@ -53,12 +55,13 @@ const SECTION_TOGGLE: Record<HomeSection, "showCategories" | "showFeatured" | "s
 
 const PLACEHOLDER_MARK = "[À REMPLACER]";
 /** Modèles de configuration, dans l'ordre de la liste. */
-type SectionId = "identite" | "banniere" | "infos" | "reseaux" | "seo" | "meta" | "accueil";
+type SectionId = "identite" | "banniere" | "infos" | "whatsapp" | "reseaux" | "seo" | "meta" | "accueil";
 /** Champs texte de chaque modèle (badge « À remplacer » si l'un contient un texte de démonstration). */
 const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   identite: ["storeName", "primaryColor"],
   banniere: ["heroTitle", "heroSubtitle", "heroCtaLabel"],
   infos: ["phone", "email"],
+  whatsapp: ["whatsappMessageTemplate"],
   reseaux: ["facebook", "instagram", "tiktok"],
   seo: ["seoTitle", "seoDescription"],
   meta: ["metaPixelId"],
@@ -70,6 +73,7 @@ const SECTION_ACTIONS: Record<SectionId, { icon: LucideIcon; label: string }> = 
   identite: { icon: Store, label: "Modifier l'identité" },
   banniere: { icon: ImageIcon, label: "Modifier la bannière" },
   infos: { icon: Phone, label: "Modifier les informations" },
+  whatsapp: { icon: MessageCircle, label: "Modifier le message" },
   reseaux: { icon: Share2, label: "Modifier les réseaux sociaux" },
   seo: { icon: Search, label: "Modifier le référencement" },
   meta: { icon: Megaphone, label: "Configurer le Pixel Meta" },
@@ -210,6 +214,9 @@ export function SettingsForm({
       [saved.phone && formatPhone(saved.phone), saved.email],
       "Aucune information",
     ),
+    whatsapp: saved.whatsappMessageTemplate.trim()
+      ? `Personnalisé : « ${shorten(saved.whatsappMessageTemplate.replace(/\s+/g, " "), 70)} »`
+      : "Message par défaut (nom et référence du produit + lien de la fiche)",
     reseaux: join(socials.map((k) => SOCIAL_NETWORKS[k].label), "Aucun réseau"),
     seo: saved.seoTitle ? `« ${shorten(saved.seoTitle)} »` : `Titre par défaut (« ${shorten(saved.storeName)} »)`,
     meta:
@@ -363,6 +370,20 @@ export function SettingsForm({
               </div>
           </>
         ))}
+        {panel(
+          "whatsapp",
+          "Message WhatsApp",
+          "Texte prérempli quand un client clique sur WhatsApp depuis une fiche produit, adapté à chaque produit.",
+          (
+            <WhatsappTemplateField
+              value={values.whatsappMessageTemplate}
+              onChange={(v) => set("whatsappMessageTemplate", v)}
+              error={errorOf("whatsappMessageTemplate")}
+              disabled={pending}
+              storeName={values.storeName}
+            />
+          ),
+        )}
         {panel("reseaux", "Réseaux sociaux", "Facultatif : une icône par réseau renseigné dans le pied de page du site.", (
           <>
               <div className="grid gap-5">

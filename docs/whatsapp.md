@@ -44,3 +44,26 @@ Saisie souple, convertie par `src/lib/phone.ts` (testé par `src/lib/phone.test.
 
 Les actions serveur sont des points d'entrée HTTP publics : chacune appelle `requireAdmin()` en
 premier. Vérifié par un test qui appelle directement les actions sans session et avec un faux jeton.
+
+## Message prérempli (modèle personnalisable)
+
+Paramètres › **Message WhatsApp** : texte envoyé quand un client clique sur WhatsApp depuis une fiche produit (bouton,
+barre mobile) ou depuis la page « Commander ». Vide → **message par défaut** (comportement historique) :
+« Bonjour, je souhaite connaître le prix et la disponibilité de : {product_name} (réf. {reference}) » + lien de la fiche.
+
+| Variable | Valeur |
+|---|---|
+| `{product_name}` | Nom du produit |
+| `{reference}` | Référence (vide si non renseignée) |
+| `{price}` | Prix **seulement s'il est affiché** (`showPrice`), sinon « sur demande » — jamais un prix masqué |
+| `{category}` | Catégorie |
+| `{product_url}` | Lien de la fiche (vide si `SITE_URL` n'est pas configurée) |
+| `{store_name}` | Nom du magasin |
+
+Nettoyage (`src/lib/whatsapp-template.ts`, testé) — aucune balise `{…}` brute dans le message final :
+1. ligne dont **toutes** les variables sont vides → supprimée (ex. « Référence : {reference} » sans référence) ;
+2. variable vide dans une phrase → retirée avec la parenthèse qui l'entoure (« (réf. {reference}) ») ;
+3. variable inconnue → refusée à l'enregistrement (message clair) et, par sécurité, traitée comme vide.
+
+Le lien est construit par `whatsappUrl()` (`encodeURIComponent` : accents, sauts de ligne `%0A`, espaces `%20`).
+Un modèle identique au message par défaut est enregistré `NULL` (il suivra les évolutions du défaut).

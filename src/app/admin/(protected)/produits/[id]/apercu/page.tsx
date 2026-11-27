@@ -63,7 +63,7 @@ async function PreviewContent({ params }: { params: Promise<{ id: string }> }) {
         <div className="border-b px-4 py-3 sm:px-6">
           <span className="font-semibold" style={{ color: settings.primaryColor }}>{settings.storeName}</span>
         </div>
-        <ProductDetail product={product} preview />
+        <ProductDetail product={product} preview messageTemplate={settings.whatsappMessageTemplate} storeName={settings.storeName} />
       </div>
     </>
   );

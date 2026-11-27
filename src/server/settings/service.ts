@@ -21,6 +21,8 @@ export type StoreSettingsData = {
   socialLinks: SocialLinks;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** Modèle du message WhatsApp (null = message par défaut). */
+  whatsappMessageTemplate: string | null;
   showFeatured: boolean;
   showNewArrivals: boolean;
   showCategories: boolean;
@@ -56,6 +58,7 @@ export async function getStoreSettings(): Promise<StoreSettingsData & { updatedA
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
+    whatsappMessageTemplate: row.whatsappMessageTemplate,
     showFeatured: row.showFeatured,
     showNewArrivals: row.showNewArrivals,
     showCategories: row.showCategories,
@@ -83,6 +86,7 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
     tiktok: s.socialLinks.tiktok ?? "",
     seoTitle: text(s.seoTitle),
     seoDescription: text(s.seoDescription),
+    whatsappMessageTemplate: text(s.whatsappMessageTemplate),
     showFeatured: s.showFeatured,
     showNewArrivals: s.showNewArrivals,
     showCategories: s.showCategories,

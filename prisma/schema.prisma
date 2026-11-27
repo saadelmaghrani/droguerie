@@ -142,6 +142,10 @@ model StoreSettings {
   mapsEmbedUrl String? @map("maps_embed_url") // validé : https://www.google.com/maps/embed…
   socialLinks  Json?   @map("social_links") // { facebook?: url, instagram?: url, … }
 
+  // Modèle du message WhatsApp prérempli des fiches produit (variables : src/lib/whatsapp-template.ts).
+  // null = message par défaut (comportement historique).
+  whatsappMessageTemplate String? @map("whatsapp_message_template")
+
   seoTitle       String? @map("seo_title")
   seoDescription String? @map("seo_description")
 

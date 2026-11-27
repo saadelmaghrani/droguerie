@@ -42,6 +42,8 @@ export type PublicSettings = {
   socialLinks: SocialLinks;
   seoTitle: string | null;
   seoDescription: string | null;
+  /** Modèle du message WhatsApp des fiches produit (null = message par défaut). */
+  whatsappMessageTemplate: string | null;
   showFeatured: boolean;
   showNewArrivals: boolean;
   showCategories: boolean;
@@ -74,6 +76,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
     seoTitle: row?.seoTitle ?? null,
     seoDescription: row?.seoDescription ?? null,
+    whatsappMessageTemplate: row?.whatsappMessageTemplate ?? null,
     showFeatured: row?.showFeatured ?? true,
     showNewArrivals: row?.showNewArrivals ?? true,
     showCategories: row?.showCategories ?? true,

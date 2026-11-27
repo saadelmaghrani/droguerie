@@ -71,7 +71,12 @@ async function Content({ params }: { params: Params }) {
   return (
     <>
       {settings.metaPixelId && <PixelViewContent id={product.id} name={product.name} category={product.category.name} />}
-      <ProductDetail product={product} productUrl={absoluteUrl(`/produits/${product.slug}`)} />
+      <ProductDetail
+        product={product}
+        productUrl={absoluteUrl(`/produits/${product.slug}`)}
+        messageTemplate={settings.whatsappMessageTemplate}
+        storeName={settings.storeName}
+      />
       <Related categoryId={product.categoryId} excludeId={product.id} categorySlug={product.category.slug} categoryName={product.category.name} />
     </>
   );
