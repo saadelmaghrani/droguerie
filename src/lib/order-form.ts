@@ -34,7 +34,8 @@ export function validateOrder(raw: Partial<Record<OrderField, unknown>>): OrderV
     customerName: clean(raw.customerName),
     city: clean(raw.city),
     // Adresse : retours à la ligne conservés (étage, quartier…), espaces en trop retirés.
-    address: String(raw.address ?? "").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(),
+    // \r\n → \n : l'envoi d'un formulaire convertit les retours à la ligne en CRLF.
+    address: String(raw.address ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim(),
     phone: clean(raw.phone),
   };
   const fieldErrors: Partial<Record<OrderField, string>> = {};
@@ -51,4 +52,35 @@ export function validateOrder(raw: Partial<Record<OrderField, unknown>>): OrderV
     else fieldErrors.phone = phone.error;
   }
   return Object.keys(fieldErrors).length > 0 ? { ok: false, fieldErrors } : { ok: true, data: values };
+}
+
+// ── Admin : modification d'une commande (coordonnées + suivi) ────────────────────────────────────
+
+export const ORDER_STATUSES = ["NEW", "CONFIRMED", "DELIVERED", "CANCELLED"] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
+  NEW: "Nouvelle",
+  CONFIRMED: "Confirmée",
+  DELIVERED: "Livrée",
+  CANCELLED: "Annulée",
+};
+export const ORDER_NOTE_MAX = 500;
+
+export type OrderUpdateValues = OrderFormValues & { status: string; adminNote: string };
+export type OrderUpdateField = OrderField | "status" | "adminNote";
+export type OrderUpdateData = OrderFormValues & { status: OrderStatus; adminNote: string | null };
+export type OrderUpdateValidation =
+  | { ok: true; data: OrderUpdateData }
+  | { ok: false; fieldErrors: Partial<Record<OrderUpdateField, string>> };
+
+/** Mêmes règles que le formulaire public (obligatoires, longueurs, téléphone normalisé) + statut et note. */
+export function validateOrderUpdate(raw: Partial<Record<OrderUpdateField, unknown>>): OrderUpdateValidation {
+  const base = validateOrder(raw);
+  const fieldErrors: Partial<Record<OrderUpdateField, string>> = base.ok ? {} : { ...base.fieldErrors };
+  const status = String(raw.status ?? "");
+  if (!(ORDER_STATUSES as readonly string[]).includes(status)) fieldErrors.status = "Statut invalide.";
+  const note = String(raw.adminNote ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").trim();
+  if (note.length > ORDER_NOTE_MAX) fieldErrors.adminNote = `Note : ${ORDER_NOTE_MAX} caractères maximum.`;
+  if (!base.ok || Object.keys(fieldErrors).length > 0) return { ok: false, fieldErrors };
+  return { ok: true, data: { ...base.data, status: status as OrderStatus, adminNote: note || null } };
 }

@@ -358,8 +358,23 @@ model Order {
   address          String
   /// Numéro au format international sans « + » (ex. 212612345678), comme les numéros WhatsApp.
   phone            String
+  /// Suivi par l'admin (page « Commandes »).
+  status           OrderStatus @default(NEW)
+  /// Note interne de l'admin (jamais montrée au client).
+  adminNote        String?  @map("admin_note")
   createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
 
   @@index([createdAt(sort: Desc)])
   @@map("orders")
+}
+
+/// Suivi d'une commande directe.
+enum OrderStatus {
+  NEW // reçue, pas encore traitée
+  CONFIRMED // confirmée avec le client
+  DELIVERED // livrée
+  CANCELLED // annulée
+
+  @@map("order_status")
 }

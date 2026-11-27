@@ -4,7 +4,7 @@ import "server-only";
 
 import { publicPrice } from "@/lib/price";
 import { createRateWindow } from "@/lib/rate-window";
-import type { OrderFormValues } from "@/lib/order-form";
+import type { OrderFormValues, OrderStatus, OrderUpdateData } from "@/lib/order-form";
 import { prisma } from "@/lib/prisma";
 
 /** Produit commandable : visible sur le site (publié + catégorie visible) ET commande directe activée. */
@@ -56,11 +56,40 @@ export type OrderRow = {
   city: string;
   address: string;
   phone: string;
+  status: OrderStatus;
+  adminNote: string | null;
 };
 
 export async function listOrders(limit = 200): Promise<OrderRow[]> {
-  const rows = await prisma.order.findMany({ orderBy: { createdAt: "desc" }, take: limit });
+  const rows = await prisma.order.findMany({
+    orderBy: { createdAt: "desc" },
+    take: limit,
+    select: {
+      id: true, number: true, createdAt: true, productName: true, productReference: true, productId: true, unitPrice: true,
+      customerName: true, city: true, address: true, phone: true, status: true, adminNote: true,
+    },
+  });
   return rows.map((o) => ({ ...o, unitPrice: o.unitPrice === null ? null : Number(o.unitPrice) }));
+}
+
+/** Nombre de commandes par statut (compteurs de la page « Commandes »). */
+export async function countOrdersByStatus(): Promise<Record<OrderStatus, number>> {
+  const groups = await prisma.order.groupBy({ by: ["status"], _count: { _all: true } });
+  const counts: Record<OrderStatus, number> = { NEW: 0, CONFIRMED: 0, DELIVERED: 0, CANCELLED: 0 };
+  for (const g of groups) counts[g.status] = g._count._all;
+  return counts;
+}
+
+/** Admin : coordonnées du client, statut et note. false si la commande n'existe plus. */
+export async function updateOrder(id: string, data: OrderUpdateData): Promise<boolean> {
+  const { count } = await prisma.order.updateMany({ where: { id }, data });
+  return count === 1;
+}
+
+/** Admin : suppression définitive. false si la commande n'existe plus. */
+export async function deleteOrder(id: string): Promise<boolean> {
+  const { count } = await prisma.order.deleteMany({ where: { id } });
+  return count === 1;
 }
 
 /** Anti-abus : au plus 5 demandes par adresse IP sur 10 minutes (mémoire du serveur, une instance). */

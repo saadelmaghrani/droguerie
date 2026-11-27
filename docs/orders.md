@@ -34,7 +34,16 @@ date. `product_id` passe à `NULL` si le produit est supprimé : la commande res
 - Fiche produit › **Prix et commande** › interrupteur « Commande directe (bouton « Acheter ») ».
 - Liste des produits : menu « … » › **Activer / Désactiver la commande directe** ; mention « Acheter » sous le statut.
 - Menu **Commandes** (`/admin/commandes`) : demandes reçues, plus récentes en premier ; téléphone cliquable et lien
-  « Confirmer sur WhatsApp ».
+  « Confirmer sur WhatsApp » ; **compteurs par statut** en haut de page.
+- **Statut** de suivi (`orders.status`) : Nouvelle (par défaut) · Confirmée · Livrée · Annulée ; **note interne**
+  (`admin_note`, 500 caractères, jamais montrée au client).
+- Menu « … » de chaque ligne (`order-actions.tsx`, actions `src/server/orders/admin-actions.ts`, `requireAdmin`) :
+  - **Modifier** : nom, ville, adresse, téléphone, statut, note. Mêmes règles que le formulaire public
+    (`validateOrderUpdate` dans `src/lib/order-form.ts`, testé) vérifiées dans le navigateur ET par le serveur ;
+    téléphone normalisé au format international ;
+  - **Supprimer** : confirmation (« irréversible »), puis suppression définitive de la ligne. Pour garder
+    l'historique, préférer le statut « Annulée ».
+- Les retours à la ligne envoyés par un formulaire (`\r\n`) sont enregistrés en `\n` (adresse, note).
 
 ## Limite connue (Next.js 16, rendu en streaming)
 
