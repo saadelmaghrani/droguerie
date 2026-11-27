@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appendToOrder, makeMainInOrder, moveInOrder, normalizeOrder, type DraftSlot } from "./draft-order";
+import { appendToOrder, initialDraftOrder, makeMainInOrder, moveInOrder, normalizeOrder, type DraftSlot } from "./draft-order";
 
 const all = new Set<DraftSlot>(["original", "studio", "ai-0", "ai-1"]);
 
@@ -9,6 +9,13 @@ describe("ordre des photos du brouillon", () => {
     expect(appendToOrder(["studio", "ai-1"], ["ai-1", "ai-0"])).toEqual(["studio", "ai-1", "ai-0"]);
     expect(appendToOrder(["studio", "original", "ai-0"], ["ai-1"])).toEqual(["studio", "original", "ai-0"]);
     expect(appendToOrder([], ["ai-0"])).toEqual(["ai-0"]);
+  });
+
+  it("ordre initial : fond blanc en principale, images IA ajoutées directement, 3 au maximum", () => {
+    expect(initialDraftOrder("studio", ["ai-0"], [])).toEqual(["studio", "ai-0"]);
+    expect(initialDraftOrder("studio", ["ai-0", "ai-1"], ["montage-studio"])).toEqual(["studio", "ai-0", "ai-1"]);
+    expect(initialDraftOrder("original", [], ["montage-studio", "montage-table"])).toEqual(["original", "montage-studio", "montage-table"]);
+    expect(initialDraftOrder("studio", [], [])).toEqual(["studio"]);
   });
 
   it("réordonner et choisir la principale", () => {

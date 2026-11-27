@@ -1,7 +1,7 @@
 // Photos d'un brouillon IA (page « Nouveau produit ») : emplacements et ordre choisi par l'admin.
 // Logique pure (navigateur + serveur), testée par draft-order.test.ts.
 
-/** Photos supplémentaires proposées : montages locaux (fidèles) puis, en option, images IA. */
+/** Photos supplémentaires générées : montages locaux (fidèles) et images IA. */
 export const EXTRA_SLOTS = ["montage-studio", "montage-table", "ai-0", "ai-1"] as const;
 export type ExtraSlot = (typeof EXTRA_SLOTS)[number];
 /** Toutes les photos d'un brouillon : photo d'origine, fond blanc (détourage local), suppléments. */
@@ -28,6 +28,15 @@ export function normalizeOrder(order: readonly DraftSlot[], available: ReadonlyS
     if (available.has(slot) && !result.includes(slot)) result.push(slot);
   }
   return result.slice(0, MAX_PRODUCT_PHOTOS);
+}
+
+/**
+ * Ordre initial après génération : photo fond blanc (sinon la photo d'origine) en principale, puis les images
+ * générées par l'IA, puis les montages locaux — directement dans les photos du produit, 3 au maximum.
+ * L'admin réordonne ou retire ensuite directement dans « Photos du produit ».
+ */
+export function initialDraftOrder(main: "studio" | "original", ai: readonly DraftSlot[], montages: readonly DraftSlot[]): DraftSlot[] {
+  return appendToOrder([main], [...ai, ...montages]);
 }
 
 /** Ajoute des photos en fin de liste, dans l'ordre donné (ordre de sélection), sans dépasser 3. */
