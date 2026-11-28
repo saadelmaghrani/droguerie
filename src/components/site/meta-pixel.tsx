@@ -6,10 +6,13 @@
 // Événements envoyés :
 //   - PageView    : à l'arrivée puis à chaque changement de page (navigation sans rechargement) ;
 //   - ViewContent : ouverture d'une fiche produit (<PixelViewContent />) ;
-//   - Contact     : clic sur un bouton/lien WhatsApp (méthode « whatsapp »).
+//   - Lead        : clic sur un bouton/lien WhatsApp (fiche, barre mobile, accueil, pied de page…) — UN seul
+//                   événement par clic (plus de « Contact »), avec `eventID` unique et garde-fou anti-doublon ;
+//                   paramètres : method « whatsapp », page, et le produit si le clic a lieu sur sa fiche.
 // Comme pour nos statistiques, « Ne pas me suivre » (Do Not Track / GPC) est respecté.
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { pixelEventId, shouldTrackLead, whatsappLeadParams, type PixelProduct } from "@/lib/meta-pixel";
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue: unknown[][]; loaded: boolean; version: string; push: unknown; disablePushState?: boolean };
 type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __pixelQueue?: unknown[][] };
@@ -19,10 +22,16 @@ function optedOut(): boolean {
   return nav.doNotTrack === "1" || nav.globalPrivacyControl === true;
 }
 
-/** Envoie un événement ; s'il arrive avant le chargement du Pixel, il est mis en attente. */
-export function trackPixel(event: string, params?: Record<string, unknown>) {
+/** Produit de la fiche affichée (renseigné par <PixelViewContent />, effacé en la quittant). */
+let currentProduct: PixelProduct | null = null;
+
+/**
+ * Envoie un événement ; s'il arrive avant le chargement du Pixel, il est mis en attente.
+ * `eventId` : identifiant unique transmis à Meta (option `eventID`) pour dédoublonner.
+ */
+export function trackPixel(event: string, params?: Record<string, unknown>, eventId?: string) {
   const w = window as PixelWindow;
-  const call = ["track", event, ...(params ? [params] : [])];
+  const call = ["track", event, params ?? {}, ...(eventId ? [{ eventID: eventId }] : [])];
   if (w.fbq) w.fbq(...call);
   else (w.__pixelQueue ??= []).push(call);
 }
@@ -70,10 +79,19 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
     for (const call of w.__pixelQueue?.splice(0) ?? []) w.fbq!(...call);
   }, [pixelId, pathname]);
 
+  // Clic WhatsApp → « Lead » (un seul par clic). Garde-fous : un même événement navigateur n'est compté qu'une
+  // fois (WeakSet), et le même lien est ignoré pendant 1 s (double clic, toucher + clic).
   useEffect(() => {
+    const seen = new WeakSet<Event>();
+    let last: { href: string; at: number } | null = null;
     const onClick = (event: MouseEvent) => {
-      const link = (event.target as Element | null)?.closest?.('a[href^="https://wa.me/"]');
-      if (link && enabled.current) trackPixel("Contact", { method: "whatsapp", page: window.location.pathname });
+      const link = (event.target as Element | null)?.closest?.<HTMLAnchorElement>('a[href^="https://wa.me/"]');
+      if (!link || !enabled.current || seen.has(event)) return;
+      seen.add(event);
+      const now = Date.now();
+      if (!shouldTrackLead(last, link.href, now)) return;
+      last = { href: link.href, at: now };
+      trackPixel("Lead", whatsappLeadParams(window.location.pathname, currentProduct), pixelEventId("lead"));
     };
     document.addEventListener("click", onClick, { capture: true });
     return () => document.removeEventListener("click", onClick, { capture: true });
@@ -84,6 +102,15 @@ export function MetaPixel({ pixelId }: { pixelId: string }) {
 
 /** À placer sur la fiche produit : « ViewContent » à chaque produit affiché. */
 export function PixelViewContent({ id, name, category }: { id: string; name: string; category: string }) {
+  // Produit courant, pour les paramètres du « Lead » d'un clic WhatsApp sur cette fiche.
+  useEffect(() => {
+    const product = { path: window.location.pathname, id, name, category };
+    currentProduct = product;
+    return () => {
+      if (currentProduct === product) currentProduct = null;
+    };
+  }, [id, name, category]);
+
   useEffect(() => {
     // Après le PageView de la même navigation (les effets de la page passent avant ceux de la mise en page).
     const timer = setTimeout(() => {

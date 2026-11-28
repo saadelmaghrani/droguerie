@@ -72,8 +72,14 @@ Gestionnaire d'événements Meta). Colonnes `meta_pixel_enabled` / `meta_pixel_i
 - Chargé **uniquement** sur le site public (`app/(site)/layout.tsx`), jamais dans `/admin`, et seulement si
   activé **et** valide (`activePixelId`, `src/lib/meta-pixel.ts`). Sinon : aucun script, aucune erreur.
 - Événements (`src/components/site/meta-pixel.tsx`) : `PageView` (arrivée + chaque navigation interne),
-  `ViewContent` (fiche produit : `content_ids`, `content_name`, `content_category`), `Contact`
-  (`method: "whatsapp"`) au clic sur un lien `wa.me`.
+  `ViewContent` (fiche produit : `content_ids`, `content_name`, `content_category`), et **`Lead`** au clic sur
+  un lien `wa.me` (fiche, barre mobile, accueil, pied de page, page commande) : `method: "whatsapp"`, `page`, plus
+  `content_ids` / `content_name` / `content_category` / `content_type: "product"` quand le clic a lieu sur la fiche
+  du produit. **Un seul événement par clic** (plus de `Contact`) : `eventID` unique (`lead-<uuid>`), un même clic
+  n'est jamais compté deux fois, et le même lien est ignoré pendant 1 s (double clic). Règles testées :
+  `whatsappLeadParams`, `shouldTrackLead`, `pixelEventId` (`src/lib/meta-pixel.ts`).
+- `PageView` : 1 par changement de chemin (recherche, filtres et pagination `?…` n'en envoient pas).
+- Non concerné par `DEMO_CLIENT_STAGE` (qui masque seulement la carte « Pixel Meta » des Paramètres).
 - Collecte automatique de Meta désactivée (`autoConfig` à false), « Ne pas me suivre » (DNT/GPC) respecté.
 - ⚠️ Contrairement à nos statistiques, le Pixel dépose des cookies Meta (`_fbp`) et envoie des données à Meta :
   vérifier les obligations (loi 09-08 / CNDP) et prévoir une mention dans la politique de confidentialité.
