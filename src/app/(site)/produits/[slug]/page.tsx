@@ -70,7 +70,7 @@ async function Content({ params }: { params: Params }) {
   if (!product) notFound();
   return (
     <>
-      {settings.metaPixelId && <PixelViewContent id={product.id} name={product.name} category={product.category.name} />}
+      {settings.metaPixelIds.length > 0 && <PixelViewContent id={product.id} name={product.name} category={product.category.name} />}
       <ProductDetail
         product={product}
         productUrl={absoluteUrl(`/produits/${product.slug}`)}

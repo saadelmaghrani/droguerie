@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
 import { isHexColor } from "@/lib/color";
-import { parsePixelId } from "@/lib/meta-pixel";
+import { activePixelIds, validatePixelList } from "@/lib/meta-pixel";
 import { parseSocialUrl, type SocialNetwork } from "@/lib/external-links";
 import { normalizePhone } from "@/lib/phone";
 import { requireAdmin } from "@/server/auth/dal";
@@ -66,10 +66,19 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     fieldErrors.whatsappMessageTemplate ??= `Variable${unknown.length > 1 ? "s" : ""} inconnue${unknown.length > 1 ? "s" : ""} : ${unknown.map((v) => `{${v}}`).join(", ")}. Utilisez les variables proposées.`;
   }
 
-  const pixel = parsePixelId(read("metaPixelId"));
-  if (!pixel.ok) fieldErrors.metaPixelId ??= pixel.error;
+  // Pixels Meta : liste JSON (identifiant, libellé, actif), revalidée ici comme dans le navigateur.
+  let rawPixels: unknown;
+  try {
+    rawPixels = JSON.parse(String(formData.get("metaPixels") ?? "[]").slice(0, 10_000) || "[]");
+  } catch {
+    rawPixels = null;
+  }
+  const pixels = validatePixelList(rawPixels);
+  if (!pixels.ok) fieldErrors.metaPixels ??= pixels.error;
   const pixelEnabled = formData.get("metaPixelEnabled") === "on";
-  if (pixel.ok && pixelEnabled && !pixel.value) fieldErrors.metaPixelId ??= "Renseignez l'identifiant du Pixel, ou désactivez-le.";
+  if (pixels.ok && pixelEnabled && activePixelIds(true, pixels.value).length === 0) {
+    fieldErrors.metaPixels ??= "Ajoutez au moins un Pixel actif, ou désactivez le Pixel Meta.";
+  }
 
   const socialLinks: Partial<Record<SocialNetwork, string>> = {};
   for (const network of ["facebook", "instagram", "tiktok"] as const) {
@@ -103,8 +112,8 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     showCategories: formData.get("showCategories") === "on",
     // « categories,featured,newArrivals » : nettoyé et complété (jamais de section perdue).
     homeSectionsOrder: normalizeHomeOrder(String(formData.get("homeSectionsOrder") ?? "").slice(0, 200)),
-    metaPixelId: pixel.ok ? pixel.value : null,
     metaPixelEnabled: pixelEnabled,
+    metaPixels: pixels.ok ? pixels.value : [],
   });
   refresh();
   invalidateCatalogue();

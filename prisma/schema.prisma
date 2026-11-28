@@ -155,9 +155,11 @@ model StoreSettings {
   // Ordre des sections sous la bannière (identifiants de src/lib/home-sections.ts) ; complété au besoin.
   homeSectionsOrder String[] @default(["categories", "featured", "newArrivals"]) @map("home_sections_order")
 
-  // Meta (Facebook) Pixel : chargé sur le site public seulement si activé ET identifiant valide.
-  metaPixelId      String? @map("meta_pixel_id") // chiffres uniquement
+  // Meta (Facebook) Pixels : interrupteur général + liste [{ id: "chiffres", label: "", active: true }]
+  // (src/lib/meta-pixel.ts). Chargés sur le site public seulement si activé ET au moins un pixel actif valide.
+  // L'ancien identifiant unique (meta_pixel_id) a été repris dans cette liste par la migration meta_pixels_list.
   metaPixelEnabled Boolean @default(false) @map("meta_pixel_enabled")
+  metaPixels       Json    @default("[]") @map("meta_pixels")
 
   // Clé API OpenAI saisie par le magasin dans l'admin (prioritaire sur OPENAI_API_KEY du .env).
   // CHIFFRÉE (AES-256-GCM, secret APP_ENCRYPTION_KEY du serveur) : jamais lisible dans la base ni

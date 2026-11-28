@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { formatPhone } from "@/lib/phone";
 import { normalizeHomeOrder, type HomeSection } from "@/lib/home-sections";
+import { normalizePixelList, type MetaPixelEntry } from "@/lib/meta-pixel";
 import type { SocialNetwork } from "@/lib/external-links";
 
 export type SocialLinks = Partial<Record<SocialNetwork, string>>;
@@ -30,14 +31,26 @@ export type StoreSettingsData = {
   showCategories: boolean;
   /** Ordre des sections sous la bannière (toujours complet : voir normalizeHomeOrder). */
   homeSectionsOrder: HomeSection[];
-  metaPixelId: string | null;
+  /** Interrupteur général du Pixel Meta. */
   metaPixelEnabled: boolean;
+  /** Pixels Meta (identifiant, libellé, actif) : voir src/lib/meta-pixel.ts. */
+  metaPixels: MetaPixelEntry[];
 };
 
 /** Valeurs affichées dans le formulaire (chaînes vides au lieu de null). */
 export type StoreSettingsFormValues = {
-  [K in Exclude<keyof StoreSettingsData, "socialLinks" | "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled">]: string;
-} & { facebook: string; instagram: string; tiktok: string; showFeatured: boolean; showNewArrivals: boolean; showCategories: boolean; homeSectionsOrder: HomeSection[]; metaPixelEnabled: boolean };
+  [K in Exclude<keyof StoreSettingsData, "socialLinks" | "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled" | "metaPixels">]: string;
+} & {
+  facebook: string;
+  instagram: string;
+  tiktok: string;
+  showFeatured: boolean;
+  showNewArrivals: boolean;
+  showCategories: boolean;
+  homeSectionsOrder: HomeSection[];
+  metaPixelEnabled: boolean;
+  metaPixels: MetaPixelEntry[];
+};
 
 const SINGLETON_ID = 1;
 
@@ -69,8 +82,8 @@ export const getStoreSettings = cache(async (): Promise<StoreSettingsData & { up
     showNewArrivals: row.showNewArrivals,
     showCategories: row.showCategories,
     homeSectionsOrder: normalizeHomeOrder(row.homeSectionsOrder),
-    metaPixelId: row.metaPixelId,
     metaPixelEnabled: row.metaPixelEnabled,
+    metaPixels: normalizePixelList(row.metaPixels),
     updatedAt: row.updatedAt,
     logoKey: row.logoKey,
     heroImageKey: row.heroImageKey,
@@ -97,8 +110,8 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
     showNewArrivals: s.showNewArrivals,
     showCategories: s.showCategories,
     homeSectionsOrder: s.homeSectionsOrder,
-    metaPixelId: text(s.metaPixelId),
     metaPixelEnabled: s.metaPixelEnabled,
+    metaPixels: s.metaPixels,
   };
 }
 

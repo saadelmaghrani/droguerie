@@ -41,8 +41,8 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       <main id="contenu" className="flex-1">{children}</main>
       <SiteFooter settings={settings} categories={categories} />
       <AnalyticsTracker />
-      {/* Meta Pixel : rien n'est chargé si aucun identifiant valide n'est activé dans les Paramètres. */}
-      {settings.metaPixelId && <MetaPixel pixelId={settings.metaPixelId} />}
+      {/* Pixels Meta : rien n'est chargé si aucun Pixel actif et valide n'est activé dans les Paramètres. */}
+      {settings.metaPixelIds.length > 0 && <MetaPixel pixelIds={settings.metaPixelIds} />}
     </div>
   );
 }

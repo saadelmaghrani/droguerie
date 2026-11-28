@@ -66,20 +66,33 @@ avant la règle « photo obligatoire » (voir `docs/products.md`).
 
 ## Meta (Facebook) Pixel
 
-Configuré dans **Admin → Paramètres → Publicité Meta** : interrupteur + identifiant (chiffres, copié depuis le
-Gestionnaire d'événements Meta). Colonnes `meta_pixel_enabled` / `meta_pixel_id` de `store_settings`.
+Configuré dans **Admin → Paramètres → Publicité Meta** : interrupteur général + **liste de Pixels** (10 au plus) :
+identifiant (chiffres, copié depuis le Gestionnaire d'événements Meta), libellé facultatif (40 caractères), actif /
+inactif. Colonnes `meta_pixel_enabled` (interrupteur) et `meta_pixels` (JSON `[{ id, label, active }]`) de
+`store_settings`. L'ancien identifiant unique (`meta_pixel_id`) a été repris dans la liste par la migration
+`meta_pixels_list`, puis la colonne supprimée.
 
+- Validation (navigateur ET serveur, `validatePixelList`) : identifiant obligatoire et valide par ligne, pas de
+  doublon, libellé ≤ 40 ; interrupteur activé sans aucun Pixel actif → refusé. Lecture de la base tolérante
+  (`normalizePixelList` : une entrée mal formée est ignorée, le site ne tombe jamais).
 - Chargé **uniquement** sur le site public (`app/(site)/layout.tsx`), jamais dans `/admin`, et seulement si
-  activé **et** valide (`activePixelId`, `src/lib/meta-pixel.ts`). Sinon : aucun script, aucune erreur.
-- Événements (`src/components/site/meta-pixel.tsx`) : `PageView` (arrivée + chaque navigation interne),
-  `ViewContent` (fiche produit : `content_ids`, `content_name`, `content_category`), et **`Lead`** au clic sur
-  un lien `wa.me` (fiche, barre mobile, accueil, pied de page, page commande) : `method: "whatsapp"`, `page`, plus
-  `content_ids` / `content_name` / `content_category` / `content_type: "product"` quand le clic a lieu sur la fiche
-  du produit. **Un seul événement par clic** (plus de `Contact`) : `eventID` unique (`lead-<uuid>`), un même clic
-  n'est jamais compté deux fois, et le même lien est ignoré pendant 1 s (double clic). Règles testées :
-  `whatsappLeadParams`, `shouldTrackLead`, `pixelEventId` (`src/lib/meta-pixel.ts`).
-- `PageView` : 1 par changement de chemin (recherche, filtres et pagination `?…` n'en envoient pas).
-- Non concerné par `DEMO_CLIENT_STAGE` (qui masque seulement la carte « Pixel Meta » des Paramètres).
+  l'interrupteur est activé et qu'au moins un Pixel actif est valide (`activePixelIds`). Sinon : aucun script.
+- **Plusieurs Pixels** : `fbevents.js` ajouté **une seule fois** ; chaque Pixel actif initialisé **une seule fois**
+  (`fbq("set", "autoConfig", false, id)` puis `fbq("init", id)`) ; chaque `fbq("track", …)` est envoyé par Meta à
+  **tous** les Pixels initialisés (une requête `/tr` par Pixel). Un Pixel inactif n'est jamais initialisé.
+- Événements (`src/components/site/meta-pixel.tsx`) :
+  - `PageView` : à l'arrivée (envoyé par le site), puis à **chaque changement d'adresse sans rechargement** —
+    y compris retour arrière, recherche, filtres et pagination — envoyé par le script de Meta lui-même (il surveille
+    `history.pushState` / `replaceState`). ⚠️ Ne pas remettre `fbq.disablePushState = true` : `fbevents.js` ignore
+    un 2e `PageView` manuel pour un même Pixel tant qu'il n'a pas vu le changement de page (vérifié dans le script
+    et en navigateur : les navigations internes n'étaient alors jamais envoyées).
+  - `ViewContent` (fiche produit : `content_ids`, `content_name`, `content_category`, `content_type`).
+  - **`Lead`** au clic sur un lien `wa.me` (fiche, barre mobile, accueil, pied de page, page commande) :
+    `method: "whatsapp"`, `page`, plus `content_ids` / `content_name` / `content_category` / `content_type: "product"`
+    quand le clic a lieu sur la fiche du produit. **Un seul événement par clic** : `eventID` unique (`lead-<uuid>`,
+    identique pour tous les Pixels), un même clic n'est jamais compté deux fois, et le même lien est ignoré pendant
+    1 s (double clic). Règles testées : `whatsappLeadParams`, `shouldTrackLead`, `pixelEventId`.
+- Non concerné par `DEMO_CLIENT_STAGE` (qui masque seulement la carte « Publicité Meta » des Paramètres).
 - Collecte automatique de Meta désactivée (`autoConfig` à false), « Ne pas me suivre » (DNT/GPC) respecté.
 - ⚠️ Contrairement à nos statistiques, le Pixel dépose des cookies Meta (`_fbp`) et envoie des données à Meta :
   vérifier les obligations (loi 09-08 / CNDP) et prévoir une mention dans la politique de confidentialité.

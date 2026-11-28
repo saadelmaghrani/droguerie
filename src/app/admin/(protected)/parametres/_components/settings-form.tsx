@@ -33,7 +33,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { isHexColor, readableTextColor } from "@/lib/color";
 import { HOME_SECTION_INFO, moveHomeSection, type HomeSection } from "@/lib/home-sections";
-import { parsePixelId } from "@/lib/meta-pixel";
+import { activePixelIds } from "@/lib/meta-pixel";
 import { submitWithoutReset } from "@/lib/forms";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
@@ -41,10 +41,11 @@ import { saveStoreSettings, type SettingsFormState } from "@/server/settings/act
 import type { StoreSettingsFormValues } from "@/server/settings/service";
 import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
 import { StoreImageField } from "./store-image-field";
+import { MetaPixelsField } from "./meta-pixels-field";
 import { WhatsappTemplateField } from "./whatsapp-template-field";
 
 type Values = StoreSettingsFormValues;
-type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled">;
+type TextField = Exclude<keyof Values, "showFeatured" | "showNewArrivals" | "showCategories" | "homeSectionsOrder" | "metaPixelEnabled" | "metaPixels">;
 
 /** Interrupteur de chaque section de l'accueil. */
 const SECTION_TOGGLE: Record<HomeSection, "showCategories" | "showFeatured" | "showNewArrivals"> = {
@@ -64,7 +65,7 @@ const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   whatsapp: ["whatsappMessageTemplate"],
   reseaux: ["facebook", "instagram", "tiktok"],
   seo: ["seoTitle", "seoDescription"],
-  meta: ["metaPixelId"],
+  meta: [],
   accueil: [],
 };
 
@@ -197,12 +198,10 @@ export function SettingsForm({
   );
   const colorOk = isHexColor(values.primaryColor);
   const phonePreview = values.phone.trim() ? normalizePhone(values.phone) : null;
-  const pixelPreview = parsePixelId(values.metaPixelId);
-  const pixelActive = values.metaPixelEnabled && pixelPreview.ok && pixelPreview.value !== null;
 
   // Résumés de la liste : TOUJOURS la configuration enregistrée (initial), pas une saisie en cours.
   const saved = initial;
-  const savedPixel = parsePixelId(saved.metaPixelId);
+  const savedPixels = activePixelIds(saved.metaPixelEnabled, saved.metaPixels);
   const shorten = (text: string, max = 60) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
   const join = (parts: (string | null | false | undefined)[], empty: string) => parts.filter(Boolean).join(" · ") || empty;
   const socials = (Object.keys(SOCIAL_NETWORKS) as SocialNetwork[]).filter((k) => saved[k].trim());
@@ -230,11 +229,15 @@ export function SettingsForm({
     reseaux: join(socials.map((k) => SOCIAL_NETWORKS[k].label), "Aucun réseau"),
     seo: saved.seoTitle ? `« ${shorten(saved.seoTitle)} »` : `Titre par défaut (« ${shorten(saved.storeName)} »)`,
     meta:
-      saved.metaPixelEnabled && savedPixel.ok && savedPixel.value
-        ? `Actif · ID ${savedPixel.value}`
+      savedPixels.length > 0
+        ? `Actif · ${savedPixels.length} Pixel${savedPixels.length > 1 ? "s" : ""} : ${shorten(
+            saved.metaPixels.filter((p) => savedPixels.includes(p.id)).map((p) => p.label || p.id).join(", "),
+          )}`
         : saved.metaPixelEnabled
-          ? "Activé, identifiant manquant : rien n'est chargé"
-          : "Désactivé",
+          ? "Activé, aucun Pixel actif : rien n'est chargé"
+          : saved.metaPixels.length > 0
+            ? `Désactivé · ${saved.metaPixels.length} Pixel${saved.metaPixels.length > 1 ? "s" : ""} enregistré${saved.metaPixels.length > 1 ? "s" : ""}`
+            : "Désactivé",
     accueil: join(
       saved.homeSectionsOrder.map((id) => saved[SECTION_TOGGLE[id]] && HOME_SECTION_INFO[id].label),
       "Aucune section sous la bannière",
@@ -244,7 +247,11 @@ export function SettingsForm({
   // Enregistrement d’une fenêtre : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
   const submit = submitWithoutReset(formAction, (data) => {
     for (const [key, value] of Object.entries(values)) {
-      data.set(key, typeof value === "boolean" ? (value ? "on" : "") : Array.isArray(value) ? value.join(",") : value);
+      // Pixels Meta : liste d'objets → JSON ; autres listes (ordre des sections) → « a,b,c ».
+      data.set(
+        key,
+        typeof value === "boolean" ? (value ? "on" : "") : key === "metaPixels" ? JSON.stringify(value) : Array.isArray(value) ? value.join(",") : value,
+      );
     }
   });
   const changeOpen = (id: SectionId) => (next: boolean) => {
@@ -433,38 +440,14 @@ export function SettingsForm({
           "Publicité Meta (Facebook / Instagram)",
           "Le Pixel Meta mesure les visites venant de vos publicités. Il n'est chargé que sur le site public, jamais dans l'administration.",
           (
-            <>
-                <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
-                  <div className="grid gap-1">
-                    <Label htmlFor="s-metaPixelEnabled">Activer le Pixel Meta</Label>
-                    <p className="text-xs text-muted-foreground">
-                      Événements envoyés : pages vues, fiches produit consultées (ViewContent) et clics WhatsApp (Contact).
-                    </p>
-                  </div>
-                  <Switch id="s-metaPixelEnabled" checked={values.metaPixelEnabled} onCheckedChange={(c) => set("metaPixelEnabled", c)} disabled={pending} />
-                </div>
-                <Field
-                  id="s-metaPixelId"
-                  label="Identifiant du Pixel (Meta Pixel ID)"
-                  error={!pixelPreview.ok ? pixelPreview.error : errorOf("metaPixelId")}
-                  hint={
-                    <>
-                      Meta Business Suite → <strong>Gestionnaire d&apos;événements</strong> → votre source de données → <strong>Paramètres</strong> →
-                      copiez l&apos;« ID » (une suite de chiffres). Laissez vide pour ne rien charger.
-                    </>
-                  }
-                >
-                  <Input {...inputProps("metaPixelId")} inputMode="numeric" autoComplete="off" spellCheck={false} placeholder="123456789012345" className="font-mono" />
-                </Field>
-                <p role="status" className={`flex items-center gap-1.5 text-sm ${pixelActive ? "text-emerald-700" : "text-muted-foreground"}`}>
-                  {pixelActive ? <CircleCheck className="size-4" aria-hidden /> : <TriangleAlert className="size-4" aria-hidden />}
-                  {pixelActive
-                    ? "Le Pixel sera actif sur le site public après l'enregistrement."
-                    : values.metaPixelEnabled
-                      ? "Activé, mais il manque un identifiant valide : rien ne sera chargé."
-                      : "Désactivé : aucun script Meta n'est chargé sur le site."}
-                </p>
-            </>
+            <MetaPixelsField
+              enabled={values.metaPixelEnabled}
+              onEnabledChange={(c) => set("metaPixelEnabled", c)}
+              pixels={values.metaPixels}
+              onChange={(list) => set("metaPixels", list)}
+              error={errorOf("metaPixels")}
+              disabled={pending}
+            />
           ),
         )}
         {panel("accueil", "Page d'accueil", "Sections affichées sous la bannière : activation et ordre d'affichage.", (

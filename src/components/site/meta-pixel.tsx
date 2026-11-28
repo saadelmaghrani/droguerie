@@ -1,10 +1,16 @@
 "use client";
 
-// Meta (Facebook) Pixel — site public uniquement (monté par app/(site)/layout.tsx, jamais dans /admin).
-// Rendu seulement si un identifiant valide est activé dans les Paramètres : sinon rien n'est chargé.
+// Meta (Facebook) Pixels — site public uniquement (monté par app/(site)/layout.tsx, jamais dans /admin).
+// Rendu seulement si au moins un Pixel actif et valide est activé dans les Paramètres : sinon rien n'est chargé.
+// PLUSIEURS Pixels : le script fbevents.js est ajouté UNE fois, chaque Pixel est initialisé UNE fois
+// (fbq("init", id)), et chaque fbq("track", …) est envoyé par Meta à TOUS les Pixels initialisés
+// (une requête par Pixel, pas de doublon).
 //
 // Événements envoyés :
-//   - PageView    : à l'arrivée puis à chaque changement de page (navigation sans rechargement) ;
+//   - PageView    : à l'arrivée (envoyé par nous), puis à chaque changement d'adresse SANS rechargement envoyé
+//                   par le script de Meta lui-même (il surveille history.pushState / replaceState). Indispensable :
+//                   fbevents.js IGNORE un 2e PageView manuel pour un même Pixel tant qu'il n'a pas vu le changement
+//                   de page (vérifié dans le script et en navigateur) ;
 //   - ViewContent : ouverture d'une fiche produit (<PixelViewContent />) ;
 //   - Lead        : clic sur un bouton/lien WhatsApp (fiche, barre mobile, accueil, pied de page…) — UN seul
 //                   événement par clic (plus de « Contact »), avec `eventID` unique et garde-fou anti-doublon ;
@@ -15,7 +21,7 @@ import { useEffect, useRef } from "react";
 import { pixelEventId, shouldTrackLead, whatsappLeadParams, type PixelProduct } from "@/lib/meta-pixel";
 
 type Fbq = ((...args: unknown[]) => void) & { callMethod?: (...a: unknown[]) => void; queue: unknown[][]; loaded: boolean; version: string; push: unknown; disablePushState?: boolean };
-type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __pixelQueue?: unknown[][] };
+type PixelWindow = Window & { fbq?: Fbq; _fbq?: Fbq; __pixelQueue?: unknown[][]; __pixelInit?: Set<string> };
 
 function optedOut(): boolean {
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
@@ -36,10 +42,24 @@ export function trackPixel(event: string, params?: Record<string, unknown>, even
   else (w.__pixelQueue ??= []).push(call);
 }
 
-/** Code d'installation officiel de Meta, réécrit en TypeScript (file d'attente + script asynchrone). */
-function installPixel(pixelId: string) {
+/**
+ * Code d'installation officiel de Meta, réécrit en TypeScript (file d'attente + script asynchrone), puis
+ * initialisation de chaque Pixel PAS ENCORE initialisé (un Pixel ajouté entre deux pages l'est aussi).
+ */
+function installPixels(pixelIds: readonly string[]) {
   const w = window as PixelWindow;
-  if (w.fbq) return;
+  if (!w.fbq) createFbq(w);
+  const initialized = (w.__pixelInit ??= new Set());
+  for (const id of pixelIds) {
+    if (initialized.has(id)) continue;
+    initialized.add(id);
+    // Pas de collecte automatique des boutons/formulaires de la page : seulement nos événements.
+    w.fbq!("set", "autoConfig", false, id);
+    w.fbq!("init", id);
+  }
+}
+
+function createFbq(w: PixelWindow) {
   const fbq = function (...args: unknown[]) {
     if (fbq.callMethod) fbq.callMethod(...args);
     else fbq.queue.push(args);
@@ -48,36 +68,34 @@ function installPixel(pixelId: string) {
   fbq.loaded = true;
   fbq.version = "2.0";
   fbq.queue = [];
-  // Les changements de page sont envoyés par nous (sinon Meta les compterait une 2e fois).
-  fbq.disablePushState = true;
+  // Pas de `disablePushState` : Meta envoie lui-même le PageView de chaque navigation interne (voir en-tête).
   w.fbq = fbq;
   w._fbq ??= fbq;
   const script = document.createElement("script");
   script.async = true;
   script.src = "https://connect.facebook.net/en_US/fbevents.js";
   document.head.appendChild(script);
-  // Pas de collecte automatique des boutons/formulaires de la page : seulement nos événements.
-  fbq("set", "autoConfig", false, pixelId);
-  fbq("init", pixelId);
 }
 
-export function MetaPixel({ pixelId }: { pixelId: string }) {
+export function MetaPixel({ pixelIds }: { pixelIds: string[] }) {
+  // Clé stable : l'effet ne se relance que si la liste change réellement (pas à chaque rendu).
+  const pixelKey = pixelIds.join(",");
   const pathname = usePathname();
   const enabled = useRef<boolean | null>(null);
-  const lastPage = useRef<{ path: string; at: number } | null>(null);
+  const lastPath = useRef<string | null>(null);
 
   useEffect(() => {
     enabled.current ??= !optedOut();
     if (!enabled.current) return;
-    installPixel(pixelId);
+    installPixels(pixelKey.split(","));
     const w = window as PixelWindow;
-    // Évite le double envoi (mode développement de React, double rendu).
-    const now = Date.now();
-    if (lastPage.current?.path !== pathname || now - lastPage.current.at > 2000) w.fbq!("track", "PageView");
-    lastPage.current = { path: pathname, at: now };
+    // PageView de l'ARRIVÉE seulement (une fois, même avec le double effet du mode développement de React) ;
+    // les suivants sont envoyés par Meta à chaque changement d'adresse. Reçu par tous les Pixels initialisés.
+    if (lastPath.current === null) w.fbq!("track", "PageView");
+    lastPath.current = pathname;
     // Événements demandés avant l'installation (ex. ViewContent d'une fiche ouverte directement).
     for (const call of w.__pixelQueue?.splice(0) ?? []) w.fbq!(...call);
-  }, [pixelId, pathname]);
+  }, [pixelKey, pathname]);
 
   // Clic WhatsApp → « Lead » (un seul par clic). Garde-fous : un même événement navigateur n'est compté qu'une
   // fois (WeakSet), et le même lien est ignoré pendant 1 s (double clic, toucher + clic).

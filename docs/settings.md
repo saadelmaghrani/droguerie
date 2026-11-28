@@ -29,7 +29,7 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 | | Email | Format email ; affiché dans le pied de page |
 | Réseaux sociaux | Facebook, Instagram, TikTok | Facultatifs ; https + domaine du réseau obligatoires ; icône dans le pied de page |
 | Référencement Google | Titre / description | 70 / 160 caractères (limites d'affichage Google) |
-| Publicité Meta | Pixel activé + identifiant | Chiffres uniquement ; chargé seulement sur le site public |
+| Publicité Meta | Interrupteur + liste de Pixels (identifiant, libellé facultatif, actif/inactif ; 10 au plus) | Chiffres uniquement, sans doublon ; chargés seulement sur le site public |
 | Page d'accueil | « Catégories », « Mis en avant », « Nouveautés » | Interrupteur par section (activées par défaut ; masquée aussi si vide) **et ordre d'affichage** : positions 1-2-3, boutons Monter / Descendre. `store_settings.home_sections_order` (défaut : catégories, mis en avant, nouveautés), toujours nettoyé et complété par `normalizeHomeOrder()` (`src/lib/home-sections.ts`, testé) |
 
 ### Champs retirés (données conservées)

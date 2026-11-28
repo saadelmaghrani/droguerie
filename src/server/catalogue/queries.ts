@@ -13,7 +13,7 @@ import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { isDemoClientStage } from "@/lib/demo-stage";
 import { normalizeHomeOrder, type HomeSection } from "@/lib/home-sections";
-import { activePixelId } from "@/lib/meta-pixel";
+import { activePixelIds, normalizePixelList } from "@/lib/meta-pixel";
 import { prisma } from "@/lib/prisma";
 import { publicPrice } from "@/lib/price";
 import { pickWhatsappPhone } from "@/lib/product-visibility";
@@ -52,8 +52,8 @@ export type PublicSettings = {
   homeSectionsOrder: HomeSection[];
   /** Numéro WhatsApp par défaut (contact général), ou null. */
   defaultWhatsapp: string | null;
-  /** Meta Pixel à charger (activé ET valide), sinon null. */
-  metaPixelId: string | null;
+  /** Pixels Meta à charger (interrupteur activé, Pixels actifs et valides) ; vide → aucun script. */
+  metaPixelIds: string[];
 };
 
 export async function getPublicSettings(): Promise<PublicSettings> {
@@ -83,7 +83,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     showCategories: row?.showCategories ?? true,
     homeSectionsOrder: normalizeHomeOrder(row?.homeSectionsOrder),
     defaultWhatsapp: whatsapp?.phone ?? null,
-    metaPixelId: activePixelId(row?.metaPixelEnabled, row?.metaPixelId),
+    metaPixelIds: activePixelIds(row?.metaPixelEnabled, normalizePixelList(row?.metaPixels)),
   };
 }
 
