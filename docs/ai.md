@@ -34,7 +34,7 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
      (sinon photo d'origine) puis montages. Emplacement **« Ajouter une photo »** tant qu'il reste de la place
      (photos de l'admin, enregistrées telles quelles). Flèches ← →, « Définir comme principale », ✕ (la dernière
      photo ne peut pas être retirée), « Remettre la photo générée retirée ». Aucune zone intermédiaire ;
-   - nom et description recopiés dans le formulaire, **modifiables**.
+   - nom recopié dans le formulaire, **modifiable** (la description générée n'est plus reprise : le formulaire n'a plus de champ Description).
 4. **Créer le produit** : seules les photos de la liste sont rattachées, dans cet ordre ; le reste est supprimé.
    Avec le fond blanc, l'**originale est conservée** : bouton « Revenir à la photo d'origine » sur la fiche.
 

@@ -20,7 +20,7 @@ Pages d'administration : `/admin/produits` (liste), `/admin/produits/nouveau`, `
 |---|---|
 | Nom | 2 à 120 caractères (les doublons de nom sont permis) |
 | Adresse (slug) | Générée depuis le nom. **Création** : si elle existe déjà, suffixe automatique `-2`, `-3`… **Modification** : un doublon est refusé. |
-| Description | 5000 caractères max |
+| Description | **Plus de champ dans le formulaire** (remplacé par la zone Photos) : facultative, 5000 caractères max, renseignée seulement par l'import CSV ; une description existante est conservée à l'enregistrement (champ caché). L'IA ne la remplit plus. Fiche publique sans description : bloc « Description » absent, description Google générée (nom, catégorie, prix). |
 | Référence | Facultative ; **unique sans tenir compte des majuscules** |
 | Marque | Facultative, 60 caractères |
 | Catégorie | Obligatoire (les catégories masquées sont proposées, avec avertissement) |
@@ -62,7 +62,6 @@ Page `/admin/produits/<id>/apercu` (bouton « Aperçu » de la fiche, ou menu «
 | Statut Brouillon ou Masqué | Bloquant : absent du site |
 | Catégorie masquée | Bloquant : absent du site |
 | Aucune photo | Publié : avertissement (image par défaut) ; non publié : **bloquant** (photo obligatoire pour publier) |
-| Pas de description | Avertissement |
 | Aucun numéro WhatsApp actif | Avertissement : pas de bouton de contact |
 
 - Bouton « Publier » directement depuis l'aperçu.

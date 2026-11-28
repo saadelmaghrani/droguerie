@@ -20,7 +20,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { submitWithoutReset } from "@/lib/forms";
 import { PRODUCT_STATUSES, STATUS_INFO, type ProductStatusValue } from "@/lib/product-status";
 import { slugify } from "@/lib/slug";
@@ -190,7 +189,7 @@ export function ProductForm({
   const generalError = failure && Object.keys(failure.fieldErrors).length === 0 ? failure.message : undefined;
   // Prix : erreur serveur (tant que la saisie n'a pas changé) ou oubli évident (afficher sans prix).
   const priceError = errorOf("price") ?? (values.showPrice && !values.price.trim() && failure ? "Saisissez le prix à afficher, ou désactivez l'affichage." : undefined);
-  const inputProps = (field: "name" | "slug" | "description" | "reference" | "brand") => ({
+  const inputProps = (field: "name" | "slug" | "reference" | "brand") => ({
     id: `p-${field}`,
     name: field,
     value: values[field],
@@ -224,6 +223,8 @@ export function ProductForm({
       <input type="hidden" name="isFeatured" value={values.isFeatured ? "on" : ""} />
       <input type="hidden" name="showPrice" value={values.showPrice ? "on" : ""} />
       <input type="hidden" name="directOrderEnabled" value={values.directOrderEnabled ? "on" : ""} />
+      {/* Description : plus de champ dans le formulaire ; valeur existante (import CSV, ancienne saisie, IA) conservée. */}
+      <input type="hidden" name="description" value={values.description} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* Colonne principale : contenu de la fiche */}
@@ -239,8 +240,9 @@ export function ProductForm({
                 setDraft(result);
                 setDraftSelection(defaultDraftSelection(result));
                 if (result.text.ok) {
-                  const { name, description, category: suggested } = result.text.value;
-                  setValues((v) => ({ ...v, name, description, slug: slugEdited ? v.slug : slugify(name) }));
+                  // Nom seulement : la description n'est plus dans le formulaire (l'admin ne pourrait pas la relire).
+                  const { name, category: suggested } = result.text.value;
+                  setValues((v) => ({ ...v, name, slug: slugEdited ? v.slug : slugify(name) }));
                   // Catégorie : appliquée seulement si l'admin n'en a pas déjà choisi une (son choix prime).
                   if (suggested && !values.categoryId) {
                     setAiCategory(suggested);
@@ -310,19 +312,29 @@ export function ProductForm({
                 )}
               </div>
 
-              <div className="grid gap-2">
-                <div className="flex items-baseline justify-between">
-                  <Label htmlFor="p-description">Description</Label>
-                  <span className="text-xs tabular-nums text-muted-foreground">{values.description.length}/5000</span>
-                </div>
-                <Textarea
-                  {...inputProps("description")}
-                  onChange={(e) => set("description", e.target.value)}
-                  maxLength={5000}
-                  rows={6}
-                  placeholder="Caractéristiques, usages, conditionnement…"
-                />
-                <FieldError id="p-description-error" message={errorOf("description")} />
+              {/* Photos à la place de l'ancien champ « Description » (retiré du formulaire : la colonne reste en base,
+                  sa valeur actuelle est renvoyée telle quelle par le champ caché « description »). */}
+              <div
+                id="photos"
+                className={`grid scroll-mt-24 gap-3 rounded-lg ${photoMissing && !product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0) ? "p-3 ring-2 ring-destructive/60" : ""}`}
+              >
+                <p className="text-sm font-medium">
+                  Photos
+                  {!product && <span className="ml-1.5 font-normal text-muted-foreground">(photo principale obligatoire, 3 au maximum)</span>}
+                </p>
+                {photoMissing && !product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0) && (
+                  <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
+                    <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+                    Ajoutez au moins une photo : la première sera la photo principale.
+                  </p>
+                )}
+                {product ? (
+                  <ProductImages productId={product.id} productName={product.name} images={product.images} demo={demo} />
+                ) : draft ? (
+                  <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />
+                ) : (
+                  <PendingImages images={pendingImages} onChange={setPendingImages} disabled={pending || uploadProgress !== null || generating} />
+                )}
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
@@ -340,31 +352,6 @@ export function ProductForm({
             </CardContent>
           </Card>
 
-          <Card id="photos" className={photoMissing && !product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0) ? "ring-2 ring-destructive/60" : undefined}>
-            <CardHeader>
-              <CardTitle>
-                Photos
-                {!product && <span className="ml-1.5 text-sm font-normal text-muted-foreground">(photo principale obligatoire)</span>}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-3">
-              {photoMissing && !product && (draft ? draftSelection.order.length === 0 : pendingImages.length === 0) && (
-                <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
-                  <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                  Ajoutez au moins une photo : la première sera la photo principale.
-                </p>
-              )}
-              {product ? (
-                <ProductImages productId={product.id} productName={product.name} images={product.images} demo={demo} />
-              ) : (
-                draft ? (
-                  <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />
-                ) : (
-                  <PendingImages images={pendingImages} onChange={setPendingImages} disabled={pending || uploadProgress !== null || generating} />
-                )
-              )}
-            </CardContent>
-          </Card>
         </div>
 
         {/* Colonne latérale : publication et organisation */}

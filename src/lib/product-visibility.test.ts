@@ -45,7 +45,6 @@ describe("productVisibilityIssues", () => {
     categoryActive: true,
     imageCount: 1,
     hasWhatsapp: true,
-    hasDescription: true,
   };
 
   it("aucun problème pour un produit publié complet", () => {
@@ -61,9 +60,10 @@ describe("productVisibilityIssues", () => {
     expect(issues[0]).toMatchObject({ level: "blocking" });
     expect(issues[0]!.message).toContain("Peinture");
   });
-  it("publié : photo, description et WhatsApp manquants sont des avertissements", () => {
-    const issues = productVisibilityIssues({ ...ok, imageCount: 0, hasWhatsapp: false, hasDescription: false });
-    expect(issues.map((i) => i.level)).toEqual(["warning", "warning", "warning"]);
+  it("publié : photo et WhatsApp manquants sont des avertissements (la description n'est plus demandée)", () => {
+    const issues = productVisibilityIssues({ ...ok, imageCount: 0, hasWhatsapp: false });
+    expect(issues.map((i) => i.level)).toEqual(["warning", "warning"]);
+    expect(issues.some((i) => /description/i.test(i.message))).toBe(false);
     expect(issues[0]!.message).toContain("image par défaut");
   });
   it("brouillon sans photo : la photo est bloquante pour publier", () => {

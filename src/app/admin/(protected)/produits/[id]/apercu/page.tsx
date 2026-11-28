@@ -31,7 +31,6 @@ async function PreviewContent({ params }: { params: Promise<{ id: string }> }) {
     categoryActive: product.category.isActive,
     imageCount: product.images.length,
     hasWhatsapp: product.whatsappPhone !== null,
-    hasDescription: Boolean(product.description?.trim()),
   });
 
   return (
