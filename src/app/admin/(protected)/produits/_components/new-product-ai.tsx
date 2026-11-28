@@ -2,7 +2,7 @@
 
 // Page « Nouveau produit » : UNE photo + UN bouton « Générer avec l'IA ».
 // Le serveur prépare en une fois : photo principale fond blanc (produit intact), 2 mises en scène,
-// nom (la description générée n'est plus reprise : pas de champ Description dans le formulaire). Rien n'est enregistré avant « Créer le produit » (voir draft-photos.tsx).
+// nom + description. Rien n'est enregistré avant « Créer le produit » (voir draft-photos.tsx).
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { CircleAlert, CircleCheck, Loader2, RotateCcw, Sparkles, TriangleAlert, X } from "lucide-react";
@@ -19,7 +19,7 @@ import { ImageDropzone } from "../../_components/image-dropzone";
 
 export type ProductDraft = Extract<DraftResult, { ok: true }>;
 
-const STEPS = ["Photo principale fond blanc (produit intact)", "2 montages (studio, table) avec le produit d'origine", "Nom du produit"];
+const STEPS = ["Photo principale fond blanc (produit intact)", "2 montages (studio, table) avec le produit d'origine", "Nom et description"];
 
 export function NewProductAi({
   configured,
@@ -108,7 +108,7 @@ export function NewProductAi({
               <PartLine label={STEPS[2]!} part={draft.text} />
             </ul>
             <p className="text-sm text-muted-foreground">
-              Relisez le nom ci-dessous, choisissez les photos à garder, puis cliquez sur « Créer le produit ».
+              Relisez le nom et la description ci-dessous, choisissez les photos à garder, puis cliquez sur « Créer le produit ».
             </p>
             <div>
               <Button type="button" variant="outline" size="sm" onClick={reset} disabled={disabled}>
@@ -164,7 +164,7 @@ export function NewProductAi({
                 />
               )}
               <div className="grid gap-3 text-sm">
-                <p>À partir d&apos;une seule photo, en un clic : photo principale sur fond blanc (<strong>produit strictement identique</strong>), photos supplémentaires au choix et nom du produit (sans prix, sans caractéristique inventée).</p>
+                <p>À partir d&apos;une seule photo, en un clic : photo principale sur fond blanc (<strong>produit strictement identique</strong>), photos supplémentaires au choix, nom et description (sans prix, sans caractéristique inventée).</p>
 
                 <fieldset className="grid gap-2" disabled={disabled}>
                   <legend className="mb-1 font-medium">Photos supplémentaires</legend>
@@ -251,7 +251,7 @@ export function NewProductAi({
                     placeholder="Ex. : marque Spontex, lot de 10, face abrasive pour casseroles, convient aux surfaces fragiles…"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Matière, marque, taille, usage, argument clé… L&apos;IA s&apos;appuie dessus en priorité pour le nom.
+                    Matière, marque, taille, usage, argument clé… L&apos;IA s&apos;appuie dessus en priorité pour le nom et la description.
                   </p>
                 </div>
 

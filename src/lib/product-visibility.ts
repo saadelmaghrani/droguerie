@@ -38,6 +38,7 @@ export function productVisibilityIssues(p: {
   categoryActive: boolean;
   imageCount: number;
   hasWhatsapp: boolean;
+  hasDescription: boolean;
 }): VisibilityIssue[] {
   const issues: VisibilityIssue[] = [];
   if (p.status === "DRAFT") issues.push({ level: "blocking", message: "Brouillon : ce produit n'est pas encore visible sur le site." });
@@ -55,6 +56,7 @@ export function productVisibilityIssues(p: {
         : { level: "blocking", message: "Photo principale obligatoire pour publier ce produit." },
     );
   }
+  if (!p.hasDescription) issues.push({ level: "warning", message: "Pas de description." });
   if (!p.hasWhatsapp) {
     issues.push({
       level: "warning",
