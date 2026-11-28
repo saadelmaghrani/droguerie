@@ -8,6 +8,8 @@ import { WhatsappIcon } from "@/components/site/whatsapp-icon";
 import { formatPhone, whatsappUrl } from "@/lib/phone";
 import { ORDER_STATUS_LABELS, ORDER_STATUSES, type OrderStatus } from "@/lib/order-form";
 import { formatPrice } from "@/lib/price";
+import { isDemoClientStage } from "@/lib/demo-stage";
+import { notFound } from "next/navigation";
 import { requireAdmin } from "@/server/auth/dal";
 import { countOrdersByStatus, listOrders } from "@/server/orders/service";
 import { PageHeader } from "../_components/page-header";
@@ -43,6 +45,7 @@ function StatusCounts({ counts }: { counts: Record<OrderStatus, number> }) {
 
 async function OrdersContent() {
   await requireAdmin(); // 1. vérification de la session, AVANT la lecture des données
+  if (isDemoClientStage()) notFound(); // mode présentation client
   const [orders, counts] = await Promise.all([listOrders(), countOrdersByStatus()]);
 
   if (orders.length === 0) {

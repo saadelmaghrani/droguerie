@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
 import { getStoreSettings, toFormValues } from "@/server/settings/service";
 import { PageHeader } from "../_components/page-header";
@@ -18,6 +19,7 @@ async function SettingsContent() {
       logoKey={settings.logoKey}
       heroImageKey={settings.heroImageKey}
       aiRow={<AiSettingsRow />}
+      demo={isDemoClientStage()}
     />
   );
 }

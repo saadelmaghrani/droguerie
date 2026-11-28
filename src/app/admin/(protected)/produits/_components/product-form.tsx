@@ -56,6 +56,7 @@ export function ProductForm({
   categories,
   aiEnabled = false,
   aiConfigured = false,
+  demo = false,
   onCreated,
 }: {
   product: EditableProduct | null;
@@ -63,6 +64,8 @@ export function ProductForm({
   /** IA activée (Paramètres › Assistant IA, sinon AI_ENABLED) : affiche « Générer avec l'IA » sur la page Nouveau produit. */
   aiEnabled?: boolean;
   aiConfigured?: boolean;
+  /** Mode présentation client (DEMO_CLIENT_STAGE) : interrupteur « Commande directe » et mentions IA masqués. */
+  demo?: boolean;
   /** Création terminée (photos envoyées), juste avant d'ouvrir la fiche : voir new-product-form.tsx. */
   onCreated?: () => void;
 }) {
@@ -352,7 +355,7 @@ export function ProductForm({
                 </p>
               )}
               {product ? (
-                <ProductImages productId={product.id} productName={product.name} images={product.images} />
+                <ProductImages productId={product.id} productName={product.name} images={product.images} demo={demo} />
               ) : (
                 draft ? (
                   <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />
@@ -527,6 +530,8 @@ export function ProductForm({
                 </div>
                 <Switch id="p-show-price" checked={values.showPrice} onCheckedChange={(c) => set("showPrice", c)} disabled={pending} />
               </div>
+              {/* Mode présentation client : masqué ; la valeur enregistrée reste envoyée (champ caché ci-dessus). */}
+              {!demo && (
               <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
                 <div className="grid gap-1">
                   <Label htmlFor="p-direct-order">Commande directe (bouton « Acheter »)</Label>
@@ -538,6 +543,7 @@ export function ProductForm({
                 </div>
                 <Switch id="p-direct-order" checked={values.directOrderEnabled} onCheckedChange={(c) => set("directOrderEnabled", c)} disabled={pending} />
               </div>
+              )}
             </CardContent>
           </Card>
 

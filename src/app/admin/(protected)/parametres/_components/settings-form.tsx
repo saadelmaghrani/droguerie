@@ -68,6 +68,9 @@ const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   accueil: [],
 };
 
+/** Modèles « avancés » masqués en mode présentation client (DEMO_CLIENT_STAGE) ; leurs valeurs restent enregistrées. */
+const DEMO_HIDDEN_SECTIONS: SectionId[] = ["whatsapp", "seo", "meta"];
+
 /** Bouton d'action de chaque carte. */
 const SECTION_ACTIONS: Record<SectionId, { icon: LucideIcon; label: string }> = {
   identite: { icon: Store, label: "Modifier l'identité" },
@@ -136,12 +139,15 @@ export function SettingsForm({
   logoKey,
   heroImageKey,
   aiRow,
+  demo = false,
 }: {
   initial: Values;
   logoKey: string | null;
   heroImageKey: string | null;
   /** Ligne « Assistant IA » (composant serveur), en tête de liste. */
   aiRow?: React.ReactNode;
+  /** Mode présentation client : paramètres avancés masqués (Assistant IA, message WhatsApp, Google, Pixel Meta). */
+  demo?: boolean;
 }) {
   const [state, formAction, pending] = useActionState<SettingsFormState, FormData>(saveStoreSettings, undefined);
   const [values, setValues] = useState(initial);
@@ -184,7 +190,11 @@ export function SettingsForm({
     "aria-describedby": errorOf(field) ? `s-${field}-error` : undefined,
   });
 
-  const placeholders = (Object.keys(FIELD_LABELS) as TextField[]).filter((f) => values[f].includes(PLACEHOLDER_MARK));
+  const hiddenSections = demo ? DEMO_HIDDEN_SECTIONS : [];
+  const hiddenFields = hiddenSections.flatMap((id) => SECTION_FIELDS[id]);
+  const placeholders = (Object.keys(FIELD_LABELS) as TextField[]).filter(
+    (f) => values[f].includes(PLACEHOLDER_MARK) && !hiddenFields.includes(f),
+  );
   const colorOk = isHexColor(values.primaryColor);
   const phonePreview = values.phone.trim() ? normalizePhone(values.phone) : null;
   const pixelPreview = parsePixelId(values.metaPixelId);
@@ -245,7 +255,8 @@ export function SettingsForm({
     }
   };
 
-  const panel = (id: SectionId, title: string, description: string, body: React.ReactNode) => (
+  const panel = (id: SectionId, title: string, description: string, body: React.ReactNode) =>
+    hiddenSections.includes(id) ? null : (
     <SettingsRow
       icon={<SectionIcon id={id} />}
       actionLabel={SECTION_ACTIONS[id].label}
@@ -292,7 +303,7 @@ export function SettingsForm({
 
       {/* 2 cartes par ligne sur écran large, 1 sur mobile ; cartes d'une même ligne à la même hauteur. */}
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Modèles de configuration">
-        {aiRow}
+        {!demo && aiRow}
         {panel("identite", "Identité", "Nom affiché sur le site, couleur principale des boutons et liens, logo.", (
           <>
               <Field id="s-storeName" label="Nom du magasin" error={errorOf("storeName")}>

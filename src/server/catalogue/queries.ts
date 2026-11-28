@@ -11,6 +11,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
 import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { normalizeHomeOrder, type HomeSection } from "@/lib/home-sections";
 import { activePixelId } from "@/lib/meta-pixel";
 import { prisma } from "@/lib/prisma";
@@ -295,7 +296,8 @@ export async function getPublicProduct(slug: string): Promise<PublicProduct | nu
     images: product.images,
     whatsappPhone: pickWhatsappPhone(whatsappNumber, defaultNumber),
     price: publicPrice(product.price, product.showPrice),
-    directOrderEnabled: product.directOrderEnabled,
+    // Mode présentation client : bouton « Acheter » masqué et /commander introuvable (réglage du produit conservé).
+    directOrderEnabled: product.directOrderEnabled && !isDemoClientStage(),
     updatedAt: product.updatedAt,
   };
 }

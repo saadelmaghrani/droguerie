@@ -5,6 +5,7 @@
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { ORDER_FIELDS, validateOrderUpdate, type OrderUpdateField, type OrderUpdateValues } from "@/lib/order-form";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
 import { deleteOrder, updateOrder } from "./service";
 
@@ -26,7 +27,7 @@ export async function saveOrder(id: string, _previous: OrderEditState, formData:
   const fail = (message: string, fieldErrors: Partial<Record<OrderUpdateField, string>> = {}) =>
     ({ ok: false, message, fieldErrors, values, submissionId }) as const;
 
-  if (!uuid.safeParse(id).success) return fail("Commande introuvable.");
+  if (isDemoClientStage() || !uuid.safeParse(id).success) return fail("Commande introuvable.");
   const checked = validateOrderUpdate(values);
   if (!checked.ok) return fail("Certains champs sont à corriger.", checked.fieldErrors);
   if (!(await updateOrder(id, checked.data))) return fail("Cette commande n'existe plus.");
@@ -36,7 +37,7 @@ export async function saveOrder(id: string, _previous: OrderEditState, formData:
 
 export async function removeOrder(id: string): Promise<{ ok: boolean; message: string }> {
   await requireAdmin();
-  if (!uuid.safeParse(id).success) return { ok: false, message: "Commande introuvable." };
+  if (isDemoClientStage() || !uuid.safeParse(id).success) return { ok: false, message: "Commande introuvable." };
   if (!(await deleteOrder(id))) return { ok: false, message: "Cette commande a déjà été supprimée." };
   refresh();
   return { ok: true, message: "Commande supprimée." };

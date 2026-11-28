@@ -3,6 +3,7 @@
 import "server-only";
 
 import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { publicPrice } from "@/lib/price";
 import { prisma } from "@/lib/prisma";
 import { pickWhatsappPhone } from "@/lib/product-visibility";
@@ -56,6 +57,6 @@ export async function getProductDetail(id: string): Promise<ProductDetailData | 
     images: product.images,
     whatsappPhone: pickWhatsappPhone(whatsappNumber, defaultNumber),
     price: publicPrice(product.price, product.showPrice),
-    directOrderEnabled: product.directOrderEnabled,
+    directOrderEnabled: product.directOrderEnabled && !isDemoClientStage(),
   };
 }

@@ -45,10 +45,13 @@ export function ProductImages({
   productId,
   productName,
   images,
+  demo = false,
 }: {
   productId: string;
   productName: string;
   images: ProductImage[];
+  /** Mode présentation client : aucune mention de l'IA (badges, « Revenir à la photo d'origine »). */
+  demo?: boolean;
 }) {
   const [isPending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null); // "upload" ou id de la photo
@@ -98,7 +101,7 @@ export function ProductImages({
                   onPrimary={() => run(image.id, () => setPrimaryProductImage(image.id))}
                   onMove={(direction) => run(image.id, () => moveProductImage(image.id, direction))}
                   onDelete={() => setToDelete(image)}
-                  onRestore={() => run(image.id, () => restoreOriginalProductImage(image.id))}
+                  onRestore={demo ? undefined : () => run(image.id, () => restoreOriginalProductImage(image.id))}
                   canMoveLeft={position > 0}
                   canMoveRight={byPosition.has(position + 1)}
                 />
@@ -174,7 +177,8 @@ function FilledSlot({
   onPrimary: () => void;
   onMove: (direction: "left" | "right") => void;
   onDelete: () => void;
-  onRestore: () => void;
+  /** Absent (mode présentation client) : badges IA / fond blanc et retour à l'originale masqués. */
+  onRestore?: () => void;
   canMoveLeft: boolean;
   canMoveRight: boolean;
 }) {
@@ -198,13 +202,13 @@ function FilledSlot({
             Principale
           </Badge>
         )}
-        {image.originalStorageKey && image.source !== "AI_GENERATED" && (
+        {onRestore && image.originalStorageKey && image.source !== "AI_GENERATED" && (
           <Badge variant="secondary" className="absolute right-2 bottom-2">
             <Wand2 className="size-3" aria-hidden />
             Fond blanc auto
           </Badge>
         )}
-        {image.source === "AI_GENERATED" && (
+        {onRestore && image.source === "AI_GENERATED" && (
           <Badge variant="secondary" className="absolute right-2 bottom-2">
             <Sparkles className="size-3" aria-hidden />
             Générée par l&apos;IA
@@ -237,7 +241,7 @@ function FilledSlot({
           Définir comme principale
         </Button>
       )}
-      {image.originalStorageKey && (
+      {onRestore && image.originalStorageKey && (
         <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onRestore} className="h-auto justify-start py-1.5 text-left whitespace-normal">
           <Undo2 aria-hidden />
           Revenir à la photo d&apos;origine

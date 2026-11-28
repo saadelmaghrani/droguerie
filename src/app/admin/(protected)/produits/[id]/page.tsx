@@ -9,6 +9,7 @@ import { priceToInput } from "@/lib/price";
 import { getProduct, listCategoryOptions } from "@/server/products/service";
 import { StatusBadge } from "../_components/status-badge";
 import { ProductForm } from "../_components/product-form";
+import { isDemoClientStage } from "@/lib/demo-stage";
 
 export const metadata: Metadata = { title: "Modifier le produit" };
 
@@ -50,6 +51,7 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
           images: product.images,
         }}
         categories={categories}
+        demo={isDemoClientStage()}
       />
     </>
   );

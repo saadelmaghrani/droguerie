@@ -18,7 +18,7 @@ import { AdminNav, AdminNavLinks } from "./admin-nav";
  * `brand` et `footer` sont des composants serveur passés en props
  * (un composant client ne peut pas les importer directement).
  */
-export function MobileNav({ brand, footer }: { brand: React.ReactNode; footer: React.ReactNode }) {
+export function MobileNav({ brand, footer, demo = false }: { brand: React.ReactNode; footer: React.ReactNode; demo?: boolean }) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -35,8 +35,8 @@ export function MobileNav({ brand, footer }: { brand: React.ReactNode; footer: R
           {brand}
         </SheetHeader>
         <div className="flex-1 overflow-y-auto px-3 py-4">
-          <Suspense fallback={<AdminNavLinks pathname="" />}>
-            <AdminNav onNavigate={() => setOpen(false)} />
+          <Suspense fallback={<AdminNavLinks pathname="" demo={demo} />}>
+            <AdminNav onNavigate={() => setOpen(false)} demo={demo} />
           </Suspense>
         </div>
         <div className="border-t border-sidebar-border p-3">{footer}</div>

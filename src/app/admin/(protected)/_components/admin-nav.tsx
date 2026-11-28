@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ADMIN_NAV_ITEMS, isNavItemActive } from "./nav-items";
+import { adminNavItems, isNavItemActive } from "./nav-items";
 
 const linkClass =
   "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors " +
@@ -15,15 +15,15 @@ const linkClass =
  * ⚠️ usePathname() = donnée de la requête : avec Cache Components, ce composant doit être
  * placé dans un <Suspense> (fallback : <AdminNavLinks pathname="" />, sans lien surligné).
  */
-export function AdminNav({ onNavigate }: { onNavigate?: () => void }) {
-  return <AdminNavLinks pathname={usePathname()} onNavigate={onNavigate} />;
+export function AdminNav({ onNavigate, demo = false }: { onNavigate?: () => void; demo?: boolean }) {
+  return <AdminNavLinks pathname={usePathname()} onNavigate={onNavigate} demo={demo} />;
 }
 
-/** Liens du menu. `onNavigate` sert au menu mobile (fermer le panneau après un clic). */
-export function AdminNavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () => void }) {
+/** Liens du menu. `onNavigate` sert au menu mobile (fermer le panneau après un clic) ; `demo` : mode présentation client. */
+export function AdminNavLinks({ pathname, onNavigate, demo = false }: { pathname: string; onNavigate?: () => void; demo?: boolean }) {
   return (
     <nav aria-label="Administration" className="flex flex-col gap-1">
-      {ADMIN_NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+      {adminNavItems(demo).map(({ href, label, icon: Icon }) => {
         const active = isNavItemActive(href, pathname);
         return (
           <Link

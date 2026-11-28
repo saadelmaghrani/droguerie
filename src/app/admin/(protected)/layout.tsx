@@ -11,6 +11,7 @@
 //  └──────────┴───────────────┘        └──────────────────┘
 import { Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { AdminBrand } from "./_components/admin-brand";
 import { AdminNav, AdminNavLinks } from "./_components/admin-nav";
 import { AdminUserMenu, AdminUserMenuSkeleton } from "./_components/admin-user-menu";
@@ -26,6 +27,7 @@ function UserMenu() {
 }
 
 export default function ProtectedAdminLayout({ children }: { children: React.ReactNode }) {
+  const demo = isDemoClientStage(); // mode présentation client : menu réduit
   return (
     <div className="min-h-screen bg-muted/40 lg:grid lg:grid-cols-[16rem_1fr]">
       {/* Menu latéral : ordinateur uniquement */}
@@ -35,8 +37,8 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
         </div>
         <div className="flex-1 overflow-y-auto px-3 py-4">
           {/* usePathname() lit l'URL : frontière Suspense obligatoire (pages à adresse variable). */}
-          <Suspense fallback={<AdminNavLinks pathname="" />}>
-            <AdminNav />
+          <Suspense fallback={<AdminNavLinks pathname="" demo={demo} />}>
+            <AdminNav demo={demo} />
           </Suspense>
         </div>
         <div className="border-t border-sidebar-border p-3">
@@ -47,7 +49,7 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
       <div className="flex min-w-0 flex-col">
         {/* Barre supérieure : mobile et tablette uniquement */}
         <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/90 px-2 backdrop-blur supports-backdrop-filter:bg-background/70 lg:hidden">
-          <MobileNav brand={<AdminBrand />} footer={<UserMenu />} />
+          <MobileNav brand={<AdminBrand />} footer={<UserMenu />} demo={demo} />
           <AdminBrand />
         </header>
 

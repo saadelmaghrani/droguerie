@@ -69,7 +69,8 @@ function ViewOnSiteButton({ row }: { row: ProductListRow }) {
 
 type ActionResult = { ok: boolean; message: string };
 
-export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
+/** `demo` : mode présentation client (commande directe masquée). */
+export function ProductsTable({ rows, demo = false }: { rows: ProductListRow[]; demo?: boolean }) {
   const [toDelete, setToDelete] = useState<ProductListRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -156,7 +157,7 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                   </td>
                   <td className="hidden px-4 py-4 sm:table-cell">
                     <StatusBadge status={row.status} />
-                    {row.directOrderEnabled && (
+                    {!demo && row.directOrderEnabled && (
                       <span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground" title="Commande directe activée : bouton « Acheter » sur la fiche">
                         <ShoppingBag className="size-3" aria-hidden />
                         Acheter
@@ -235,11 +236,15 @@ export function ProductsTable({ rows }: { rows: ProductListRow[] }) {
                               Masquer du site
                             </DropdownMenuItem>
                           )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onSelect={() => run(row.id, () => toggleProductDirectOrder(row.id, !row.directOrderEnabled))}>
-                            <ShoppingBag aria-hidden />
-                            {row.directOrderEnabled ? "Désactiver la commande directe" : "Activer la commande directe"}
-                          </DropdownMenuItem>
+                          {!demo && (
+                            <>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem onSelect={() => run(row.id, () => toggleProductDirectOrder(row.id, !row.directOrderEnabled))}>
+                                <ShoppingBag aria-hidden />
+                                {row.directOrderEnabled ? "Désactiver la commande directe" : "Activer la commande directe"}
+                              </DropdownMenuItem>
+                            </>
+                          )}
                           <DropdownMenuSeparator />
                           <DropdownMenuItem variant="destructive" onSelect={() => setToDelete(row)}>
                             <Trash2 aria-hidden />

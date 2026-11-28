@@ -2,8 +2,10 @@
 // Aucune donnée personnelle ici (ni dans l'adresse) : seulement le numéro de demande. Pas d'indexation.
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CircleCheck } from "lucide-react";
+import { isDemoClientStage } from "@/lib/demo-stage";
 
 type SearchParams = Promise<{ n?: string | string[] }>;
 
@@ -25,6 +27,7 @@ async function Message({ searchParams }: { searchParams: SearchParams }) {
 }
 
 export default function ThankYouPage({ searchParams }: { searchParams: SearchParams }) {
+  if (isDemoClientStage()) notFound(); // mode présentation client : commande directe indisponible
   return (
     <div className="mx-auto grid w-full max-w-xl justify-items-center gap-4 px-4 py-16 text-center sm:py-24">
       <CircleCheck className="size-14 text-emerald-600" aria-hidden />

@@ -4,6 +4,7 @@
 import "server-only";
 
 import OpenAI from "openai";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { decryptSecret } from "@/server/crypto/secret-box";
 import { AiError } from "./errors";
 import { inspectApiKey, keyHint } from "./key-check";
@@ -39,7 +40,9 @@ export async function aiEnabledSetting(): Promise<{ enabled: boolean; source: "a
     : { enabled: row.aiEnabled, source: "admin" };
 }
 
+/** Mode présentation client (DEMO_CLIENT_STAGE) : IA masquée et refusée, quel que soit le réglage. */
 export async function isAiFeatureEnabled(): Promise<boolean> {
+  if (isDemoClientStage()) return false;
   return (await aiEnabledSetting()).enabled;
 }
 

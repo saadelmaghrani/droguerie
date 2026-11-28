@@ -7,6 +7,7 @@ import { z } from "zod";
 import { cleanCategoryName } from "@/lib/category-match";
 import { parsePriceInput } from "@/lib/price";
 import { isValidSlug, SLUG_MAX_LENGTH, slugify } from "@/lib/slug";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
 import {
   createProduct,
@@ -159,6 +160,7 @@ export async function toggleProductFeatured(id: string, isFeatured: boolean): Pr
 
 /** Action rapide de la liste : active / désactive la commande directe d'un seul produit. */
 export async function toggleProductDirectOrder(id: string, enabled: boolean): Promise<ServiceResult> {
+  if (isDemoClientStage()) return { ok: false, message: "Commande directe indisponible pour le moment." };
   return runRowAction(id, (validId) => setProductDirectOrder(validId, Boolean(enabled)));
 }
 

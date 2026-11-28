@@ -8,6 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBucket } from "@/lib/format-period";
 import { prisma } from "@/lib/prisma";
+import { isDemoClientStage } from "@/lib/demo-stage";
+import { notFound } from "next/navigation";
 import { requireAdmin } from "@/server/auth/dal";
 import { getStatsReport, periodFromUrl, PERIODS, type PeriodKey, type StatsReport } from "@/server/analytics/stats";
 import { PageHeader } from "../_components/page-header";
@@ -59,6 +61,7 @@ function EvolutionTable({ report }: { report: StatsReport }) {
 
 async function StatsContent({ searchParams }: { searchParams: SearchParams }) {
   await requireAdmin(); // vérification de la session, AVANT la lecture des données
+  if (isDemoClientStage()) notFound(); // mode présentation client
   const sp = await searchParams;
   const period = periodFromUrl(first(sp.periode));
   const categories = await prisma.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true } });

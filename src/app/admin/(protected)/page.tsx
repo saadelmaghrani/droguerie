@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ArrowRight, FileText, MessageCircle, Package, Tags, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { prisma } from "@/lib/prisma";
 import { getWeekSummary } from "@/server/analytics/stats";
 import { requireAdmin } from "@/server/auth/dal";
@@ -77,6 +78,8 @@ async function DashboardContent() {
           </Link>
         ))}
       </div>
+      {/* Mode présentation client : tableau de bord de base (pas de statistiques de fréquentation). */}
+      {!isDemoClientStage() && (
       <section aria-labelledby="week" className="mt-8">
         <div className="mb-3 flex items-end justify-between gap-3">
           <h2 id="week" className="text-base font-semibold">Les 7 derniers jours</h2>
@@ -103,6 +106,7 @@ async function DashboardContent() {
           ))}
         </div>
       </section>
+      )}
     </>
   );
 }

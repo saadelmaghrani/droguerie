@@ -7,6 +7,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { isDemoClientStage } from "@/lib/demo-stage";
 import { isValidSlug } from "@/lib/slug";
 import { ORDER_FIELDS, ORDER_HONEYPOT, validateOrder, type OrderField, type OrderFormValues } from "@/lib/order-form";
 import { createOrder, tooManyOrders } from "./service";
@@ -22,6 +23,7 @@ export async function placeOrder(slug: string, _previous: OrderFormState, formDa
     ({ ok: false, message, fieldErrors, values, submissionId }) as const;
 
   if (typeof slug !== "string" || !isValidSlug(slug)) return fail("Produit introuvable.");
+  if (isDemoClientStage()) return fail("La commande en ligne n'est pas disponible. Contactez-nous sur WhatsApp.");
   // Champ piège rempli : robot. On fait comme si de rien n'était (aucune information utile pour lui).
   if (String(formData.get(ORDER_HONEYPOT) ?? "").trim()) redirect("/commande/merci");
 

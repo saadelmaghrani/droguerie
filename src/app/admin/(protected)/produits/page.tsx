@@ -11,6 +11,7 @@ import { listCategoryOptions, listProducts } from "@/server/products/service";
 import { PageHeader } from "../_components/page-header";
 import { ProductFilters } from "./_components/product-filters";
 import { ProductsTable } from "./_components/products-table";
+import { isDemoClientStage } from "@/lib/demo-stage";
 
 export const metadata: Metadata = { title: "Produits" };
 
@@ -84,7 +85,7 @@ async function ProductsContent({ searchParams }: { searchParams: SearchParams })
           </CardContent>
         </Card>
       ) : list.rows.length > 0 ? (
-        <ProductsTable rows={list.rows} />
+        <ProductsTable rows={list.rows} demo={isDemoClientStage()} />
       ) : list.total > 0 ? (
         <p className="text-sm">
           Cette page n&apos;existe pas. <Link className="underline" href={pageHref(1)}>Revenir à la première page</Link>
