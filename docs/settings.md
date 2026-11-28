@@ -6,7 +6,7 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 ## Présentation de la page
 
 - **Une carte par section**, en grille de 2 colonnes (1 sur mobile) : titre, badge « À remplacer » si un texte
-  de démonstration `[À REMPLACER]` y reste, description, **résumé de la configuration enregistrée**, puis un
+  de démonstration `[À REMPLACER]` y reste (anciennes bases ; le seed actuel n'en écrit plus), description, **résumé de la configuration enregistrée**, puis un
   bouton d'action (« Modifier l'identité », « Configurer l'assistant IA »…). Aucun champ n'est ouvert d'avance.
 - Le bouton ouvre une **fenêtre modale centrée** (512 px max, hauteur selon le contenu, 85 % de l'écran au plus)
   avec les seuls champs de la section : **Enregistrer** (fenêtre fermée, résumé à jour), **Annuler** / Échap / ×

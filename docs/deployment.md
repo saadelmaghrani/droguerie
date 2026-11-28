@@ -40,7 +40,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production run --rm mi
 Puis :
 1. se connecter sur `https://<domaine>/admin`, changer le mot de passe (**Mon compte**) ;
 2. retirer `ADMIN_PASSWORD` de `.env.production` ;
-3. **Paramètres** : nom, logo, couleurs, textes (remplacer tous les `[À REMPLACER]`), réseaux sociaux ;
+3. **Paramètres** : nom, logo, couleurs, bannière, téléphone, e-mail, description Google, réseaux sociaux (le seed les laisse vides ou neutres) ;
 4. **Paramètres › Assistant IA** : clé API OpenAI du magasin, puis « Tester la clé » ;
 5. **WhatsApp** : numéro par défaut ;
 6. vérifier `https://<domaine>/api/health` → `{"status":"ok","database":"up"}`.
@@ -112,10 +112,10 @@ Testé le 26/11/2026 : sauvegarde restaurée dans une base vierge (produits, ima
 
 - [ ] DNS du domaine vers le serveur ; `SITE_DOMAIN` et `SITE_URL` renseignés
 - [ ] Secrets générés : `POSTGRES_PASSWORD` (lettres/chiffres), `APP_ENCRYPTION_KEY` ; `.env.production` sauvegardé hors serveur
-- [ ] `SEED_DEMO_DATA=false` ; aucun produit de démonstration (les 30 produits importés d'outilmarket.ma
-      en développement ne doivent **jamais** aller en production : photos non libres de droits)
+- [ ] `SEED_DEMO_DATA=false` (le seed refuse `true` en production) ; base de production **neuve**, jamais une copie
+      de la base de développement (produits d'essai et photos d'outilmarket.ma non libres de droits)
 - [ ] Mot de passe admin changé, `ADMIN_PASSWORD` retiré du fichier
-- [ ] Textes `[À REMPLACER]` remplacés (bannière, pied de page, description Google) ; logo
+- [ ] Paramètres renseignés : bannière, téléphone, e-mail, description Google, réseaux sociaux, logo
 - [ ] Clé OpenAI du magasin enregistrée et testée ; plafond mensuel adapté (`AI_MONTHLY_BUDGET_USD`)
 - [ ] `https://<domaine>/api/health` OK ; certificat HTTPS valide (cadenas)
 - [ ] 1re sauvegarde présente (`dc logs backup`) et copie hors serveur configurée

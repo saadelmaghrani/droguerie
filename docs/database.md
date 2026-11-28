@@ -89,7 +89,9 @@ obligatoire pour l'utiliser dans un index.
 ## Seed
 
 `prisma/seed.ts` crée, seulement s'ils n'existent pas :
-1. les paramètres du magasin (textes préfixés `[À REMPLACER]`) ;
+1. les paramètres du magasin, **valeurs neutres** (nom « Droguerie », bouton « Voir le catalogue », titre Google ;
+   bannière, coordonnées, réseaux et description Google vides → à compléter dans l'admin) ;
 2. le compte admin défini par `ADMIN_EMAIL` / `ADMIN_PASSWORD` (jamais de réinitialisation) ;
-3. si `SEED_DEMO_DATA=true` : 1 numéro fictif, 4 catégories, 12 produits (dont des brouillons et
-   des produits mis en avant). **Jamais en production.**
+3. si `SEED_DEMO_DATA=true` : 1 numéro fictif, 4 catégories, 12 produits (textes préfixés `[À REMPLACER]`,
+   dont des brouillons et des produits mis en avant). **Développement uniquement** : le seed **refuse**
+   avec `NODE_ENV=production` (cas de l'image Docker `tools` utilisée en production).

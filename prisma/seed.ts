@@ -4,10 +4,10 @@
 // IDEMPOTENT : on peut le relancer sans créer de doublons ni écraser les
 // modifications faites depuis l'admin (on crée seulement ce qui manque).
 //
-//  1. Paramètres du magasin (toujours)       — textes de démonstration
+//  1. Paramètres du magasin (toujours)       — valeurs neutres, sans texte factice (à compléter dans l'admin)
 //  2. Compte administrateur (si ADMIN_* défini) — jamais de mot de passe dans le code
 //  3. Données de démo (si SEED_DEMO_DATA=true) — catégories, produits, numéro WhatsApp
-//     → à NE PAS activer en production.
+//     → développement uniquement : REFUSÉ si NODE_ENV=production (image Docker « tools »).
 // ─────────────────────────────────────────────────────────────────────────────
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
@@ -19,7 +19,7 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
-// Préfixe visible : impossible de laisser passer un texte de démo en production sans le voir.
+// Préfixe visible des données de DÉMONSTRATION (développement uniquement, voir seedDemoData).
 const DEMO = "[À REMPLACER]";
 
 async function seedStoreSettings() {
@@ -28,12 +28,11 @@ async function seedStoreSettings() {
     update: {}, // ne jamais écraser ce que le client a saisi dans l'admin
     create: {
       id: 1,
+      // Aucun texte factice : bannière sans titre → nom du magasin ; description Google vide → description
+      // générée (« Catalogue de <magasin>… »). Le reste (coordonnées, réseaux, logo) est laissé vide.
       storeName: "Droguerie",
-      heroTitle: `${DEMO} Votre droguerie de confiance`,
-      heroSubtitle: `${DEMO} Produits d'entretien, peinture, quincaillerie et outillage pour les professionnels et les particuliers.`,
       heroCtaLabel: "Voir le catalogue",
       seoTitle: "Droguerie — Catalogue de produits",
-      seoDescription: `${DEMO} Découvrez notre catalogue et demandez les prix directement sur WhatsApp.`,
     },
   });
   console.log("✔ Paramètres du magasin");
@@ -88,6 +87,10 @@ async function seedDemoData() {
   if (process.env.SEED_DEMO_DATA !== "true") {
     console.log("… Données de démo ignorées (SEED_DEMO_DATA ≠ true)");
     return;
+  }
+  if (process.env.NODE_ENV === "production") {
+    // Garde-fou : jamais de faux produits ni de faux numéro WhatsApp sur le site réel.
+    throw new Error("SEED_DEMO_DATA=true refusé en production (NODE_ENV=production) : mettez SEED_DEMO_DATA=false.");
   }
 
   // Numéro manifestement fictif : il devra être remplacé dans l'admin.
