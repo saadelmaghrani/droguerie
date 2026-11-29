@@ -191,8 +191,8 @@ function Choose({ pending, onFile, categoryNames }: { pending: boolean; onFile: 
               <dd className="text-muted-foreground">Brouillon (par défaut), Publié ou Masqué.</dd>
             </div>
             <div>
-              <dt className="font-medium">Mis en avant</dt>
-              <dd className="text-muted-foreground">Oui ou Non.</dd>
+              <dt className="font-medium">Plus vendus</dt>
+              <dd className="text-muted-foreground">Oui ou Non (ancienne colonne « Mis en avant » acceptée).</dd>
             </div>
           </dl>
           <p className="text-muted-foreground">

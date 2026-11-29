@@ -20,11 +20,11 @@ const HEADER_ALIASES: Record<ImportField, string[]> = {
   // Prix importé MASQUÉ sur le site (show_price reste désactivé) : à afficher fiche par fiche.
   price: ["prix", "price", "tarif", "pu", "prixunitaire", "prixht", "prixttc", "prixdh", "prixmad"],
   status: ["statut", "status", "etat"],
-  featured: ["misenavant", "enavant", "vedette", "featured"],
+  featured: ["plusvendus", "plusvendu", "misenavant", "enavant", "vedette", "featured"],
 };
 
 /** En-têtes du modèle téléchargeable, dans l'ordre. */
-export const TEMPLATE_HEADERS = ["Nom", "Catégorie", "Description", "Référence", "Marque", "Prix", "Statut", "Mis en avant"];
+export const TEMPLATE_HEADERS = ["Nom", "Catégorie", "Description", "Référence", "Marque", "Prix", "Statut", "Plus vendus"];
 
 export function normalizeKey(value: string): string {
   return value
@@ -182,7 +182,7 @@ export function validateImportRows(
     if (featured) {
       if (TRUE_VALUES.includes(featured)) data.isFeatured = true;
       else if (FALSE_VALUES.includes(featured)) data.isFeatured = false;
-      else errors.push(`Mis en avant « ${cell("featured")} » : répondez Oui ou Non.`);
+      else errors.push(`Plus vendus « ${cell("featured")} » : répondez Oui ou Non.`);
     }
 
     if (errors.length > 0) return { line, action: "error", errors, name: name || existingProduct?.name || "" };

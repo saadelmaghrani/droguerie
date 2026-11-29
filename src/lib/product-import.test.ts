@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "./csv";
-import { mapHeader, validateImportRows } from "./product-import";
+import { mapHeader, TEMPLATE_HEADERS, validateImportRows } from "./product-import";
 
 const categories = [
   { id: "c-peinture", name: "Peinture", slug: "peinture" },
@@ -19,6 +19,11 @@ describe("mapHeader", () => {
     const m = mapHeader(["NOM", "Catégorie", "Référence", "Mis en avant", "statut", "Marque", "Description"]);
     expect(m.columns).toEqual({ name: 0, category: 1, reference: 2, featured: 3, status: 4, brand: 5, description: 6 });
     expect(m.missing).toEqual([]);
+  });
+  it("colonne « Plus vendus » (modèle actuel) et ancien nom « Mis en avant » reconnus", () => {
+    expect(mapHeader(["Nom", "Catégorie", "Plus vendus"]).columns.featured).toBe(2);
+    expect(mapHeader(["Nom", "Catégorie", "Mis en avant"]).columns.featured).toBe(2);
+    expect(mapHeader(TEMPLATE_HEADERS).columns.featured).toBe(TEMPLATE_HEADERS.indexOf("Plus vendus"));
   });
   it("signale les colonnes obligatoires manquantes", () => {
     expect(mapHeader(["Nom", "Marque"]).missing).toEqual(["category"]);

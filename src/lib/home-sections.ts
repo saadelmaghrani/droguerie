@@ -6,7 +6,7 @@ export type HomeSection = (typeof HOME_SECTIONS)[number];
 
 export const HOME_SECTION_INFO: Record<HomeSection, { label: string; hint: string }> = {
   categories: { label: "Catégories", hint: "Les catégories visibles qui contiennent des produits publiés, dans l'ordre choisi." },
-  featured: { label: "Produits plus vendus", hint: "Les produits cochés « mis en avant » dans leur fiche." },
+  featured: { label: "Produits plus vendus", hint: "Les produits cochés « Plus vendus » dans leur fiche." },
   newArrivals: { label: "Nouveautés", hint: "Les 8 derniers produits publiés, automatiquement." },
 };
 

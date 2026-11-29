@@ -120,8 +120,8 @@ export function ProductsTable({ rows, demo = false }: { rows: ProductListRow[]; 
                         onClick={() => run(row.id, () => toggleProductFeatured(row.id, !row.isFeatured))}
                         disabled={busy}
                         aria-pressed={row.isFeatured}
-                        aria-label={row.isFeatured ? `Retirer « ${row.name} » des produits mis en avant` : `Mettre « ${row.name} » en avant`}
-                        title={row.isFeatured ? "Mis en avant (cliquer pour retirer)" : "Mettre en avant"}
+                        aria-label={row.isFeatured ? `Retirer « ${row.name} » des produits plus vendus` : `Ajouter « ${row.name} » aux produits plus vendus`}
+                        title={row.isFeatured ? "Plus vendus (cliquer pour retirer)" : "Ajouter aux plus vendus"}
                         className="shrink-0 rounded text-muted-foreground transition-colors hover:text-amber-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                       >
                         <Star className={`size-4 ${row.isFeatured ? "fill-amber-400 text-amber-500" : ""}`} aria-hidden />

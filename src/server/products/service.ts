@@ -322,7 +322,7 @@ export async function setProductFeatured(id: string, isFeatured: boolean): Promi
     const product = await prisma.product.update({ where: { id }, data: { isFeatured } });
     return {
       ok: true,
-      message: isFeatured ? `« ${product.name} » est mis en avant.` : `« ${product.name} » n'est plus mis en avant.`,
+      message: isFeatured ? `« ${product.name} » est ajouté aux produits plus vendus.` : `« ${product.name} » est retiré des produits plus vendus.`,
     };
   } catch (error) {
     if (prismaCode(error) === "P2025") return NOT_FOUND;

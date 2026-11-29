@@ -480,7 +480,7 @@ export function ProductForm({
                 <div className="grid gap-1">
                   <Label htmlFor="p-featured" className="flex items-center gap-1.5">
                     <Star className="size-3.5 text-amber-500" aria-hidden />
-                    Mis en avant
+                    Plus vendus
                   </Label>
                   <p className="text-xs text-muted-foreground">Affiché dans « Produits plus vendus » sur l&apos;accueil.</p>
                 </div>

@@ -25,7 +25,7 @@ Pages d'administration : `/admin/produits` (liste), `/admin/produits/nouveau`, `
 | Marque | Facultative, 60 caractères |
 | Catégorie | Obligatoire (les catégories masquées sont proposées, avec avertissement) |
 | Statut | Brouillon (défaut) / Publié / Masqué |
-| Mis en avant | Section « Produits plus vendus » de l'accueil |
+| Plus vendus | Section « Produits plus vendus » de l'accueil |
 
 - `published_at` : renseignée au **premier** passage en « Publié », puis conservée (tri des « Nouveautés »).
 - Avertissements : produit publié sans photo ; produit publié dans une catégorie masquée.
@@ -81,7 +81,7 @@ Page `/admin/produits/import` (bouton « Importer » de la liste). Modèle : `/a
 | Règle | Détail |
 |---|---|
 | Format | CSV « ; », « , » ou tabulation (détecté) ; UTF-8 ou Windows-1252 (Excel français) ; 5 Mo et 5000 lignes max |
-| Colonnes | Reconnues sans accents ni majuscules : Nom, Catégorie, Description, Référence, Marque, Statut, Mis en avant. Autres colonnes ignorées (signalées) |
+| Colonnes | Reconnues sans accents ni majuscules : Nom, Catégorie, Description, Référence, Marque, Statut, Plus vendus (ancien nom « Mis en avant » accepté). Autres colonnes ignorées (signalées) |
 | Prix | Une colonne Prix/Tarif est signalée et **jamais lue** |
 | Création | Nom et Catégorie obligatoires ; Statut par défaut : Brouillon ; adresse générée (suffixe -2, -3… si déjà prise) |
 | Mise à jour | Si la **Référence** existe déjà (majuscules ignorées). Case vide = valeur inchangée. L'adresse et la référence ne sont jamais modifiées |
