@@ -21,6 +21,8 @@ export type StoreSettingsData = {
   heroCtaLabel: string | null;
   phone: string | null;
   email: string | null;
+  /** Horaires d'ouverture, une ligne par plage (pied de page ; null = bloc masqué). */
+  openingHours: string | null;
   socialLinks: SocialLinks;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -74,6 +76,7 @@ export const getStoreSettings = cache(async (): Promise<StoreSettingsData & { up
     heroCtaLabel: row.heroCtaLabel,
     phone: row.phone,
     email: row.email,
+    openingHours: row.openingHours,
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
     seoTitle: row.seoTitle,
     seoDescription: row.seoDescription,
@@ -100,6 +103,7 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
     heroCtaLabel: text(s.heroCtaLabel),
     phone: s.phone ? formatPhone(s.phone) : "",
     email: text(s.email),
+    openingHours: text(s.openingHours),
     facebook: s.socialLinks.facebook ?? "",
     instagram: s.socialLinks.instagram ?? "",
     tiktok: s.socialLinks.tiktok ?? "",

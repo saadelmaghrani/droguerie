@@ -10,6 +10,7 @@ import { isHexColor } from "@/lib/color";
 import { activePixelIds, validatePixelList } from "@/lib/meta-pixel";
 import { parseSocialUrl, type SocialNetwork } from "@/lib/external-links";
 import { normalizePhone } from "@/lib/phone";
+import { OPENING_HOURS_MAX, openingHoursLines, validateOpeningHours } from "@/lib/opening-hours";
 import { requireAdmin } from "@/server/auth/dal";
 import { updateStoreSettings, type StoreSettingsFormValues } from "./service";
 
@@ -36,6 +37,7 @@ const schema = z.object({
   heroCtaLabel: optionalText(30, "Texte du bouton"),
   phone: z.string().trim().max(40, "Numéro trop long."),
   email: z.union([z.literal(""), z.string().trim().max(120).pipe(z.email("Adresse email invalide."))]),
+  openingHours: optionalText(OPENING_HOURS_MAX, "Horaires"),
   facebook: z.string().max(400),
   instagram: z.string().max(400),
   tiktok: z.string().max(400),
@@ -59,6 +61,8 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
   const phoneInput = read("phone").trim();
   const phone = phoneInput ? normalizePhone(phoneInput) : null;
   if (phone && !phone.ok) fieldErrors.phone ??= phone.error;
+  const hoursError = validateOpeningHours(read("openingHours"));
+  if (hoursError) fieldErrors.openingHours ??= hoursError;
 
   // Message WhatsApp : variables inconnues refusées (elles disparaîtraient du message, l'admin doit le savoir).
   const unknown = unknownVariables(read("whatsappMessageTemplate"));
@@ -102,6 +106,8 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     heroCtaLabel: d.heroCtaLabel,
     phone: phone?.ok ? phone.value : null,
     email: d.email || null,
+    // Lignes vides et espaces superflus retirés ; vide → null (bloc masqué).
+    openingHours: d.openingHours ? openingHoursLines(d.openingHours).join("\n") || null : null,
     socialLinks,
     seoTitle: d.seoTitle,
     seoDescription: d.seoDescription,

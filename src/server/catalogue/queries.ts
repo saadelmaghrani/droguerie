@@ -40,6 +40,8 @@ export type PublicSettings = {
   heroImageKey: string | null;
   phone: string | null;
   email: string | null;
+  /** Horaires d'ouverture (texte, une ligne par plage) ; null → bloc masqué dans le pied de page. */
+  openingHours: string | null;
   socialLinks: SocialLinks;
   seoTitle: string | null;
   seoDescription: string | null;
@@ -74,6 +76,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     heroImageKey: row?.heroImageKey ?? null,
     phone: row?.phone ?? null,
     email: row?.email ?? null,
+    openingHours: row?.openingHours?.trim() || null,
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
     seoTitle: row?.seoTitle ?? null,
     seoDescription: row?.seoDescription ?? null,

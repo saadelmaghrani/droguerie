@@ -1,8 +1,9 @@
-// Pied de page : nom du magasin, téléphone / email, catégories, réseaux sociaux, contact WhatsApp.
+// Pied de page : nom du magasin, téléphone / email, catégories, horaires d'ouverture, réseaux sociaux, contact WhatsApp.
 // Un champ vide dans les Paramètres = information masquée.
 import Link from "next/link";
-import { ArrowRight, Mail, Phone } from "lucide-react";
+import { ArrowRight, Clock, Mail, Phone } from "lucide-react";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
+import { parseOpeningHours } from "@/lib/opening-hours";
 import { formatPhone, whatsappUrl } from "@/lib/phone";
 import type { PublicCategory, PublicSettings } from "@/server/catalogue/queries";
 import { SOCIAL_ICONS } from "./social-icons";
@@ -11,15 +12,21 @@ import { WhatsappIcon } from "./whatsapp-icon";
 /** Catégories listées dans le pied de page ; au-delà, un lien « Toutes les catégories » vers le catalogue. */
 const FOOTER_CATEGORY_LIMIT = 5;
 
+/** Colonnes sur grand écran selon le nombre de blocs affichés (classes écrites en entier pour Tailwind). */
+const LG_COLUMNS: Record<number, string> = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4" };
+
 export function SiteFooter({ settings, categories }: { settings: PublicSettings; categories: PublicCategory[] }) {
   // Peu de catégories (6 ou moins) : toutes affichées, pas de lien « voir tout » qui ne cacherait qu'une ligne.
   const footerCategories = categories.length > FOOTER_CATEGORY_LIMIT + 1 ? categories.slice(0, FOOTER_CATEGORY_LIMIT) : categories;
   const moreCount = categories.length - footerCategories.length;
   // Seuls les réseaux dont le lien est renseigné (vide = masqué).
   const socials = (Object.keys(SOCIAL_NETWORKS) as SocialNetwork[]).filter((k) => settings.socialLinks[k]?.trim());
+  // Horaires vides dans les Paramètres → bloc masqué (aucun horaire inventé).
+  const hours = parseOpeningHours(settings.openingHours);
+  const columns = 2 + (categories.length > 0 ? 1 : 0) + (hours.length > 0 ? 1 : 0);
   return (
     <footer className="mt-16 border-t border-slate-200 bg-slate-50">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-3">
+      <div className={`mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 ${LG_COLUMNS[columns]}`}>
         <section className="grid content-start gap-3">
           <h2 className="text-base font-semibold text-slate-900">{settings.storeName}</h2>
           {(settings.phone || settings.email) && (
@@ -60,6 +67,23 @@ export function SiteFooter({ settings, categories }: { settings: PublicSettings;
                 <ArrowRight className="size-3.5" aria-hidden />
               </Link>
             )}
+          </section>
+        )}
+
+        {hours.length > 0 && (
+          <section className="grid content-start gap-3" aria-labelledby="footer-hours">
+            <h2 id="footer-hours" className="text-base font-semibold text-slate-900">Horaires d&apos;ouverture</h2>
+            <div className="flex gap-2 text-sm text-slate-600">
+              <Clock className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <ul className="grid min-w-0 flex-1 gap-1.5">
+                {hours.map((line, i) => (
+                  <li key={i} className="flex flex-wrap justify-between gap-x-3">
+                    <span>{line.label}</span>
+                    {line.hours && <span className="font-medium tabular-nums text-slate-800">{line.hours}</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
         )}
 

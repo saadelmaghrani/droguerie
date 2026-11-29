@@ -36,6 +36,7 @@ import { HOME_SECTION_INFO, moveHomeSection, type HomeSection } from "@/lib/home
 import { activePixelIds } from "@/lib/meta-pixel";
 import { submitWithoutReset } from "@/lib/forms";
 import { formatPhone, normalizePhone } from "@/lib/phone";
+import { OPENING_HOURS_MAX, OPENING_HOURS_MAX_LINES, validateOpeningHours } from "@/lib/opening-hours";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
 import { saveStoreSettings, type SettingsFormState } from "@/server/settings/actions";
 import type { StoreSettingsFormValues } from "@/server/settings/service";
@@ -61,7 +62,7 @@ type SectionId = "identite" | "banniere" | "infos" | "whatsapp" | "reseaux" | "s
 const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   identite: ["storeName", "primaryColor"],
   banniere: ["heroTitle", "heroSubtitle", "heroCtaLabel"],
-  infos: ["phone", "email"],
+  infos: ["phone", "email", "openingHours"],
   whatsapp: ["whatsappMessageTemplate"],
   reseaux: ["facebook", "instagram", "tiktok"],
   seo: ["seoTitle", "seoDescription"],
@@ -220,7 +221,7 @@ export function SettingsForm({
     ),
     banniere: join([saved.heroTitle ? `« ${shorten(saved.heroTitle)} »` : "Sans titre", heroImageKey ? "image" : "sans image"], ""),
     infos: join(
-      [saved.phone && formatPhone(saved.phone), saved.email],
+      [saved.phone && formatPhone(saved.phone), saved.email, saved.openingHours.trim() && "horaires"],
       "Aucune information",
     ),
     whatsapp: saved.whatsappMessageTemplate.trim()
@@ -384,6 +385,26 @@ export function SettingsForm({
                 </Field>
                 <Field id="s-email" label="Email" error={errorOf("email")} hint="Facultatif.">
                   <Input {...inputProps("email")} type="email" inputMode="email" autoCapitalize="none" placeholder="contact@exemple.ma" />
+                </Field>
+                <Field
+                  id="s-openingHours"
+                  label="Horaires d'ouverture"
+                  error={errorOf("openingHours")}
+                  count={{ value: values.openingHours.trim().length, max: OPENING_HOURS_MAX }}
+                  hint={
+                    validateOpeningHours(values.openingHours) ? (
+                      <span className="text-destructive">{validateOpeningHours(values.openingHours)}</span>
+                    ) : (
+                      `Affichés dans le pied de page du site. Une ligne par plage (${OPENING_HOURS_MAX_LINES} au plus), ex. « Samedi : 9h00 – 13h00 ». Laissez vide pour masquer le bloc.`
+                    )
+                  }
+                >
+                  <Textarea
+                    {...inputProps("openingHours")}
+                    rows={4}
+                    maxLength={OPENING_HOURS_MAX + 50}
+                    placeholder={"Lundi – Vendredi : 8h30 – 19h00\nSamedi : 9h00 – 13h00\nDimanche : fermé"}
+                  />
                 </Field>
               </div>
           </>
