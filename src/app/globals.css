@@ -128,3 +128,11 @@
     @apply font-sans;
   }
 }
+/* Barre d'actions fixe des fiches produit (mobile / tablette, < 1024 px) : le pied de page reçoit en bas la
+   hauteur de la barre (bordure + 12 + 48 + 12 px, ou la zone de sécurité de l'écran si plus grande) pour que
+   rien ne soit masqué en fin de page. */
+@media (width < 64rem) {
+  body:has([data-mobile-action-bar]) [data-site-footer] {
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}

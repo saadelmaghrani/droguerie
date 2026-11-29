@@ -115,8 +115,8 @@ export function ProductDetail({
           activée : « Acheter » en grand + WhatsApp en icône ; sinon WhatsApp seul, comme avant. */}
       {(waHref || product.directOrderEnabled) && !preview && (
         <>
-          <div className="h-20 lg:hidden" aria-hidden />
-          <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
+          {/* Place réservée sous le pied de page : voir data-mobile-action-bar dans globals.css. */}
+          <div data-mobile-action-bar className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
             {product.directOrderEnabled && (
               <Link href={orderHref} data-sticky-buy className={`${buyClass} h-12 min-h-0 flex-1 px-4`}>
                 <ShoppingBag className="size-5 shrink-0" aria-hidden />

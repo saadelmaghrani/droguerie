@@ -47,7 +47,9 @@ petite image. Chargement différé hors écran.
 - Bouton « Demander le prix sur WhatsApp » : numéro de la **catégorie** s'il est actif, sinon le numéro
   **par défaut**. Message prérempli : nom (+ référence) + **lien de la fiche** (si `SITE_URL` est renseignée),
   pour que le vendeur identifie le produit exact.
-- Mobile : barre WhatsApp **fixée en bas de l'écran**, visible dès l'ouverture de la fiche.
+- Mobile : barre WhatsApp **fixée en bas de l'écran**, visible dès l'ouverture de la fiche. Elle porte
+  `data-mobile-action-bar` : le pied de page (`data-site-footer`) reçoit alors en bas la hauteur de la barre
+  (`globals.css`), pour que la fin de page ne soit jamais masquée.
 - Brouillon, produit masqué, catégorie masquée, adresse inconnue → « Page introuvable » (avec en-tête,
   balise `noindex`) ; adresse ne correspondant à aucune page → 404.
 
