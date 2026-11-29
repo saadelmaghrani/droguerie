@@ -40,6 +40,10 @@ export type PublicSettings = {
   heroImageKey: string | null;
   phone: string | null;
   email: string | null;
+  /** Adresse du magasin (lignes séparées par \n) ; null → masquée dans le pied de page. */
+  address: string | null;
+  /** Lien Google Maps de l'adresse (validé à l'enregistrement) ; null → adresse non cliquable. */
+  mapsUrl: string | null;
   /** Horaires d'ouverture (texte, une ligne par plage) ; null → bloc masqué dans le pied de page. */
   openingHours: string | null;
   socialLinks: SocialLinks;
@@ -76,6 +80,8 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     heroImageKey: row?.heroImageKey ?? null,
     phone: row?.phone ?? null,
     email: row?.email ?? null,
+    address: row?.address?.trim() || null,
+    mapsUrl: row?.mapsUrl?.trim() || null,
     openingHours: row?.openingHours?.trim() || null,
     socialLinks: { facebook: social.facebook, instagram: social.instagram, tiktok: social.tiktok },
     seoTitle: row?.seoTitle ?? null,

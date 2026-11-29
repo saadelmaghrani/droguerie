@@ -140,6 +140,8 @@ model StoreSettings {
   phone        String?
   email        String?
   mapsEmbedUrl String? @map("maps_embed_url") // validé : https://www.google.com/maps/embed…
+  // Lien Google Maps cliquable de l'adresse (pied de page) : https, domaines Google Maps uniquement (src/lib/external-links.ts).
+  mapsUrl      String? @map("maps_url")
   socialLinks  Json?   @map("social_links") // { facebook?: url, instagram?: url, … }
 
   // Modèle du message WhatsApp prérempli des fiches produit (variables : src/lib/whatsapp-template.ts).

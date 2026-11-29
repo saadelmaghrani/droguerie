@@ -1,9 +1,10 @@
-// Pied de page : nom du magasin, téléphone / email, catégories, horaires d'ouverture, réseaux sociaux, contact WhatsApp.
+// Pied de page : nom du magasin, adresse (lien Google Maps) / téléphone / email, catégories, horaires d'ouverture, réseaux sociaux, contact WhatsApp.
 // Un champ vide dans les Paramètres = information masquée.
 import Link from "next/link";
-import { ArrowRight, Clock, Mail, Phone } from "lucide-react";
+import { ArrowRight, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
 import { parseOpeningHours } from "@/lib/opening-hours";
+import { addressLines } from "@/lib/store-address";
 import { formatPhone, whatsappUrl } from "@/lib/phone";
 import type { PublicCategory, PublicSettings } from "@/server/catalogue/queries";
 import { SOCIAL_ICONS } from "./social-icons";
@@ -23,14 +24,35 @@ export function SiteFooter({ settings, categories }: { settings: PublicSettings;
   const socials = (Object.keys(SOCIAL_NETWORKS) as SocialNetwork[]).filter((k) => settings.socialLinks[k]?.trim());
   // Horaires vides dans les Paramètres → bloc masqué (aucun horaire inventé).
   const hours = parseOpeningHours(settings.openingHours);
+  const address = addressLines(settings.address);
   const columns = 2 + (categories.length > 0 ? 1 : 0) + (hours.length > 0 ? 1 : 0);
   return (
     <footer className="mt-16 border-t border-slate-200 bg-slate-50">
       <div className={`mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 ${LG_COLUMNS[columns]}`}>
         <section className="grid content-start gap-3">
           <h2 className="text-base font-semibold text-slate-900">{settings.storeName}</h2>
-          {(settings.phone || settings.email) && (
+          {(address.length > 0 || settings.mapsUrl || settings.phone || settings.email) && (
             <ul className="grid gap-2 text-sm text-slate-600">
+              {(address.length > 0 || settings.mapsUrl) && (
+                <li className="flex gap-2">
+                  <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  {settings.mapsUrl ? (
+                    <a
+                      href={settings.mapsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-w-0 break-words underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                    >
+                      {address.length > 0 ? <AddressText lines={address} /> : "Voir sur Google Maps"}
+                      <span className="sr-only"> (Google Maps, nouvel onglet)</span>
+                    </a>
+                  ) : (
+                    <address className="min-w-0 break-words not-italic">
+                      <AddressText lines={address} />
+                    </address>
+                  )}
+                </li>
+              )}
               {settings.phone && (
                 <li className="flex gap-2">
                   <Phone className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -128,4 +150,13 @@ export function SiteFooter({ settings, categories }: { settings: PublicSettings;
       <p className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500">{settings.storeName} · Une question, un prix, une disponibilité ? Écrivez-nous sur WhatsApp.</p>
     </footer>
   );
+}
+
+/** Adresse sur plusieurs lignes (une par ligne saisie dans les Paramètres). */
+function AddressText({ lines }: { lines: string[] }) {
+  return lines.map((line, i) => (
+    <span key={i} className="block">
+      {line}
+    </span>
+  ));
 }

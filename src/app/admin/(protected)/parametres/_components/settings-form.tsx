@@ -37,7 +37,8 @@ import { activePixelIds } from "@/lib/meta-pixel";
 import { submitWithoutReset } from "@/lib/forms";
 import { formatPhone, normalizePhone } from "@/lib/phone";
 import { OPENING_HOURS_MAX, OPENING_HOURS_MAX_LINES, validateOpeningHours } from "@/lib/opening-hours";
-import { SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
+import { parseMapsUrl, SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
+import { ADDRESS_MAX, ADDRESS_MAX_LINES, validateAddress } from "@/lib/store-address";
 import { saveStoreSettings, type SettingsFormState } from "@/server/settings/actions";
 import type { StoreSettingsFormValues } from "@/server/settings/service";
 import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
@@ -62,7 +63,7 @@ type SectionId = "identite" | "banniere" | "infos" | "whatsapp" | "reseaux" | "s
 const SECTION_FIELDS: Record<SectionId, TextField[]> = {
   identite: ["storeName", "primaryColor"],
   banniere: ["heroTitle", "heroSubtitle", "heroCtaLabel"],
-  infos: ["phone", "email", "openingHours"],
+  infos: ["phone", "email", "address", "mapsUrl", "openingHours"],
   whatsapp: ["whatsappMessageTemplate"],
   reseaux: ["facebook", "instagram", "tiktok"],
   seo: ["seoTitle", "seoDescription"],
@@ -199,6 +200,8 @@ export function SettingsForm({
   );
   const colorOk = isHexColor(values.primaryColor);
   const phonePreview = values.phone.trim() ? normalizePhone(values.phone) : null;
+  const mapsPreview = values.mapsUrl.trim() ? parseMapsUrl(values.mapsUrl) : null;
+  const addressCheck = validateAddress(values.address);
 
   // Résumés de la liste : TOUJOURS la configuration enregistrée (initial), pas une saisie en cours.
   const saved = initial;
@@ -221,7 +224,7 @@ export function SettingsForm({
     ),
     banniere: join([saved.heroTitle ? `« ${shorten(saved.heroTitle)} »` : "Sans titre", heroImageKey ? "image" : "sans image"], ""),
     infos: join(
-      [saved.phone && formatPhone(saved.phone), saved.email, saved.openingHours.trim() && "horaires"],
+      [saved.phone && formatPhone(saved.phone), saved.email, saved.address.trim() && (saved.mapsUrl.trim() ? "adresse + Google Maps" : "adresse"), saved.openingHours.trim() && "horaires"],
       "Aucune information",
     ),
     whatsapp: saved.whatsappMessageTemplate.trim()
@@ -385,6 +388,40 @@ export function SettingsForm({
                 </Field>
                 <Field id="s-email" label="Email" error={errorOf("email")} hint="Facultatif.">
                   <Input {...inputProps("email")} type="email" inputMode="email" autoCapitalize="none" placeholder="contact@exemple.ma" />
+                </Field>
+                <Field
+                  id="s-address"
+                  label="Adresse du magasin"
+                  error={errorOf("address")}
+                  count={{ value: values.address.trim().length, max: ADDRESS_MAX }}
+                  hint={
+                    addressCheck ? (
+                      <span className="text-destructive">{addressCheck}</span>
+                    ) : (
+                      `Affichée dans le pied de page. ${ADDRESS_MAX_LINES} lignes au plus. Laissez vide pour la masquer.`
+                    )
+                  }
+                >
+                  <Textarea {...inputProps("address")} rows={2} maxLength={ADDRESS_MAX + 50} placeholder={"12, rue Ibn Battouta, Maârif\n20330 Casablanca"} />
+                </Field>
+                <Field
+                  id="s-mapsUrl"
+                  label="Lien Google Maps"
+                  error={errorOf("mapsUrl")}
+                  hint={
+                    mapsPreview?.ok ? (
+                      <span className="inline-flex items-center gap-1.5">
+                        <CircleCheck className="size-3.5 text-emerald-600" aria-hidden />
+                        {values.address.trim() ? "L'adresse du pied de page ouvrira ce lien." : "Lien valide : un lien « Voir sur Google Maps » sera affiché."}
+                      </span>
+                    ) : mapsPreview ? (
+                      <span className="text-destructive">{mapsPreview.error}</span>
+                    ) : (
+                      "Facultatif. Google Maps → votre magasin → « Partager » → « Copier le lien »."
+                    )
+                  }
+                >
+                  <Input {...inputProps("mapsUrl")} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://maps.app.goo.gl/…" />
                 </Field>
                 <Field
                   id="s-openingHours"

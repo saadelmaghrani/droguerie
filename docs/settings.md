@@ -27,6 +27,8 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 | | Image de la bannière | Envoi d'image, **enregistrée immédiatement** |
 | Informations pratiques | Téléphone | Même conversion que WhatsApp (`src/lib/phone.ts`) ; affiché dans le pied de page |
 | | Email | Format email ; affiché dans le pied de page |
+| | Adresse du magasin | Texte libre, 4 lignes et 200 caractères au plus (lignes vides retirées) ; affichée dans le pied de page avec une icône 📍 (`src/lib/store-address.ts`, testé) |
+| | Lien Google Maps | Facultatif ; https (ajouté si absent) et domaines Google Maps uniquement (`maps.app.goo.gl`, `goo.gl/maps`, `google.*/maps`, `maps.google.*`) — `parseMapsUrl()` (`src/lib/external-links.ts`, testé). Rend l'adresse cliquable (nouvel onglet) ; sans adresse : lien « Voir sur Google Maps ». Colonne `maps_url` (migration `store_maps_url`) |
 | | Horaires d'ouverture | Texte libre, une ligne par plage (« Samedi : 9h00 – 13h00 »), 300 caractères et 7 lignes au plus ; lignes vides retirées. Bloc « Horaires d'ouverture » du pied de page (jour à gauche, heures à droite ; masqué si vide). `src/lib/opening-hours.ts` (testé) |
 | Réseaux sociaux | Facebook, Instagram, TikTok | Facultatifs ; https + domaine du réseau obligatoires ; icône dans le pied de page |
 | Référencement Google | Titre / description | 70 / 160 caractères (limites d'affichage Google) |
@@ -36,8 +38,8 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 ### Champs retirés (données conservées)
 
 Plus affichés sur le site, donc retirés de l'admin le 26/11/2026 : **Présentation** (`about_text`),
-**Carte Google Maps** (`maps_embed_url`), **Adresse** (`address`). Les **Horaires** (`opening_hours`) ont été
-réintroduits le 29/11/2026 (Informations pratiques → pied de page).
+**Carte Google Maps** intégrée (`maps_embed_url`). L'**Adresse** (`address`) et les **Horaires** (`opening_hours`) ont été
+réintroduits le 29/11/2026 (Informations pratiques → pied de page), avec un lien Google Maps cliquable (`maps_url`).
 Les colonnes restent en base et **ne sont jamais réécrites** par l'enregistrement des Paramètres (aucune perte) ;
 elles pourront être supprimées par une migration une fois la décision prise. Le seed ne les remplit plus.
 

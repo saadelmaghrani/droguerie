@@ -11,7 +11,7 @@ Pages (groupe de routes `src/app/(site)/`, mobile d'abord) :
 | `/sitemap.xml`, `/robots.txt` | Référencement : pages visibles uniquement ; `/admin` interdit aux moteurs |
 
 En-tête (logo, recherche, bouton Catalogue, menu ☰ des catégories sur mobile) et pied de page
-(coordonnées, catégories, horaires d'ouverture, WhatsApp, réseaux) : `src/components/site/`. Un champ vide dans les Paramètres
+(adresse avec lien Google Maps, coordonnées, catégories, horaires d'ouverture, WhatsApp, réseaux) : `src/components/site/`. Un champ vide dans les Paramètres
 masque le bloc correspondant. Couleur principale des Paramètres : variables CSS `--brand` /
 `--brand-foreground` (texte lisible calculé).
 

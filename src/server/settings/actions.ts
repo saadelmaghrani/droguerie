@@ -8,7 +8,8 @@ import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
 import { isHexColor } from "@/lib/color";
 import { activePixelIds, validatePixelList } from "@/lib/meta-pixel";
-import { parseSocialUrl, type SocialNetwork } from "@/lib/external-links";
+import { parseMapsUrl, parseSocialUrl, type SocialNetwork } from "@/lib/external-links";
+import { ADDRESS_MAX, addressLines, validateAddress } from "@/lib/store-address";
 import { normalizePhone } from "@/lib/phone";
 import { OPENING_HOURS_MAX, openingHoursLines, validateOpeningHours } from "@/lib/opening-hours";
 import { requireAdmin } from "@/server/auth/dal";
@@ -37,6 +38,8 @@ const schema = z.object({
   heroCtaLabel: optionalText(30, "Texte du bouton"),
   phone: z.string().trim().max(40, "Numéro trop long."),
   email: z.union([z.literal(""), z.string().trim().max(120).pipe(z.email("Adresse email invalide."))]),
+  address: optionalText(ADDRESS_MAX, "Adresse"),
+  mapsUrl: z.string().max(1000, "Lien Google Maps trop long."),
   openingHours: optionalText(OPENING_HOURS_MAX, "Horaires"),
   facebook: z.string().max(400),
   instagram: z.string().max(400),
@@ -61,6 +64,11 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
   const phoneInput = read("phone").trim();
   const phone = phoneInput ? normalizePhone(phoneInput) : null;
   if (phone && !phone.ok) fieldErrors.phone ??= phone.error;
+  const addressError = validateAddress(read("address"));
+  if (addressError) fieldErrors.address ??= addressError;
+  const mapsInput = read("mapsUrl").trim();
+  const maps = mapsInput ? parseMapsUrl(mapsInput) : null;
+  if (maps && !maps.ok) fieldErrors.mapsUrl ??= maps.error;
   const hoursError = validateOpeningHours(read("openingHours"));
   if (hoursError) fieldErrors.openingHours ??= hoursError;
 
@@ -107,6 +115,8 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     phone: phone?.ok ? phone.value : null,
     email: d.email || null,
     // Lignes vides et espaces superflus retirés ; vide → null (bloc masqué).
+    address: d.address ? addressLines(d.address).join("\n") || null : null,
+    mapsUrl: maps?.ok ? maps.value : null,
     openingHours: d.openingHours ? openingHoursLines(d.openingHours).join("\n") || null : null,
     socialLinks,
     seoTitle: d.seoTitle,
