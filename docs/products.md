@@ -25,7 +25,7 @@ Pages d'administration : `/admin/produits` (liste), `/admin/produits/nouveau`, `
 | Marque | Facultative, 60 caractères |
 | Catégorie | Obligatoire (les catégories masquées sont proposées, avec avertissement) |
 | Statut | Brouillon (défaut) / Publié / Masqué |
-| Mis en avant | Section « Produits mis en avant » de l'accueil |
+| Mis en avant | Section « Produits plus vendus » de l'accueil |
 
 - `published_at` : renseignée au **premier** passage en « Publié », puis conservée (tri des « Nouveautés »).
 - Avertissements : produit publié sans photo ; produit publié dans une catégorie masquée.

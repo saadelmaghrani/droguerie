@@ -482,7 +482,7 @@ export function ProductForm({
                     <Star className="size-3.5 text-amber-500" aria-hidden />
                     Mis en avant
                   </Label>
-                  <p className="text-xs text-muted-foreground">Affiché dans « Produits mis en avant » sur l&apos;accueil.</p>
+                  <p className="text-xs text-muted-foreground">Affiché dans « Produits plus vendus » sur l&apos;accueil.</p>
                 </div>
                 <Switch id="p-featured" checked={values.isFeatured} onCheckedChange={(c) => set("isFeatured", c)} disabled={pending} />
               </div>

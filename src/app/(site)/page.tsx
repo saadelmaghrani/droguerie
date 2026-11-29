@@ -1,4 +1,4 @@
-// Accueil : bannière + recherche, puis catégories / produits mis en avant / nouveautés dans l'ordre choisi
+// Accueil : bannière + recherche, puis catégories / produits plus vendus / nouveautés dans l'ordre choisi
 // dans Paramètres › Page d'accueil, puis contact WhatsApp.
 // Chaque bloc vide (texte non renseigné, aucun produit) est masqué.
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { CategoryTiles } from "@/components/site/category-tiles";
 import { ProductGrid } from "@/components/site/product-card";
 import { SearchBox } from "@/components/site/search-box";
 import { WhatsappIcon } from "@/components/site/whatsapp-icon";
-import type { HomeSection } from "@/lib/home-sections";
+import { HOME_SECTION_INFO, type HomeSection } from "@/lib/home-sections";
 import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import { whatsappUrl } from "@/lib/phone";
 import {
@@ -96,7 +96,7 @@ async function HomeContent() {
             </section>
           ) : id === "featured" ? (
             <section key={id}>
-              <SectionTitle title="Produits mis en avant" href="/produits" linkLabel="Tout voir" />
+              <SectionTitle title={HOME_SECTION_INFO.featured.label} href="/produits" linkLabel="Tout voir" />
               <ProductGrid products={featured} priorityCount={id === firstProductSection ? 2 : 0} />
             </section>
           ) : (
