@@ -1,13 +1,15 @@
 // Photos SUPPLÉMENTAIRES par OpenAI (images.edit), « Générées par l'IA ». Par défaut sur FOND BLANC PUR
 // (#FFFFFF, produit centré et net) ; décor (table, studio dégradé) seulement si l'admin le choisit.
-// ATTENTION : le modèle REDESSINE l'image. Pour limiter l'invention, on ne demande PAS d'autres côtés
-// (l'IA devrait alors imaginer les faces cachées) : seulement la MÊME face visible (décision confirmée le
-// 26/11/2026). Les 2 images d'une paire doivent pourtant être NETTEMENT différentes (pas deux quasi-doublons) :
-//   - image 1 : packshot centré, produit entier ;
-//   - image 2 : GROS PLAN sur la zone visible (étiquette, logo, matière), avec sa propre consigne (PAIR_RULE,
-//     DETAIL_FRAMING) et son propre traitement : jamais recentrée comme l'image 1 ; si l'IA rend quand même le
-//     produit entier, recadrage serré local (detailCrop) — seulement des pixels déjà présents, rien d'inventé.
-// L'interface les présente comme « générées par l'IA », décochées par défaut.
+// ATTENTION : le modèle REDESSINE l'image. Règle : ne JAMAIS inventer une face qui n'a pas été photographiée.
+// Les 2 images d'une paire doivent montrer des VUES différentes (pas un recadrage / zoom de la même face) :
+//   - image 1 : packshot de face, produit entier, d'après la photo principale ;
+//   - image 2, avec une photo de référence (dos, côté, profil, bornes, étiquette…) : cette AUTRE face réelle,
+//     reproduite fidèlement (la référence est envoyée en 1re position, la photo principale sert aux détails) ;
+//   - image 2, sans référence : même produit vu sous un AUTRE ANGLE (trois-quarts, légèrement en hauteur) ; la
+//     surface latérale qui apparaît reste un simple prolongement des matières et couleurs visibles (ANGLE_RULE),
+//     sans texte, étiquette, bouton ni détail ajouté.
+// Les deux images sont ensuite recentrées sur fond blanc pur comme la photo principale.
+// L'interface les présente comme « générées par l'IA », à vérifier.
 import "server-only";
 
 import { toFile } from "openai";
@@ -16,6 +18,7 @@ import type { SceneBackground } from "@/lib/ai-costs";
 import { openai } from "./client";
 import { AiError } from "./errors";
 import { composeWhite, cutoutProduct } from "./studio-cutout";
+import { secondViewFor } from "./draft-order";
 
 export const DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-2.5-sunburst";
 
@@ -23,14 +26,14 @@ export function aiImageModel(): string {
   return process.env.OPENAI_IMAGE_MODEL?.trim() || DEFAULT_OPENAI_IMAGE_MODEL;
 }
 
-const STRICT_RULES = `STRICT RULES — the product must remain exactly as in the original photo:
-- Show the SAME visible side of the product as in the original. Never show a side, back or top that is not visible in the original.
+const STRICT_RULES = `STRICT RULES — the product must remain exactly as in the input photo(s):
+- Never show a side, back or top that is not visible in the input photos, and never invent what an unseen side looks like.
 - Do not change its shape, proportions, colours, materials, brand, logo, label, printed text, numbers, or packaging.
 - Do not add, remove, translate, retype or "correct" any text or detail. Do not add other products, hands, people or brand names.
 - If something on the product is blurry or unreadable, leave it as it is; never invent it.
 - No text overlay, no watermark.`;
-/** Image 1 seulement : produit entier. (L'image 2 est un gros plan : recadrée par le bord de l'image.) */
-const FULL_PRODUCT = "- The whole product stays visible and uncropped.";
+/** Image 1 : la face visible sur la photo principale, produit entier. */
+const FULL_PRODUCT = "- Show the SAME visible side as in the FIRST input image. The whole product stays visible and uncropped.";
 
 /**
  * UN SEUL ARTICLE (par défaut) : en magasin, le produit est souvent photographié en présentoir (plusieurs
@@ -43,20 +46,27 @@ remove all the other units entirely (no partial copies, no extra handles, edges,
 The kept unit must remain identical to the original (same packaging, label and details).`;
 export const PACK_RULE = `QUANTITY: this product is sold as a set / pack: keep every item that belongs to the set, exactly as shown.`;
 
-/** Image 2 d'une paire : différence franche avec l'image 1, sans révéler de face cachée. */
-export const PAIR_RULE = `VARIATION: this is the SECOND image of a pair. The first image is a centered, eye-level packshot showing the
-whole product with white margins. This image must look CLEARLY DIFFERENT from it — a much closer framing on a detail of the visible
-face, with different light — never a near-duplicate and never the same full-product composition. It must not reveal any side, back or
-top that is not visible in the original photo, and must not add any text, logo or detail that is not in the original.`;
+/** Image 2 d'une paire : vue différente de l'image 1, jamais un simple recadrage / zoom. */
+export const PAIR_RULE = `VARIATION: this is the SECOND image of a pair. The first image is a straight-on, eye-level packshot of the
+front of the product. This image must show a DIFFERENT VIEW of the product — never a crop, a zoom or a near-duplicate of that front
+packshot.`;
 
-/** Image 2 : cadrage serré sur la face visible (le bord de l'image coupe le produit, c'est voulu). */
-const DETAIL_FRAMING = `FRAMING: tight close-up. The camera is about three times closer than for a packshot: the visible front of the
-product fills the whole frame and its outer edges are cut off by the borders of the image. Centre the close-up on the most informative
-visible area — label, logo, printed information, texture, material or mechanism — in razor-sharp focus.`;
+/** Image 2 avec une photo de référence : reproduire l'autre face RÉELLE montrée par la 1re image envoyée. */
+export const REFERENCE_VIEW = `VIEW: reproduce exactly the view of the product shown in the FIRST input image (for example its back, a side,
+its profile, its terminals or connectors, or a label) — this is a real photo of another side of the same product. Keep that viewpoint,
+straight-on, the whole product visible and uncropped. If the first image only shows a close-up of one part, keep that same real part
+as the subject.`;
+
+/** Image 2 sans référence : même produit, autre angle de prise de vue, sans rien inventer. */
+export const ANGLE_RULE = `VIEW: show the product from a DIFFERENT CAMERA ANGLE than the straight-on photo: the camera is moved about 30° to
+the side and slightly above, so the product is seen in three-quarter perspective, entire and uncropped, with its depth visible.
+The front face is the one in the photo, now seen at an angle. Any side surface that becomes visible must be a plain, faithful
+continuation of the materials, colours and shapes visible in the photo: do not add any text, label, logo, button, opening, connector,
+screw or other detail that is not visible in the input photo. If unsure, keep the side plain and simple.`;
 
 /**
  * PAR DÉFAUT : fond blanc pur, comme la photo principale. Aucun décor (atelier, table, sol), aucun fond coloré
- * ou dégradé. Image 1 : packshot entier, centré, de face ; image 2 : gros plan sur un détail de la face visible.
+ * ou dégradé. Image 1 : packshot entier, centré, de face ; image 2 : autre face réelle (référence) ou autre angle.
  */
 const WHITE_BACKGROUND = `BACKGROUND: pure white #FFFFFF everywhere around the product — seamless, flat and uniform.
 No workshop, no table or floor surface, no horizon line, no wall, no props, no gradient, no vignette, no coloured or grey backdrop,
@@ -70,9 +80,8 @@ Bright, even, shadowless studio lighting from the front.
 ${WHITE_BACKGROUND}
 ${STRICT_RULES}
 ${FULL_PRODUCT}`,
-  `Professional macro detail photo of this product for an online shop, on a pure white #FFFFFF background where any background
-shows. Directional soft light from the upper left that reveals the texture and relief of the material.
-${DETAIL_FRAMING}
+  `Professional e-commerce photo of this product for an online shop, with soft directional studio light that shows its volume.
+${WHITE_BACKGROUND}
 ${PAIR_RULE}
 ${STRICT_RULES}`,
 ] as const;
@@ -83,25 +92,35 @@ export const SCENE_PROMPTS = [
 (well-lit shop or workshop ambience). Natural soft daylight, realistic shadow, product centered and in sharp focus.
 ${STRICT_RULES}
 ${FULL_PRODUCT}`,
-  `Close-up lifestyle photo of this product resting on a light stone surface near a bright window, warm natural side light,
-very shallow depth of field with a creamy blurred background. No other objects or products.
-${DETAIL_FRAMING}
+  `Lifestyle photo of this product resting on a light stone surface near a bright window, warm natural side light, shallow depth
+of field with a softly blurred background, product entire and in sharp focus. No other objects or products.
 ${PAIR_RULE}
 ${STRICT_RULES}`,
 ] as const;
+
+
+/**
+ * Ordre des photos envoyées (0 = photo principale, 1… = références). La 1re est celle dont la vue est reproduite :
+ * image 1 → la photo principale ; image 2 avec référence → la 1re référence (autre face), puis la principale.
+ */
+export function sceneInputOrder(index: 0 | 1, referenceCount: number): number[] {
+  const refs = Array.from({ length: referenceCount }, (_, i) => i + 1);
+  return index === 1 && referenceCount > 0 ? [1, 0, ...refs.slice(1)] : [0, ...refs];
+}
 
 /**
  * Photos de référence (dos, étiquette, détail) jointes APRÈS la photo principale : elles servent uniquement à lire
  * les détails exacts. L'image produite montre toujours la face visible sur la 1re photo, rien d'autre.
  */
-export const REFERENCE_RULE = `REFERENCE PHOTOS: the FIRST input image is the product photo to reproduce — use its visible side and
-viewpoint. The other input images are extra reference photos of the SAME product (other sides, back label, close-ups), given ONLY so
-you can copy its real details exactly (brand, logo, printed text, colours, materials, shape). Never show a side that is visible only
-in a reference photo, never merge several views into one, never add anything that does not appear on the product in these photos.`;
+export const REFERENCE_RULE = `REFERENCE PHOTOS: all input images are real photos of the SAME product. The FIRST input image gives the view to
+reproduce. The other input images are given ONLY so you can copy its real details exactly (brand, logo, printed text, colours,
+materials, shape). Never merge several views into one, never show a side that is not the one in the FIRST image, never add anything
+that does not appear on the product in these photos.`;
 
 export function scenePrompt(index: 0 | 1, background: SceneBackground, singleItem = true, referenceCount = 0): string {
   return [
     (background === "scene" ? SCENE_PROMPTS : WHITE_PROMPTS)[index],
+    ...(index === 1 ? [secondViewFor(referenceCount) === "reference" ? REFERENCE_VIEW : ANGLE_RULE] : []),
     singleItem ? SINGLE_ITEM_RULE : PACK_RULE,
     ...(referenceCount > 0 ? [REFERENCE_RULE] : []),
   ].join("\n");
@@ -118,45 +137,6 @@ export async function enforceWhiteBackground(png: Buffer, singleItem = true): Pr
   } catch {
     return whitenNearWhite(png);
   }
-}
-
-/**
- * Garantie du gros plan (image 2, fond blanc) : si le produit occupe moins de la moitié de l'image (l'IA a rendu
- * un packshot entier au lieu d'un gros plan), recadrage serré local sur le produit (zoom ≈ ×1,6), recentré sur sa
- * partie haute (étiquette, bouchon, logo le plus souvent). Seulement des pixels déjà présents : rien n'est inventé.
- * Déjà un gros plan, ou image illisible : rendue telle quelle.
- */
-export async function detailCrop(png: Buffer, size = 1024): Promise<Buffer> {
-  const { data, info } = await sharp(png).flatten({ background: "#ffffff" }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  let left = info.width, top = info.height, right = -1, bottom = -1;
-  for (let y = 0; y < info.height; y++) {
-    for (let x = 0; x < info.width; x++) {
-      const i = (y * info.width + x) * 3;
-      if (data[i]! < 235 || data[i + 1]! < 235 || data[i + 2]! < 235) {
-        if (x < left) left = x;
-        if (x > right) right = x;
-        if (y < top) top = y;
-        if (y > bottom) bottom = y;
-      }
-    }
-  }
-  if (right < 0) return png; // image vide (tout blanc)
-  const boxW = right - left + 1;
-  const boxH = bottom - top + 1;
-  if (boxW * boxH >= 0.5 * info.width * info.height) return png; // déjà un gros plan
-  const side = Math.max(32, Math.round(Math.max(boxW, boxH) * 0.62));
-  const centerX = left + boxW / 2;
-  const centerY = top + Math.min(boxH / 2, side / 2 + boxH * 0.05); // partie haute du produit
-  const clamp = (v: number, max: number) => Math.max(0, Math.min(Math.round(v), max));
-  const cropSide = Math.min(side, info.width, info.height);
-  const cropLeft = clamp(centerX - cropSide / 2, info.width - cropSide);
-  const cropTop = clamp(centerY - cropSide / 2, info.height - cropSide);
-  return sharp(png)
-    .flatten({ background: "#ffffff" })
-    .extract({ left: cropLeft, top: cropTop, width: cropSide, height: cropSide })
-    .resize(size, size, { kernel: "lanczos3" })
-    .png()
-    .toBuffer();
 }
 
 /** Pixels quasi blancs (les 3 canaux ≥ 240) → blanc pur ; le reste est inchangé. */
@@ -198,14 +178,17 @@ export async function sceneFromOpenAi(
   const model = aiImageModel();
   const client = await openai(); // lève not_configured si aucune clé (admin ou .env)
   const input = await sharp(original).autoOrient().resize(1536, 1536, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
-  const main = await toFile(input, "produit.png", { type: "image/png" });
-  const refs = await Promise.all(references.map((png, i) => toFile(png, `reference-${i + 2}.png`, { type: "image/png" })));
+  const files = [
+    await toFile(input, "produit.png", { type: "image/png" }),
+    ...(await Promise.all(references.map((png, i) => toFile(png, `reference-${i + 2}.png`, { type: "image/png" })))),
+  ];
+  // La 1re photo envoyée est celle dont la vue est reproduite (image 2 + référence : l'autre face).
+  const ordered = sceneInputOrder(index, references.length).map((i) => files[i]!);
   const response = await client.images.edit(
     {
       model,
-      // Photo principale EN PREMIER (c'est elle qui est reproduite), puis les références.
-      image: refs.length ? [main, ...refs] : main,
-      prompt: scenePrompt(index, background, singleItem, refs.length),
+      image: ordered.length > 1 ? ordered : ordered[0]!,
+      prompt: scenePrompt(index, background, singleItem, references.length),
       size: "1024x1024",
       quality: "medium", // ≈ 4 fois moins cher que « high », suffisant pour une vignette catalogue
       background: "opaque",
@@ -216,10 +199,8 @@ export async function sceneFromOpenAi(
   const b64 = response.data?.[0]?.b64_json;
   if (!b64) throw new AiError("bad_response", "aucune image renvoyée");
   const generated = Buffer.from(b64, "base64");
-  // Traitement PROPRE à chaque variante : l'image 1 est recentrée comme la photo principale ; l'image 2 (gros plan)
-  // ne doit surtout pas l'être (le recentrage la ramènerait au même cadrage que l'image 1).
-  const png =
-    background !== "white" ? generated : index === 0 ? await enforceWhiteBackground(generated, singleItem) : await detailCrop(await whitenNearWhite(generated));
+  // Fond blanc : les deux vues sont recentrées comme la photo principale (blanc pur, produit centré).
+  const png = background !== "white" ? generated : await enforceWhiteBackground(generated, singleItem);
   return {
     png,
     model,

@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { detailCrop, enforceWhiteBackground, PACK_RULE, PAIR_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite, REFERENCE_RULE } from "./scenes-openai";
+import { ANGLE_RULE, enforceWhiteBackground, PACK_RULE, PAIR_RULE, REFERENCE_RULE, REFERENCE_VIEW, sceneInputOrder, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
+import { aiSceneLabel, montageSource, secondViewFor } from "./draft-order";
 import { cutoutModelPath } from "./studio-cutout";
 
 describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
@@ -11,20 +12,57 @@ describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
     expect(prompt).toMatch(/sharp focus/);
     expect(prompt).not.toMatch(/wooden tabletop|gradient backdrop|workshop ambience/);
     expect(prompt).toMatch(/STRICT RULES/);
-    expect(prompt).toMatch(/Show the SAME visible side/); // jamais de face cachée
+    expect(prompt).toMatch(/Never show a side, back or top that is not visible in the input photos/); // jamais de face inventée
   });
 
-  it("image 1 = packshot entier centré ; image 2 = gros plan (consignes distinctes)", () => {
+  it("image 1 = packshot de face, produit entier ; image 2 = une AUTRE VUE, jamais un gros plan / zoom", () => {
     for (const background of ["white", "scene"] as const) {
       const [first, second] = [scenePrompt(0, background), scenePrompt(1, background)];
       expect(first).not.toBe(second);
+      expect(first).toMatch(/Show the SAME visible side as in the FIRST input image/);
       expect(first).toMatch(/whole product stays visible and uncropped/);
-      expect(first).not.toMatch(/close-up/i);
-      expect(second).not.toMatch(/whole product stays visible and uncropped/);
-      expect(second).toMatch(/tight close-up/);
-      expect(second).toMatch(/cut off by the borders/);
+      expect(second).not.toMatch(/close-up|macro/i);
+      expect(second).toMatch(/never a crop, a zoom or a near-duplicate/);
     }
     expect(scenePrompt(0, "white")).toMatch(/centered/);
+  });
+
+  it("image 2 sans photo de référence : autre angle (trois-quarts), surface latérale sans aucun détail inventé", () => {
+    const second = scenePrompt(1, "white", true, 0);
+    expect(second).toContain(ANGLE_RULE);
+    expect(second).not.toContain(REFERENCE_VIEW);
+    expect(ANGLE_RULE).toMatch(/DIFFERENT CAMERA ANGLE/);
+    expect(ANGLE_RULE).toMatch(/three-quarter perspective, entire and uncropped/);
+    expect(ANGLE_RULE).toMatch(/do not add any text, label, logo, button, opening, connector/);
+    expect(scenePrompt(0, "white", true, 0)).not.toContain(ANGLE_RULE);
+  });
+
+  it("image 2 avec une photo de référence (dos, profil, bornes…) : reproduit cette autre face réelle", () => {
+    const second = scenePrompt(1, "white", true, 1);
+    expect(second).toContain(REFERENCE_VIEW);
+    expect(second).not.toContain(ANGLE_RULE);
+    expect(REFERENCE_VIEW).toMatch(/reproduce exactly the view of the product shown in the FIRST input image/);
+    expect(REFERENCE_VIEW).toMatch(/back, a side,\s+its profile, its terminals/);
+    expect(second).toContain(REFERENCE_RULE);
+    expect(scenePrompt(0, "white", true, 1)).not.toContain(REFERENCE_VIEW); // image 1 : toujours la face principale
+  });
+
+  it("ordre des photos envoyées : la vue à reproduire en premier", () => {
+    expect(sceneInputOrder(0, 0)).toEqual([0]);
+    expect(sceneInputOrder(1, 0)).toEqual([0]);
+    expect(sceneInputOrder(0, 3)).toEqual([0, 1, 2, 3]); // image 1 : photo principale d'abord
+    expect(sceneInputOrder(1, 1)).toEqual([1, 0]); // image 2 : la référence (autre face), puis la principale
+    expect(sceneInputOrder(1, 3)).toEqual([1, 0, 2, 3]);
+  });
+
+  it("libellés et montages : l'autre face (photo 2) est annoncée et utilisée telle quelle", () => {
+    expect(secondViewFor(0)).toBe("angle");
+    expect(secondViewFor(2)).toBe("reference");
+    expect(aiSceneLabel("white", 0, "reference")).toBe("Fond blanc · produit entier");
+    expect(aiSceneLabel("white", 1, "reference")).toBe("Fond blanc · autre face (photo 2)");
+    expect(aiSceneLabel("white", 1, "angle")).toBe("Fond blanc · autre angle");
+    expect(aiSceneLabel("scene", 1, "angle")).toBe("Mise en scène · autre angle");
+    expect([montageSource(0, 1), montageSource(1, 1), montageSource(1, 0)]).toEqual(["main", "reference", "main"]);
   });
 
   it("un seul exemplaire par défaut ; tous les articles si lot / pack", () => {
@@ -34,49 +72,22 @@ describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
     expect(scenePrompt(1, "scene", false)).not.toContain(SINGLE_ITEM_RULE);
   });
 
-  it("paire : l'image 2 est demandée nettement différente, sans face cachée", () => {
+  it("paire : l'image 2 est demandée sur une vue différente, sans inventer", () => {
     for (const background of ["white", "scene"] as const) {
       expect(scenePrompt(0, background)).not.toContain(PAIR_RULE);
       expect(scenePrompt(1, background)).toContain(PAIR_RULE);
     }
-    expect(PAIR_RULE).toMatch(/CLEARLY DIFFERENT/);
-    expect(PAIR_RULE).toMatch(/must not reveal any side/);
-    expect(PAIR_RULE).toMatch(/must not add any text, logo or detail/);
-  });
-
-  it("gros plan garanti : packshot entier rendu par l'IA → recadrage serré (pixels existants)", async () => {
-    // Produit (bleu, étiquette rouge en haut) occupant ~18 % d'une image blanche.
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"><rect width="1024" height="1024" fill="#fff"/>
-      <rect x="402" y="262" width="220" height="500" fill="#1d4ed8"/><rect x="432" y="300" width="160" height="80" fill="#dc2626"/></svg>`;
-    const input = await sharp(Buffer.from(svg)).png().toBuffer();
-    const out = await sharp(await detailCrop(input)).raw().toBuffer({ resolveWithObject: true });
-    expect(out.info.width).toBe(1024);
-    let colored = 0;
-    let red = 0;
-    for (let i = 0; i < out.data.length; i += out.info.channels) {
-      if (out.data[i]! < 235 || out.data[i + 1]! < 235 || out.data[i + 2]! < 235) colored++;
-      if (out.data[i]! > 200 && out.data[i + 1]! < 80 && out.data[i + 2]! < 80) red++;
-    }
-    const pixels = out.info.width * out.info.height;
-    expect(colored / pixels).toBeGreaterThan(0.4); // le produit remplit l'image (≈ 10 % avant)
-    expect(red / pixels).toBeGreaterThan(0.08); // l'étiquette (partie haute) est dans le cadre, agrandie
-    // Couleurs réelles conservées (aucune invention, seulement un recadrage)
-    expect(red).toBeGreaterThan(0);
-  });
-
-  it("gros plan déjà rendu par l'IA : image inchangée", async () => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#1d4ed8"/><rect x="100" y="100" width="300" height="120" fill="#dc2626"/></svg>`;
-    const input = await sharp(Buffer.from(svg)).png().toBuffer();
-    expect((await detailCrop(input)).equals(input)).toBe(true);
+    expect(PAIR_RULE).toMatch(/DIFFERENT VIEW/);
+    expect(scenePrompt(1, "white")).toMatch(/never invent what an unseen side looks like/);
   });
   it("photos de référence : la 1re est reproduite, les autres servent seulement aux détails exacts", () => {
     expect(scenePrompt(0, "white", true, 0)).not.toContain("REFERENCE PHOTOS");
     const prompt = scenePrompt(0, "white", true, 2);
     expect(prompt).toContain(REFERENCE_RULE);
-    expect(REFERENCE_RULE).toMatch(/FIRST input image is the product photo to reproduce/);
-    expect(REFERENCE_RULE).toMatch(/Never show a side that is visible only\s+in a reference photo/);
+    expect(REFERENCE_RULE).toMatch(/The FIRST input image gives the view to\s+reproduce/);
+    expect(REFERENCE_RULE).toMatch(/never show a side that is not the one in the FIRST image/);
     // Le garde-fou « produit strictement identique » reste présent.
-    expect(prompt).toMatch(/the product must remain exactly as in the original photo/);
+    expect(prompt).toMatch(/the product must remain exactly as in the input photo\(s\)/);
   });
   it("décor seulement sur choix explicite « scene »", () => {
     expect(scenePrompt(0, "scene")).toMatch(/wooden tabletop/);

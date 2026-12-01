@@ -79,3 +79,22 @@ export function moveInOrder<T extends string>(order: readonly T[], slot: T, step
 export function makeMainInOrder<T extends string>(order: readonly T[], slot: T): T[] {
   return order.includes(slot) ? [slot, ...order.filter((s) => s !== slot)] : [...order];
 }
+
+/* ─────────────── Photos supplémentaires : des VUES différentes, jamais un zoom de la même face ─────────────── */
+
+/** Vue de l'image IA n°2 : l'autre face réelle d'une photo de référence, sinon un autre angle de prise de vue. */
+export type SecondView = "reference" | "angle";
+export const secondViewFor = (referenceCount: number): SecondView => (referenceCount > 0 ? "reference" : "angle");
+
+/** Libellé d'une image IA (voir scenes-openai.ts). */
+export function aiSceneLabel(background: "white" | "scene", index: 0 | 1, secondView: SecondView): string {
+  if (index === 0) return background === "white" ? "Fond blanc · produit entier" : "Mise en scène · table en bois";
+  return `${background === "white" ? "Fond blanc" : "Mise en scène"} · ${secondView === "reference" ? "autre face (photo 2)" : "autre angle"}`;
+}
+
+/**
+ * Montages locaux (pixels réels) : le 2e utilise la 1re photo de RÉFÉRENCE détourée quand il y en a une (autre face
+ * réelle du produit) plutôt que la même face sur un autre décor.
+ */
+export const montageSource = (montageIndex: number, referenceCount: number): "main" | "reference" =>
+  montageIndex === 1 && referenceCount > 0 ? "reference" : "main";

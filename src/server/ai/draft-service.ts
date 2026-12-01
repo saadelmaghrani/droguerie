@@ -26,7 +26,7 @@ import { estimateCostUsd, withCategoryExamples, type CategorySuggestion, type Pr
 import { budgetError, plannedCostUsd } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeMontage, composeWhite, cutoutProduct, MONTAGE_LABELS, type CutoutProduct, type MontageStyle } from "./studio-cutout";
-import { normalizeOrder, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
+import { aiSceneLabel, montageSource, normalizeOrder, secondViewFor, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 import { rotateImage } from "@/server/products/images-service";
 
 export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
@@ -51,12 +51,6 @@ const MONTAGES: { slot: ExtraSlot; style: MontageStyle }[] = [
   { slot: "montage-studio", style: "studio" },
   { slot: "montage-table", style: "table" },
 ];
-
-/** Libellés des 2 images IA (consignes distinctes : voir scenes-openai.ts). */
-const AI_LABELS: Record<SceneBackground, readonly [string, string]> = {
-  white: ["Fond blanc · produit entier", "Fond blanc · gros plan"],
-  scene: ["Mise en scène · table en bois", "Mise en scène · gros plan"],
-};
 
 type PartOutcome = { value: unknown; output: object; model: string; inputTokens?: number; outputTokens?: number; costUsd: number };
 
@@ -182,12 +176,28 @@ export async function createProductDraft(
     const image = toDraftImage(await storePng(await composeWhite(await cutout), draftId, "studio.png"));
     return { value: image, output: { ...image, role: "studio" }, model: "isnet-general-use", costUsd: 0 };
   });
-  const montages = MONTAGES.slice(0, montageCount).map(({ slot, style }) =>
-    runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
-      const image = toDraftImage(await storePng(await composeMontage(await cutout, style), draftId, `${slot}.png`));
+  const montages = MONTAGES.slice(0, montageCount).map(({ slot, style }, montageIndex) => {
+    let fromReference = false;
+    return runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
+      // Autre face réelle (photo de référence détourée) ; si son détourage échoue, la photo principale.
+      let source = await cutout;
+      if (montageSource(montageIndex, references.length) === "reference") {
+        try {
+          source = await cutoutProduct(references[0]!.png, { singleItem });
+          fromReference = true;
+        } catch {
+          // sans gravité : montage de la face principale
+        }
+      }
+      const image = toDraftImage(await storePng(await composeMontage(source, style), draftId, `${slot}.png`));
       return { value: image, output: { ...image, role: "extra", slot }, model: "isnet-general-use", costUsd: 0 };
-    }).then((part): DraftExtra => ({ slot, kind: "montage", label: MONTAGE_LABELS[style], part })),
-  );
+    }).then((part): DraftExtra => ({
+      slot,
+      kind: "montage",
+      label: fromReference ? `${MONTAGE_LABELS[style]} · autre face (photo 2)` : MONTAGE_LABELS[style],
+      part,
+    }));
+  });
   const background = options.sceneBackground ?? DEFAULT_SCENE_BACKGROUND;
   const aiScenes = aiSceneCount > 0
     ? ([0, 1] as const).slice(0, aiSceneCount).map((index) => {
@@ -204,7 +214,7 @@ export async function createProductDraft(
             outputTokens: result.outputTokens,
             costUsd: estimateImageCostUsd(result.model, result.inputTokens, result.outputTokens),
           };
-        }).then((part): DraftExtra => ({ slot, kind: "ai", label: AI_LABELS[background][index], part }));
+        }).then((part): DraftExtra => ({ slot, kind: "ai", label: aiSceneLabel(background, index, secondViewFor(references.length)), part }));
       })
     : [];
   const text = runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {

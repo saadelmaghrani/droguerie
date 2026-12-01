@@ -29,9 +29,9 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 | Résultat | Technique | Fidélité | Coût |
 |---|---|---|---|
 | Photo principale **fond blanc** | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
-| **2 montages** : « studio dégradé avec reflet », « table en bois clair » | Même produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
+| **2 montages** : « studio dégradé avec reflet », « table en bois clair » | Produit détouré (le 2e montage : la **1re photo de référence** détourée s'il y en a une — autre face réelle, `montageSource`) posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
 | **Nom + description + catégorie** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs ; **toutes les photos** jointes, annoncées comme le MÊME produit (combinées, rien d'inventé) | Texte à relire | ≈ 0,001 $ |
-| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », même face visible ; image 1 = **produit entier** centré, image 2 = **gros plan** sur la zone visible (consigne propre : `DETAIL_FRAMING` + `PAIR_RULE`). Avec des références : envoyées APRÈS la photo principale + consigne `REFERENCE_RULE` (reproduire la face de la 1re photo, références seulement pour copier les détails exacts, jamais montrer une autre face) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
+| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium » ; image 1 = **packshot de face**, produit entier ; image 2 = **une autre vue, jamais un zoom** : l'**autre face réelle** de la 1re photo de référence (dos, côté, profil, bornes, étiquette — `REFERENCE_VIEW`, référence envoyée en 1re position), sinon le même produit **sous un autre angle** (trois-quarts, `ANGLE_RULE` : surface latérale sans aucun détail ajouté). Références : `REFERENCE_RULE` (copier les détails exacts, ne rien fusionner ni inventer) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
    Sans clé OpenAI : photos (fond blanc + montages) seulement.
@@ -235,7 +235,7 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
 | `src/server/ai/errors.ts` | Erreurs → messages en français (testé) |
 | `src/server/ai/draft-service.ts` | Brouillon : génération parallèle, rattachement des choix, nettoyage |
 | `src/server/ai/studio-cutout.ts` | Détourage, fond blanc, montages studio / table (testé : pixels identiques, photo vide refusée) |
-| `src/server/ai/scenes-openai.ts` | Option : 2 mises en scène OpenAI, consigne stricte |
+| `src/server/ai/scenes-openai.ts` | Option : 2 images OpenAI (face principale + autre face ou autre angle), consigne stricte |
 | `src/server/ai/budget.ts` | Plafond mensuel du site |
 | `src/server/ai/product-text.ts`, `product-text-prompt.ts` | Nom + description (testé), test de connexion, résumé du mois |
 | `src/server/ai/actions.ts` | Actions serveur (`requireAdmin()` en premier) |
@@ -253,13 +253,15 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
   pixels quasi blancs (≥ 240) forcés à #FFFFFF (`whitenNearWhite`).
 - **Indication contraire** : choix « Fond des photos IA → Mise en scène (table, studio) » dans la carte
   « Générer avec l'IA » (`sceneBackground = "scene"`) : anciennes consignes `SCENE_PROMPTS`, image non retouchée.
-- Libellés : « Fond blanc · produit entier » / « Fond blanc · gros plan » ; « Mise en scène · table en bois » /
-  « Mise en scène · gros plan ». Les montages locaux (gratuits) sont inchangés.
-- **Traitement propre à chaque variante** (fond blanc) : l'image 1 est recentrée comme la photo principale
-  (`enforceWhiteBackground`) ; l'image 2 ne l'est PAS (le recentrage la ramenait au même cadrage que l'image 1 :
-  cause des « deux images identiques » corrigée le 26/11/2026). Si l'IA rend quand même le produit entier,
-  `detailCrop()` recadre localement sur la partie haute du produit (zoom ≈ ×1,6) : seulement des pixels déjà
-  présents, rien d'inventé. Chaque variante = un appel distinct avec sa propre consigne, stocké dans son propre fichier.
+- Libellés (`aiSceneLabel`, `draft-order.ts`) : « Fond blanc · produit entier » / « Fond blanc · autre face (photo 2) »
+  ou « Fond blanc · autre angle » ; idem « Mise en scène · … ». Montage tiré d'une référence : « Sur une table en bois
+  clair · autre face (photo 2) ».
+- **Deux vues différentes, jamais un zoom** (depuis le 01/12/2026, remplace le gros plan + `detailCrop`) : la 2e image
+  montre l'autre face réelle fournie, ou un autre angle de prise de vue. Les deux images sont recentrées sur blanc pur
+  (`enforceWhiteBackground`). Conseil : pour une vue du dos (bornes, étiquette arrière…), ajoutez cette photo en
+  **2e position** dans la carte « Générer avec l'IA ».
+- Chaque variante = un appel distinct avec sa propre consigne et ses photos dans son propre ordre (`sceneInputOrder` :
+  la vue à reproduire en premier), stocké dans son propre fichier.
 
 ## Photo principale après génération
 

@@ -264,7 +264,8 @@ export function NewProductAi({
                 )}
                 <p className="text-xs text-muted-foreground">
                   1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re est traitée (fond blanc, photos) ; les autres aident
-                  l&apos;IA à lire la marque, l&apos;étiquette et les détails, sans être publiées.
+                  l&apos;IA à lire la marque, l&apos;étiquette et les détails, sans être publiées. Une photo du dos ou d&apos;un autre côté
+                  en 2e position sert aussi à la 2e photo supplémentaire (cette autre face, au lieu d&apos;un autre angle).
                 </p>
               </div>
               <div className="grid gap-3 text-sm">
@@ -292,7 +293,11 @@ export function NewProductAi({
                   {extraCount > 0 && (
                     <div className="grid gap-1.5">
                       {([
-                        ["montage", "Montages avec le produit d'origine", "Studio, table en bois. Produit identique au pixel près. Gratuit."],
+                        [
+                          "montage",
+                          "Montages avec le produit d'origine",
+                          `Studio, table en bois${photoCount > 1 ? " (avec la photo 2 : son autre face)" : ""}. Produit identique au pixel près. Gratuit.`,
+                        ],
                         [
                           "ai",
                           "Photos générées par l'IA",
