@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCEPTED_FORMATS_LABEL, ACCEPTED_IMAGE_TYPES, checkImageFile, isHeicFile, mediaUrl, productImageFileName } from "./media";
+import { ACCEPTED_FORMATS_LABEL, ACCEPTED_IMAGE_TYPES, checkImageFile, encodeWithinLimit, HEIC_JPEG_QUALITIES, HEIC_UNSUPPORTED_MESSAGE, isHeicFile, MAX_UPLOAD_BYTES, mediaUrl, productImageFileName } from "./media";
 
 describe("nom du fichier téléchargé", () => {
   it("<slug>-<n° de photo>.webp (photo principale = 1)", () => {
@@ -45,5 +45,30 @@ describe("photos HEIC / HEIF (iPhone)", () => {
     expect(checkImageFile({ name: "a.svg", type: "image/svg+xml", size: 10 })).toMatch(/n'est pas une photo \(JPEG, PNG, WebP, HEIC\)/);
     expect(checkImageFile({ name: "a.pdf", type: "application/pdf", size: 10 })).toMatch(/n'est pas une photo/);
     expect(checkImageFile({ name: "a.heic", type: "", size: 9 * 1024 * 1024 })).toMatch(/trop lourd/);
+  });
+});
+
+describe("conversion HEIC : taille et message de repli", () => {
+  it("qualité JPEG réduite pas à pas jusqu'à tenir sous la limite d'envoi", async () => {
+    const tried: number[] = [];
+    // Taille simulée : 12 Mo à 92 %, 9 Mo à 85 %, 7 Mo à 75 %.
+    const sizes: Record<number, number> = { 0.92: 12, 0.85: 9, 0.75: 7, 0.65: 5 };
+    const result = await encodeWithinLimit(async (q) => (tried.push(q), { size: sizes[q]! * 1024 * 1024, q }));
+    expect(tried).toEqual([0.92, 0.85, 0.75]);
+    expect(result?.q).toBe(0.75);
+  });
+  it("déjà sous la limite : qualité maximale, un seul encodage", async () => {
+    const tried: number[] = [];
+    expect((await encodeWithinLimit(async (q) => (tried.push(q), { size: 1000 })))?.size).toBe(1000);
+    expect(tried).toEqual([HEIC_JPEG_QUALITIES[0]]);
+  });
+  it("jamais sous la limite : dernière tentative rendue (le serveur expliquera le refus) ; échec d'encodage → null", async () => {
+    expect((await encodeWithinLimit(async () => ({ size: MAX_UPLOAD_BYTES + 1 })))?.size).toBe(MAX_UPLOAD_BYTES + 1);
+    expect(await encodeWithinLimit(async () => null)).toBeNull();
+  });
+  it("message de repli : format non pris en charge + Safari + « Le plus compatible » (JPEG)", () => {
+    expect(HEIC_UNSUPPORTED_MESSAGE).toMatch(/Format HEIC \(iPhone\) non pris en charge directement/);
+    expect(HEIC_UNSUPPORTED_MESSAGE).toMatch(/Ouvrez cette page dans Safari/);
+    expect(HEIC_UNSUPPORTED_MESSAGE).toMatch(/« Le plus compatible » \(Réglages › Appareil photo › Formats\).*JPEG/);
   });
 });

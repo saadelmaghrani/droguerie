@@ -4,7 +4,16 @@
 // navigateur, qui l'envoie ensuite comme n'importe quelle photo (aperçu, rotation, enregistrement).
 
 import { requireAdmin } from "@/server/auth/dal";
-import { convertHeicToJpeg, readUploadedFile } from "./images";
+import { convertHeicToJpeg, heicDecodingAvailable, readUploadedFile } from "./images";
+
+/**
+ * Le serveur sait-il décoder le HEIC d'iPhone ? Demandé AVANT d'envoyer la photo : sans codec, inutile de
+ * transférer jusqu'à 8 Mo pour un refus — le navigateur affiche directement le message.
+ */
+export async function heicServerSupportAction(): Promise<boolean> {
+  await requireAdmin();
+  return heicDecodingAvailable();
+}
 
 export async function convertHeicAction(formData: FormData): Promise<{ ok: true; base64: string } | { ok: false; error: string }> {
   await requireAdmin();

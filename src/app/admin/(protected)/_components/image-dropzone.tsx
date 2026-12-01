@@ -32,7 +32,7 @@ export function useImagePicker(onFile: (file: File) => void) {
       if (result.ok) {
         toast.dismiss(toastId);
         onFile(result.file);
-      } else toast.error(result.error, { id: toastId, duration: 10_000 });
+      } else toast.error(result.error, { id: toastId, duration: 15_000 }); // message long : le temps de le lire
     } finally {
       setConverting(false);
     }
