@@ -22,8 +22,8 @@ import { DEFAULT_SCENE_BACKGROUND, type ExtraCount, type ExtraKind, type SceneBa
 import { currentKeyHint } from "./client";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, KEY_ERROR_KINDS, logAiError } from "./errors";
 import { generateProductText } from "./product-text";
-import { estimateCostUsd, type CategorySuggestion, type ProductTextHints } from "./product-text-prompt";
-import { budgetError, ESTIMATED_COST_USD } from "./budget";
+import { estimateCostUsd, withCategoryExamples, type CategorySuggestion, type ProductTextHints } from "./product-text-prompt";
+import { budgetError, plannedCostUsd } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeMontage, composeWhite, cutoutProduct, MONTAGE_LABELS, type CutoutProduct, type MontageStyle } from "./studio-cutout";
 import { normalizeOrder, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
@@ -122,8 +122,27 @@ async function storePng(png: Buffer, draftId: string, name: string): Promise<Pro
 
 const toDraftImage = (i: ProcessedImage): DraftImage => ({ key: i.key, width: i.width, height: i.height });
 
+/** Photo de référence déjà lue en mémoire (readReferenceImage) : jamais enregistrée sur le disque. */
+export type ReferencePhoto = { png: Buffer; webp: Buffer };
+
+/**
+ * Catégories (toutes, y compris masquées) avec, pour chacune, le nombre de produits et quelques exemples
+ * (publiés d'abord, puis les plus récents) : l'IA range le nouveau produit comme le magasin range les siens.
+ */
+async function categoriesWithExamples() {
+  const [categories, products] = await Promise.all([
+    prisma.category.findMany({ orderBy: [{ sortOrder: "asc" }, { name: "asc" }], select: { id: true, name: true, slug: true } }),
+    prisma.product.findMany({ orderBy: { updatedAt: "desc" }, select: { name: true, categoryId: true, status: true }, take: 2000 }),
+  ]);
+  // Produits publiés d'abord (les plus représentatifs du catalogue), puis les autres ; récents en tête (tri stable).
+  const ranked = [...products].sort((a, b) => Number(b.status === "PUBLISHED") - Number(a.status === "PUBLISHED"));
+  return withCategoryExamples(categories, ranked);
+}
+
 export async function createProductDraft(
   file: File,
+  /** Autres photos du même produit (dos, étiquette, détail) : lues par l'IA, jamais publiées. */
+  references: readonly ReferencePhoto[],
   hints: ProductTextHints,
   adminUserId: string,
   /** extraCount : 0 à 2 photos supplémentaires ; extraKind : montages locaux (gratuits) ou mises en scène IA. */
@@ -148,7 +167,7 @@ export async function createProductDraft(
   // Plafond du site : vérifié une fois pour toutes les parties payantes demandées.
   const aiSceneCount = options.extraKind === "ai" ? options.extraCount : 0;
   const montageCount = options.extraKind === "montage" ? options.extraCount : 0;
-  const overBudget = await budgetError(ESTIMATED_COST_USD.text + aiSceneCount * ESTIMATED_COST_USD.scene);
+  const overBudget = await budgetError(plannedCostUsd(aiSceneCount, references.length));
   const guard = () => {
     if (overBudget) throw overBudget;
   };
@@ -175,7 +194,7 @@ export async function createProductDraft(
         const slot: ExtraSlot = index === 0 ? "ai-0" : "ai-1";
         return runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
           guard();
-          const result = await sceneFromOpenAi(full, index, background, singleItem);
+          const result = await sceneFromOpenAi(full, index, background, singleItem, references.map((r) => r.png));
           const image = toDraftImage(await storePng(result.png, draftId, `${slot}.png`));
           return {
             value: image,
@@ -190,12 +209,9 @@ export async function createProductDraft(
     : [];
   const text = runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {
     guard();
-    // Liste COMPLÈTE des catégories (y compris masquées) : l'IA choisit d'abord parmi elles.
-    const categories = await prisma.category.findMany({
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, slug: true },
-    });
-    const result = await generateProductText(medium, hints, categories);
+    // Liste COMPLÈTE des catégories (y compris masquées), avec des exemples de produits déjà rangés.
+    const categories = await categoriesWithExamples();
+    const result = await generateProductText([medium, ...references.map((r) => r.webp)], hints, categories);
     return {
       value: result.suggestion,
       output: result.suggestion,

@@ -5,9 +5,16 @@
 export const TYPICAL_COST_USD = {
   /** Nom + description par le petit modèle « vision » (photo 800 px + texte). */
   text: 0.001,
+  /** Chaque photo de référence en plus, lue par le modèle texte (≈ 1 000 jetons d'image). */
+  textPerExtraPhoto: 0.0002,
   /** Une mise en scène IA (OpenAI images.edit, qualité « medium »). */
   aiScene: 0.05,
+  /** Chaque photo de référence en plus, envoyée avec CHAQUE mise en scène (jetons d'image en entrée). */
+  aiScenePerExtraPhoto: 0.01,
 } as const;
+
+/** Photos du même produit fournies à l'IA : la 1re est traitée (fond blanc…), les autres servent de références. */
+export const MAX_AI_PHOTOS = 4;
 
 export type ExtraKind = "montage" | "ai";
 /** Fond des photos « Générées par l'IA » : blanc pur par défaut ; mise en scène seulement si choisie. */
@@ -16,11 +23,19 @@ export const DEFAULT_SCENE_BACKGROUND: SceneBackground = "white";
 export const EXTRA_COUNTS = [0, 1, 2] as const;
 export type ExtraCount = (typeof EXTRA_COUNTS)[number];
 
-/** Coût estimé d'une génération : texte (si OpenAI est configuré) + mises en scène IA éventuelles. */
-export function estimateGenerationUsd(options: { extraCount: ExtraCount; extraKind: ExtraKind; openAiConfigured: boolean }): number {
+/**
+ * Coût estimé d'une génération : texte (si OpenAI est configuré) + mises en scène IA éventuelles. Chaque photo de
+ * référence en plus (`photoCount` > 1) est lue par le modèle texte ET envoyée avec chaque mise en scène.
+ */
+export function estimateGenerationUsd(options: { extraCount: ExtraCount; extraKind: ExtraKind; openAiConfigured: boolean; photoCount?: number }): number {
   if (!options.openAiConfigured) return 0;
   const scenes = options.extraKind === "ai" ? options.extraCount : 0;
-  return TYPICAL_COST_USD.text + scenes * TYPICAL_COST_USD.aiScene;
+  const extraPhotos = Math.max(0, Math.min(options.photoCount ?? 1, MAX_AI_PHOTOS) - 1);
+  return (
+    TYPICAL_COST_USD.text +
+    extraPhotos * TYPICAL_COST_USD.textPerExtraPhoto +
+    scenes * (TYPICAL_COST_USD.aiScene + extraPhotos * TYPICAL_COST_USD.aiScenePerExtraPhoto)
+  );
 }
 
 /** « gratuit », « ≈ 0,001 $ », « ≈ 0,10 $ » (2 chiffres significatifs au-delà d'un centime). */

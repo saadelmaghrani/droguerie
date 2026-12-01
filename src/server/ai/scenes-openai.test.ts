@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { detailCrop, enforceWhiteBackground, PACK_RULE, PAIR_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
+import { detailCrop, enforceWhiteBackground, PACK_RULE, PAIR_RULE, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite, REFERENCE_RULE } from "./scenes-openai";
 import { cutoutModelPath } from "./studio-cutout";
 
 describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
@@ -68,6 +68,15 @@ describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#1d4ed8"/><rect x="100" y="100" width="300" height="120" fill="#dc2626"/></svg>`;
     const input = await sharp(Buffer.from(svg)).png().toBuffer();
     expect((await detailCrop(input)).equals(input)).toBe(true);
+  });
+  it("photos de référence : la 1re est reproduite, les autres servent seulement aux détails exacts", () => {
+    expect(scenePrompt(0, "white", true, 0)).not.toContain("REFERENCE PHOTOS");
+    const prompt = scenePrompt(0, "white", true, 2);
+    expect(prompt).toContain(REFERENCE_RULE);
+    expect(REFERENCE_RULE).toMatch(/FIRST input image is the product photo to reproduce/);
+    expect(REFERENCE_RULE).toMatch(/Never show a side that is visible only\s+in a reference photo/);
+    // Le garde-fou « produit strictement identique » reste présent.
+    expect(prompt).toMatch(/the product must remain exactly as in the original photo/);
   });
   it("décor seulement sur choix explicite « scene »", () => {
     expect(scenePrompt(0, "scene")).toMatch(/wooden tabletop/);

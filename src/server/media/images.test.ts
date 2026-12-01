@@ -10,7 +10,7 @@ const UPLOADS = await vi.hoisted(async () => {
   process.env.UPLOAD_DIR = dir;
   return dir;
 });
-import { processImage, renderRotatedVariants } from "./images";
+import { processImage, readReferenceImage, renderRotatedVariants } from "./images";
 afterAll(() => rmSync(UPLOADS, { recursive: true, force: true }));
 
 // Image 600 × 300 : moitié gauche rouge, moitié droite bleue (pour vérifier le sens de rotation), avec EXIF.
@@ -75,5 +75,29 @@ describe("envoi d'une photo avec la rotation choisie dans le formulaire de créa
   it("sans rotation : photo telle qu'envoyée", async () => {
     const result = await processImage(await jpeg(), "product", "00000000-0000-4000-8000-000000000000");
     expect(result.ok && [result.image.width, result.image.height]).toEqual([600, 300]);
+  });
+});
+
+describe("photo de référence pour l'IA (lue en mémoire)", () => {
+  it("redressée selon l'EXIF, réduite, sans métadonnées, rien écrit sur le disque", async () => {
+    const before = (await import("node:fs")).readdirSync(UPLOADS, { recursive: true }).length;
+    // Pixels stockés tournés + orientation EXIF 6 : redressée, l'image est en paysage, rouge à gauche.
+    const stored = await sharp(await landscape()).rotate(-90).resize(1500, 3000).jpeg().withMetadata({ orientation: 6 }).toBuffer();
+    const result = await readReferenceImage(new File([new Uint8Array(stored)], "dos.jpg", { type: "image/jpeg" }));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const png = await sharp(result.png).metadata();
+    expect([png.width, png.height]).toEqual([1536, 768]);
+    expect(png.exif).toBeUndefined();
+    expect(isRed(await pixel(result.png, 300, 384))).toBe(true);
+    expect((await sharp(result.webp).metadata()).width).toBe(800);
+    expect((await import("node:fs")).readdirSync(UPLOADS, { recursive: true }).length).toBe(before);
+  });
+  it("refuse ce qui n'est pas une photo exploitable", async () => {
+    const svg = new File([new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg' width='400' height='400'/>")], "x.svg", { type: "image/svg+xml" });
+    expect(await readReferenceImage(svg)).toMatchObject({ ok: false });
+    const tiny = await sharp({ create: { width: 100, height: 100, channels: 3, background: "#fff" } }).jpeg().toBuffer();
+    expect(await readReferenceImage(new File([new Uint8Array(tiny)], "t.jpg"))).toMatchObject({ ok: false, error: expect.stringMatching(/trop petite/) });
+    expect(await readReferenceImage(new File([new Uint8Array([1, 2, 3])], "x.jpg"))).toMatchObject({ ok: false });
   });
 });

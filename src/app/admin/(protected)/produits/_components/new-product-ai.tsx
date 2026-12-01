@@ -1,23 +1,61 @@
 "use client";
 
-// Page « Nouveau produit » : UNE photo + UN bouton « Générer avec l'IA ».
-// Le serveur prépare en une fois : photo principale fond blanc (produit intact), 2 mises en scène,
-// nom + description. Rien n'est enregistré avant « Créer le produit » (voir draft-photos.tsx).
+// Page « Nouveau produit » : 1 à 4 photos du MÊME produit + UN bouton « Générer avec l'IA ».
+// La 1re photo est traitée (fond blanc, montages, images IA) ; les autres (dos, étiquette, détail) sont des
+// références : lues par l'IA pour le texte et les détails, réduites dans le navigateur, jamais publiées.
+// Le serveur prépare en une fois : photo principale fond blanc (produit intact), photos supplémentaires,
+// nom + description + catégorie. Rien n'est enregistré avant « Créer le produit » (voir draft-photos.tsx).
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
-import { CircleAlert, CircleCheck, Loader2, RotateCcw, Sparkles, TriangleAlert, X } from "lucide-react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { CircleAlert, CircleCheck, Loader2, RotateCcw, Sparkles, Star, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { DEFAULT_SCENE_BACKGROUND, EXTRA_COUNTS, estimateGenerationUsd, formatUsd, TYPICAL_COST_USD, type ExtraCount, type ExtraKind, type SceneBackground } from "@/lib/ai-costs";
+import {
+  DEFAULT_SCENE_BACKGROUND,
+  EXTRA_COUNTS,
+  estimateGenerationUsd,
+  formatUsd,
+  MAX_AI_PHOTOS,
+  TYPICAL_COST_USD,
+  type ExtraCount,
+  type ExtraKind,
+  type SceneBackground,
+} from "@/lib/ai-costs";
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
 import { NOTES_MAX_LENGTH as NOTES_MAX } from "@/server/ai/product-text-prompt";
 import type { DraftPart, DraftResult } from "@/server/ai/draft-service";
 import { ImageDropzone } from "../../_components/image-dropzone";
 
 export type ProductDraft = Extract<DraftResult, { ok: true }>;
+
+type ChosenPhoto = { id: string; file: File; url: string };
+
+/**
+ * Photo de RÉFÉRENCE réduite dans le navigateur (1536 px max, JPEG sur fond blanc) : envoi léger, l'IA n'a pas besoin
+ * de plus. Orientation de l'appareil photo respectée. Si le navigateur ne sait pas la lire (ex. HEIC), le fichier
+ * d'origine est envoyé tel quel (le serveur l'accepte ou explique pourquoi).
+ */
+async function shrinkReference(file: File): Promise<File> {
+  try {
+    const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, 1536 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.88));
+    return blob ? new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }) : file;
+  } catch {
+    return file;
+  }
+}
 
 const STEPS = ["Photo principale fond blanc (produit intact)", "2 montages (studio, table) avec le produit d'origine", "Nom et description"];
 
@@ -38,7 +76,8 @@ export function NewProductAi({
   onGenerated: (draft: ProductDraft) => void;
   onReset: () => void;
 }) {
-  const [file, setFile] = useState<{ file: File; url: string } | null>(null);
+  // Photos du même produit : la 1re est la photo principale (traitée), les suivantes des références.
+  const [photos, setPhotos] = useState<ChosenPhoto[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Photos supplémentaires : 2 montages gratuits par défaut ; les mises en scène IA (payantes) sont un choix explicite.
@@ -47,18 +86,32 @@ export function NewProductAi({
   const [sceneBackground, setSceneBackground] = useState<SceneBackground>(DEFAULT_SCENE_BACKGROUND);
   const [notes, setNotes] = useState("");
   const aiScenes = extraKind === "ai" && extraCount > 0;
-  const cost = estimateGenerationUsd({ extraCount, extraKind, openAiConfigured: configured });
+  const photoCount = Math.max(photos.length, 1);
+  const cost = estimateGenerationUsd({ extraCount, extraKind, openAiConfigured: configured, photoCount });
+  const scenePhotoCost = TYPICAL_COST_USD.aiScene + (photoCount - 1) * TYPICAL_COST_USD.aiScenePerExtraPhoto;
 
-  useEffect(() => () => {
-    if (file) URL.revokeObjectURL(file.url);
-  }, [file]);
+  // Aperçus locaux (blob:) libérés en quittant la page.
+  const latest = useRef(photos);
+  useEffect(() => {
+    latest.current = photos;
+  }, [photos]);
+  useEffect(() => () => latest.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+
+  const addPhoto = (file: File) =>
+    setPhotos((current) => (current.length >= MAX_AI_PHOTOS ? current : [...current, { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }]));
+  const removePhoto = (photo: ChosenPhoto) => {
+    URL.revokeObjectURL(photo.url);
+    setPhotos((current) => current.filter((p) => p.id !== photo.id));
+  };
+  const makeMain = (photo: ChosenPhoto) => setPhotos((current) => [photo, ...current.filter((p) => p.id !== photo.id)]);
 
   function generate() {
-    if (!file) return;
+    const [main, ...references] = photos;
+    if (!main) return;
     setError(null);
     onGenerating(true);
     const data = new FormData();
-    data.set("file", file.file);
+    data.set("file", main.file);
     data.set("name", hints.name);
     data.set("categoryId", hints.categoryId);
     data.set("extraCount", String(extraCount));
@@ -67,6 +120,7 @@ export function NewProductAi({
     data.set("notes", notes);
     startTransition(async () => {
       try {
+        for (const ref of await Promise.all(references.map((r) => shrinkReference(r.file)))) data.append("references", ref);
         const result = await generateProductDraftAction(data);
         if (result.ok) {
           onGenerated(result);
@@ -84,7 +138,8 @@ export function NewProductAi({
 
   function reset() {
     if (draft) void discardProductDraftAction(draft.draftId);
-    setFile(null);
+    photos.forEach((p) => URL.revokeObjectURL(p.url));
+    setPhotos([]);
     setError(null);
     onReset();
   }
@@ -113,7 +168,7 @@ export function NewProductAi({
             <div>
               <Button type="button" variant="outline" size="sm" onClick={reset} disabled={disabled}>
                 <RotateCcw className="size-4" aria-hidden />
-                Recommencer avec une autre photo
+                Recommencer avec d&apos;autres photos
               </Button>
             </div>
           </>
@@ -138,33 +193,86 @@ export function NewProductAi({
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-[12rem_1fr] sm:items-start">
-              {file ? (
-                <div className="relative aspect-square overflow-hidden rounded-lg border bg-muted/30">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:) */}
-                  <img src={file.url} alt="Photo du produit à traiter" className="absolute inset-0 size-full object-contain" />
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="secondary"
-                    onClick={() => setFile(null)}
-                    aria-label="Retirer la photo"
-                    className="absolute top-2 right-2 size-7 shadow-sm"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </Button>
-                </div>
-              ) : (
-                <ImageDropzone
-                  label="Photo du produit"
-                  hint="Une seule photo · produit bien visible"
-                  pending={false}
-                  disabled={disabled}
-                  onFile={(f) => setFile({ file: f, url: URL.createObjectURL(f) })}
-                  className="aspect-square w-full"
-                />
-              )}
+              <div className="grid content-start gap-2">
+                {photos.length === 0 ? (
+                  <ImageDropzone
+                    label="Photo du produit"
+                    hint="Face avant, produit bien visible"
+                    pending={false}
+                    disabled={disabled}
+                    onFile={addPhoto}
+                    className="aspect-square w-full"
+                  />
+                ) : (
+                  <ol className="grid grid-cols-2 gap-2" aria-label="Photos fournies à l'IA">
+                    {photos.map((photo, index) => (
+                      <li key={photo.id} className={index === 0 ? "col-span-2" : undefined}>
+                        <div className="relative aspect-square overflow-hidden rounded-lg border bg-muted/30">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:) */}
+                          <img
+                            src={photo.url}
+                            alt={index === 0 ? "Photo principale du produit" : `Photo de référence ${index + 1}`}
+                            className="absolute inset-0 size-full object-contain"
+                          />
+                          <span className="absolute bottom-1.5 left-1.5 rounded bg-background/90 px-1.5 py-0.5 text-[11px] font-medium shadow-sm">
+                            {index === 0 ? "1 · Principale" : `${index + 1} · Référence`}
+                          </span>
+                          <div className="absolute top-1.5 right-1.5 flex gap-1">
+                            {index > 0 && (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="secondary"
+                                onClick={() => makeMain(photo)}
+                                disabled={disabled}
+                                aria-label={`Utiliser la photo ${index + 1} comme photo principale`}
+                                title="Utiliser comme photo principale"
+                                className="size-7 shadow-sm"
+                              >
+                                <Star className="size-3.5" aria-hidden />
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="secondary"
+                              onClick={() => removePhoto(photo)}
+                              disabled={disabled}
+                              aria-label={`Retirer la photo ${index + 1}`}
+                              title="Retirer"
+                              className="size-7 shadow-sm"
+                            >
+                              <X className="size-4" aria-hidden />
+                            </Button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                    {photos.length < MAX_AI_PHOTOS && (
+                      <li>
+                        <ImageDropzone
+                          label="Ajouter"
+                          hint="Dos, étiquette, détail"
+                          pending={false}
+                          disabled={disabled}
+                          onFile={addPhoto}
+                          className="aspect-square w-full p-2"
+                        />
+                      </li>
+                    )}
+                  </ol>
+                )}
+                <p className="text-xs text-muted-foreground">
+                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re est traitée (fond blanc, photos) ; les autres aident
+                  l&apos;IA à lire la marque, l&apos;étiquette et les détails, sans être publiées.
+                </p>
+              </div>
               <div className="grid gap-3 text-sm">
-                <p>À partir d&apos;une seule photo, en un clic : photo principale sur fond blanc (<strong>produit strictement identique</strong>), photos supplémentaires au choix, nom et description (sans prix, sans caractéristique inventée).</p>
+                <p>
+                  À partir de vos photos, en un clic : photo principale sur fond blanc (<strong>produit strictement identique</strong>), photos
+                  supplémentaires au choix, nom, description (sans prix, sans caractéristique inventée) et catégorie choisie en comparant
+                  avec les produits déjà rangés dans votre catalogue.
+                </p>
 
                 <fieldset className="grid gap-2" disabled={disabled}>
                   <legend className="mb-1 font-medium">Photos supplémentaires</legend>
@@ -185,7 +293,11 @@ export function NewProductAi({
                     <div className="grid gap-1.5">
                       {([
                         ["montage", "Montages avec le produit d'origine", "Studio, table en bois. Produit identique au pixel près. Gratuit."],
-                        ["ai", "Photos générées par l'IA", `Redessinées par OpenAI (à vérifier), ${formatUsd(TYPICAL_COST_USD.aiScene)} par photo, environ une minute.`],
+                        [
+                          "ai",
+                          "Photos générées par l'IA",
+                          `Redessinées par OpenAI (à vérifier), ${formatUsd(scenePhotoCost)} par photo${photoCount > 1 ? ` (${photoCount} photos de référence envoyées)` : ""}, environ une minute.`,
+                        ],
                       ] as const).map(([kind, label, hint]) => (
                         <label
                           key={kind}
@@ -257,7 +369,8 @@ export function NewProductAi({
 
                 <p className="text-sm" aria-live="polite">
                   Coût estimé de cette génération : <strong>{formatUsd(cost)}</strong>
-                  {aiScenes && <span className="text-muted-foreground"> (dont {extraCount} × {formatUsd(TYPICAL_COST_USD.aiScene).replace("≈ ", "")} de photos IA)</span>}
+                  {aiScenes && <span className="text-muted-foreground"> (dont {extraCount} × {formatUsd(scenePhotoCost).replace("≈ ", "")} de photos IA)</span>}
+                  {configured && photoCount > 1 && <span className="text-muted-foreground"> · {photoCount} photos lues par l&apos;IA</span>}
                 </p>
                 {!configured && (
                   <p className="flex items-start gap-1.5 text-amber-800">
@@ -273,7 +386,7 @@ export function NewProductAi({
                   </p>
                 )}
                 <div>
-                  <Button type="button" onClick={generate} disabled={!file || disabled}>
+                  <Button type="button" onClick={generate} disabled={photos.length === 0 || disabled}>
                     <Sparkles className="size-4" aria-hidden />
                     Générer avec l&apos;IA
                   </Button>

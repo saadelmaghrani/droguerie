@@ -104,6 +104,36 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
   }
 }
 
+/**
+ * Photo de RÉFÉRENCE pour l'IA (dos, étiquette, détail du même produit) : mêmes vérifications qu'un envoi (vrai format,
+ * taille, pixels), redressée selon l'EXIF, réduite, sans métadonnées — en MÉMOIRE seulement (jamais écrite sur le
+ * disque : rien à nettoyer si la génération est abandonnée). `png` : 1536 px max (images IA) ; `webp` : 800 px (texte).
+ */
+export async function readReferenceImage(file: File): Promise<{ ok: true; png: Buffer; webp: Buffer } | { ok: false; error: string }> {
+  const input = Buffer.from(await file.arrayBuffer());
+  let metadata: Metadata;
+  try {
+    metadata = await sharp(input, { limitInputPixels: false }).metadata();
+  } catch {
+    return { ok: false, error: "Ce fichier n'est pas une image lisible." };
+  }
+  if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) return { ok: false, error: "Format non accepté. Utilisez une photo JPEG, PNG ou WebP." };
+  if (metadata.width * metadata.height > MAX_INPUT_PIXELS) return { ok: false, error: "Image trop grande (plus de 50 millions de pixels)." };
+  if (!metadata.width || !metadata.height || metadata.width < 200 || metadata.height < 200) return { ok: false, error: "Image trop petite (200 × 200 pixels minimum)." };
+  try {
+    const oriented = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+      .autoOrient()
+      .resize({ width: 1536, height: 1536, fit: "inside", withoutEnlargement: true })
+      .png()
+      .toBuffer();
+    const webp = await sharp(oriented).resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
+    return { ok: true, png: oriented, webp };
+  } catch {
+    const isHeic = metadata.format === "heif" && metadata.compression === "hevc";
+    return { ok: false, error: isHeic ? "Format HEIC (iPhone) non pris en charge : envoyez la photo en JPEG." : "Impossible de lire cette photo." };
+  }
+}
+
 export async function deleteImageFiles(key: string, preset: ImagePreset): Promise<void> {
   await localStorage.removeVariants(key, variantSuffixes(preset));
 }

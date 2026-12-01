@@ -19,11 +19,12 @@ import {
 } from "./product-text-prompt";
 
 /**
- * Appel OpenAI : photo (WebP) + indices + liste des catégories existantes → nom, description et catégorie
- * vérifiés. Lève AiError en cas d'échec. Ne crée RIEN en base (la catégorie nouvelle est créée à l'enregistrement).
+ * Appel OpenAI : photos (WebP ; la 1re = principale, les autres = références du même produit) + indices + liste des
+ * catégories existantes avec exemples de produits → nom, description et catégorie vérifiés. Lève AiError en cas
+ * d'échec. Ne crée RIEN en base (la catégorie nouvelle est créée à l'enregistrement).
  */
 export async function generateProductText(
-  photoWebp: Buffer,
+  photosWebp: readonly Buffer[],
   hints: ProductTextHints,
   categories: readonly CategoryOption[] = [],
 ): Promise<{ suggestion: ProductTextSuggestion; model: string; inputTokens: number; outputTokens: number }> {
@@ -35,8 +36,12 @@ export async function generateProductText(
       {
         role: "user",
         content: [
-          { type: "input_text", text: buildProductTextPrompt(hints, true, categories) },
-          { type: "input_image", image_url: `data:image/webp;base64,${photoWebp.toString("base64")}`, detail: "auto" },
+          { type: "input_text", text: buildProductTextPrompt(hints, photosWebp.length, categories) },
+          ...photosWebp.map((photo) => ({
+            type: "input_image" as const,
+            image_url: `data:image/webp;base64,${photo.toString("base64")}`,
+            detail: "auto" as const,
+          })),
         ],
       },
     ],

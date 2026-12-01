@@ -254,7 +254,17 @@ export function ProductForm({
                 setDraft(result);
                 setDraftSelection(defaultDraftSelection(result));
                 if (result.text.ok) {
-                  const { name, description, category: suggested } = result.text.value;
+                  const { name, description } = result.text.value;
+                  // Catégorie : seulement une catégorie présente dans la liste du formulaire (créée ou supprimée
+                  // entre-temps → ignorée, choix manuel) ; idem pour la catégorie large proposée en alternative.
+                  const known = (id: string) => categories.some((c) => c.id === id);
+                  const raw = result.text.value.category;
+                  const suggested: CategorySuggestion | null =
+                    raw?.kind === "existing"
+                      ? known(raw.id) ? raw : null
+                      : raw?.kind === "new"
+                        ? { ...raw, alternative: raw.alternative && known(raw.alternative.id) ? raw.alternative : null }
+                        : null;
                   setValues((v) => ({ ...v, name, description, slug: slugEdited ? v.slug : slugify(name) }));
                   // Catégorie : appliquée seulement si l'admin n'en a pas déjà choisi une (son choix prime).
                   if (suggested && !values.categoryId) {

@@ -6,8 +6,17 @@ import { prisma } from "@/lib/prisma";
 import { aiMonthlyBudgetUsd } from "./client";
 import { AiError } from "./errors";
 
-/** Coûts estimés AVANT l'appel (prudents), pour ne pas dépasser le plafond. */
-export const ESTIMATED_COST_USD = { text: 0.005, scene: 0.06 } as const;
+/** Coûts estimés AVANT l'appel (prudents), pour ne pas dépasser le plafond. `perExtraPhoto` : par photo de référence. */
+export const ESTIMATED_COST_USD = { text: 0.005, textPerExtraPhoto: 0.001, scene: 0.06, scenePerExtraPhoto: 0.015 } as const;
+
+/** Dépense prévue (prudente) d'une génération : texte + mises en scène, photos de référence comprises. */
+export function plannedCostUsd(sceneCount: number, extraPhotos: number): number {
+  return (
+    ESTIMATED_COST_USD.text +
+    extraPhotos * ESTIMATED_COST_USD.textPerExtraPhoto +
+    sceneCount * (ESTIMATED_COST_USD.scene + extraPhotos * ESTIMATED_COST_USD.scenePerExtraPhoto)
+  );
+}
 
 export async function monthSpentUsd(): Promise<number> {
   const monthStart = new Date();

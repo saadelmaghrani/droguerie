@@ -30,10 +30,12 @@ const nextConfig: NextConfig = {
     // Coût : premier affichage de chaque page un peu plus lent après un redémarrage. Sans effet sur le build.
     turbopackFileSystemCacheForDev: false,
     serverActions: {
-      // Envoi de photos : 8 Mo par fichier (src/lib/media.ts) + enveloppe de la requête.
-      // Le proxy (/admin) garde au plus 10 Mo en mémoire (proxyClientMaxBodySize par défaut).
-      bodySizeLimit: "9mb",
+      // Envoi de photos : 8 Mo par fichier (src/lib/media.ts) + enveloppe de la requête. « Générer avec l'IA » :
+      // photo principale (8 Mo max) + jusqu'à 3 photos de référence réduites dans le navigateur (≈ 0,5 Mo chacune).
+      bodySizeLimit: "12mb",
     },
+    // Le proxy (/admin) garde le corps des requêtes en mémoire : même limite que ci-dessus (10 Mo par défaut).
+    proxyClientMaxBodySize: "12mb",
   },
   turbopack: {
     rules: {

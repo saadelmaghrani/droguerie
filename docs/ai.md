@@ -10,21 +10,28 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 
 ## Parcours (option B « hybride économique »)
 
-1. L'admin choisit **une photo** du produit, puis règle avant de cliquer sur **Générer avec l'IA** :
+1. L'admin choisit **1 à 4 photos du même produit** (`MAX_AI_PHOTOS`) : la **1re** (« Principale », changeable
+   avec ★) est celle qui est traitée (fond blanc, montages, images IA) et enregistrée ; les **suivantes**
+   (« Référence » : dos, étiquette, détail) servent seulement à l'IA pour lire la marque, les inscriptions et les
+   détails. Elles sont réduites dans le navigateur (1536 px, JPEG), revérifiées par le serveur
+   (`readReferenceImage` : vrai format, pixels, EXIF) et **jamais écrites sur le disque ni publiées**. Puis il règle
+   avant de cliquer sur **Générer avec l'IA** :
    - **Photos supplémentaires** : Aucune / 1 / 2 (défaut : 2) ;
    - **type** : montages avec le produit d'origine (gratuits, défaut) ou mises en scène IA réalistes (payantes) ;
    - **Notes pour l'IA** (facultatif, 500 caractères) : matière, marque, taille, usage, argument clé… Elles sont
      ajoutées à la consigne du texte, entre délimiteurs, comme **faits fiables à utiliser en priorité** ; l'IA a
      pour consigne de les traiter comme des informations, jamais comme des ordres (pas de prix, etc.).
-   - **Coût estimé** affiché en direct (`src/lib/ai-costs.ts`, testé) : ≈ 0,001 $ (texte) + ≈ 0,05 $ par photo générée par l'IA.
+   - **Coût estimé** affiché en direct (`src/lib/ai-costs.ts`, testé) : ≈ 0,001 $ (texte) + ≈ 0,05 $ par photo générée par l'IA ;
+     chaque photo de référence ajoute ≈ 0,0002 $ au texte et ≈ 0,01 $ à **chaque** image IA (jetons d'image en
+     entrée). Le plafond du site utilise des estimations plus prudentes (`plannedCostUsd`, `budget.ts`).
 2. Le serveur enregistre la photo, la **détoure une seule fois**, puis prépare en parallèle :
 
 | Résultat | Technique | Fidélité | Coût |
 |---|---|---|---|
 | Photo principale **fond blanc** | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
 | **2 montages** : « studio dégradé avec reflet », « table en bois clair » | Même produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
-| **Nom + description** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs | Texte à relire | ≈ 0,001 $ |
-| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », même face visible ; image 1 = **produit entier** centré, image 2 = **gros plan** sur la zone visible (consigne propre : `DETAIL_FRAMING` + `PAIR_RULE`) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
+| **Nom + description + catégorie** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs ; **toutes les photos** jointes, annoncées comme le MÊME produit (combinées, rien d'inventé) | Texte à relire | ≈ 0,001 $ |
+| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », même face visible ; image 1 = **produit entier** centré, image 2 = **gros plan** sur la zone visible (consigne propre : `DETAIL_FRAMING` + `PAIR_RULE`). Avec des références : envoyées APRÈS la photo principale + consigne `REFERENCE_RULE` (reproduire la face de la 1re photo, références seulement pour copier les détails exacts, jamais montrer une autre face) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
    Sans clé OpenAI : photos (fond blanc + montages) seulement.
@@ -99,8 +106,13 @@ Modèle de détourage : `npm run ai:model` une fois par machine **et sur le serv
 
 ## Catégorie automatique
 
-Lors de l'analyse de la photo (« Générer avec l'IA »), l'IA reçoit la **liste complète** des catégories
-(codes C1, C2…, masquées comprises) et applique la première règle qui s'applique :
+Lors de l'analyse des photos (« Générer avec l'IA »), l'IA reçoit la **liste complète** des catégories
+(codes C1, C2…, masquées comprises), chacune avec **le nombre de produits et jusqu'à 6 exemples de produits déjà
+rangés dedans** (publiés d'abord, puis les plus récents ; noms nettoyés et raccourcis — `withCategoryExamples`,
+`product-text-prompt.ts`, testé), par ex. « C2 : Peinture (7 produits) — ex. : « Rouleau anti-goutte 180 mm », … ».
+Consigne : comparer le nouveau produit à ces exemples (même famille, même usage, même rayon) — c'est ainsi que le
+magasin range son catalogue ; les noms d'exemples sont des données, pas des instructions. Puis l'IA applique la
+première règle qui s'applique :
 1. une catégorie existante est **dédiée** à la famille du produit (synonymes compris) → `category_ref` ;
 2. seule une catégorie **large** pourrait l'accueillir (« Quincaillerie », « Outillage »…) ET le produit appartient
    à une **famille distincte et utile** au catalogue (vis → « Visserie », cadenas → « Cadenas et serrures ») →
@@ -120,6 +132,8 @@ Formulaire « Nouveau produit » :
 - nouvelle → option « Nom (nouvelle) » sélectionnée, mention « Nouvelle catégorie proposée par l'IA… créée
   automatiquement à l'enregistrement » et, pour une famille spécifique, bouton « Classer plutôt dans « Quincaillerie » » ;
 - une catégorie déjà choisie par l'admin avant la génération n'est jamais remplacée ;
+- seul un **code existant** est accepté (`resolveCategory` → id de la base), et la catégorie n'est appliquée que si
+  elle figure dans la liste du formulaire (supprimée entre-temps → ignorée, choix manuel) ; idem pour l'alternative ;
 - modifiable avant (menu) et après l'enregistrement (fiche).
 
 Création : à « Créer le produit », dans la **même transaction** que le produit (`findOrCreateCategory`,

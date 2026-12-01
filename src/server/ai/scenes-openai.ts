@@ -90,8 +90,21 @@ ${PAIR_RULE}
 ${STRICT_RULES}`,
 ] as const;
 
-export function scenePrompt(index: 0 | 1, background: SceneBackground, singleItem = true): string {
-  return `${(background === "scene" ? SCENE_PROMPTS : WHITE_PROMPTS)[index]}\n${singleItem ? SINGLE_ITEM_RULE : PACK_RULE}`;
+/**
+ * Photos de référence (dos, étiquette, détail) jointes APRÈS la photo principale : elles servent uniquement à lire
+ * les détails exacts. L'image produite montre toujours la face visible sur la 1re photo, rien d'autre.
+ */
+export const REFERENCE_RULE = `REFERENCE PHOTOS: the FIRST input image is the product photo to reproduce — use its visible side and
+viewpoint. The other input images are extra reference photos of the SAME product (other sides, back label, close-ups), given ONLY so
+you can copy its real details exactly (brand, logo, printed text, colours, materials, shape). Never show a side that is visible only
+in a reference photo, never merge several views into one, never add anything that does not appear on the product in these photos.`;
+
+export function scenePrompt(index: 0 | 1, background: SceneBackground, singleItem = true, referenceCount = 0): string {
+  return [
+    (background === "scene" ? SCENE_PROMPTS : WHITE_PROMPTS)[index],
+    singleItem ? SINGLE_ITEM_RULE : PACK_RULE,
+    ...(referenceCount > 0 ? [REFERENCE_RULE] : []),
+  ].join("\n");
 }
 
 /**
@@ -179,15 +192,20 @@ export async function sceneFromOpenAi(
   background: SceneBackground = "white",
   /** false : lot / pack (tous les articles gardés). */
   singleItem = true,
+  /** Photos de référence du même produit (PNG déjà redressés, ≤ 1536 px), envoyées après la photo principale. */
+  references: readonly Buffer[] = [],
 ): Promise<{ png: Buffer; model: string; inputTokens: number; outputTokens: number }> {
   const model = aiImageModel();
   const client = await openai(); // lève not_configured si aucune clé (admin ou .env)
   const input = await sharp(original).autoOrient().resize(1536, 1536, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
+  const main = await toFile(input, "produit.png", { type: "image/png" });
+  const refs = await Promise.all(references.map((png, i) => toFile(png, `reference-${i + 2}.png`, { type: "image/png" })));
   const response = await client.images.edit(
     {
       model,
-      image: await toFile(input, "produit.png", { type: "image/png" }),
-      prompt: scenePrompt(index, background, singleItem),
+      // Photo principale EN PREMIER (c'est elle qui est reproduite), puis les références.
+      image: refs.length ? [main, ...refs] : main,
+      prompt: scenePrompt(index, background, singleItem, refs.length),
       size: "1024x1024",
       quality: "medium", // ≈ 4 fois moins cher que « high », suffisant pour une vignette catalogue
       background: "opaque",
