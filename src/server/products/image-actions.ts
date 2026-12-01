@@ -18,6 +18,7 @@ import {
   moveImage,
   replaceProductImage,
   restoreOriginalImage,
+  rotateImage,
   type ImageServiceResult,
 } from "./images-service";
 
@@ -110,4 +111,9 @@ export async function restoreOriginalProductImage(imageId: string): Promise<Imag
     invalidateCatalogue();
   }
   return result;
+}
+
+/** Rotation de 90° (« right » : sens horaire, « left » : sens anti-horaire), enregistrée sur les fichiers. */
+export async function rotateProductImage(imageId: string, direction: "left" | "right"): Promise<ImageServiceResult> {
+  return run(imageId, (id) => (direction === "left" || direction === "right" ? rotateImage(id, direction) : Promise.resolve(INVALID)));
 }

@@ -355,7 +355,7 @@ export function ProductForm({
                 </p>
               )}
               {product ? (
-                <ProductImages productId={product.id} productName={product.name} images={product.images} demo={demo} />
+                <ProductImages productId={product.id} productName={product.name} productSlug={product.slug} images={product.images} demo={demo} />
               ) : (
                 draft ? (
                   <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />

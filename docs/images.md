@@ -69,6 +69,22 @@ détourage, aucun fond blanc, aucune IA (`image-actions.ts` → `processImage`).
 principale (« Définir comme principale », flèches, remplacer, supprimer). Le fond blanc et l'IA restent
 disponibles uniquement via la carte « Générer avec l'IA » de la page « Nouveau produit ».
 
+### Rotation, aperçu en grand, téléchargement (photo enregistrée)
+
+- **Pivoter à gauche / à droite (90°)** : la rotation est appliquée aux FICHIERS (`rotateStoredImage` →
+  `renderRotatedVariants`, `src/server/media/images.ts`, testé) : la version conservée la plus grande (`-orig`,
+  2400 px) est pivotée une fois, puis toutes les tailles (320 / 800 / 1600 / orig) sont régénérées en WebP, sans
+  métadonnées, sous une **nouvelle clé** (les fichiers `/media` sont en cache « immutable ») ; anciens fichiers
+  supprimés, largeur / hauteur inversées en base. Le site public affiche donc la photo droite.
+- **Cohérence avec « Revenir à la photo d.origine »** : si une photo d.origine est conservée
+  (`original_storage_key`, fond blanc automatique), elle est pivotée en même temps — le retour à l.origine rend
+  une photo dans le même sens. Mise à jour seulement si la photo n.a pas changé entre-temps (double clic, autre
+  onglet) ; sinon les nouveaux fichiers sont supprimés et un message invite à réessayer.
+- **Aperçu en grand** : clic sur la photo (jamais de remplacement involontaire) ou bouton loupe → fenêtre avec la
+  version 2400 px, dimensions d.origine, fermeture par × ou Échap.
+- **Télécharger** : lien direct vers la version 2400 px, nommé `<slug-du-produit>-<n° de photo>.webp`
+  (`productImageFileName`, `src/lib/media.ts`, testé).
+
 ## Photo « studio » (fond blanc) — import de démonstration et carte IA
 
 Le script `import:demo` passe par `processProductPhoto` (`src/server/products/studio-photo.ts`) ; la carte

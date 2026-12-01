@@ -29,3 +29,19 @@ export function mediaUrl(key: string, width: number | "orig"): string {
 export function mediaSrcSet(key: string, preset: ImagePreset): string {
   return IMAGE_PRESETS[preset].widths.map((w) => `${mediaUrl(key, w)} ${w}w`).join(", ");
 }
+
+/**
+ * Nom du fichier téléchargé depuis l'admin : « <slug-du-produit>-<n° de la photo>.webp »
+ * (slug nettoyé ; « photo » s'il est vide ou inutilisable).
+ */
+export function productImageFileName(slug: string, position: number): string {
+  const base = slug
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80)
+    .replace(/-+$/, "");
+  return `${base || "photo"}-${position + 1}.webp`;
+}

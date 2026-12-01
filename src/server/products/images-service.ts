@@ -5,7 +5,7 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import sharp from "sharp";
-import { deleteImageFiles, type ProcessedImage } from "@/server/media/images";
+import { deleteImageFiles, rotateStoredImage, type ProcessedImage, type RotationDegrees } from "@/server/media/images";
 import { localStorage } from "@/server/media/storage";
 
 export const MAX_PRODUCT_IMAGES = 3;
@@ -188,4 +188,36 @@ export async function restoreOriginalImage(imageId: string): Promise<ImageServic
   });
   await deleteImageFiles(image.storageKey, "product");
   return { ok: true, message: "Photo d'origine rétablie." };
+}
+
+/**
+ * Pivote une photo de 90° (horaire / anti-horaire). Les fichiers sont réécrits sous une nouvelle clé (cache
+ * navigateur « immutable »). La photo d'origine conservée (fond blanc automatique) est pivotée elle aussi :
+ * « Revenir à la photo d'origine » rend donc une photo dans le même sens.
+ */
+export async function rotateImage(imageId: string, direction: "left" | "right"): Promise<ImageServiceResult> {
+  const image = await prisma.productImage.findUnique({ where: { id: imageId } });
+  if (!image) return NOT_FOUND;
+  const degrees: RotationDegrees = direction === "right" ? 90 : -90;
+  const rotated = await rotateStoredImage(image.storageKey, "product", degrees, image.productId);
+  if (!rotated.ok) return { ok: false, message: rotated.error };
+  let original: ProcessedImage | null = null;
+  if (image.originalStorageKey) {
+    const result = await rotateStoredImage(image.originalStorageKey, "product", degrees, image.productId);
+    if (!result.ok) {
+      await deleteImageFiles(rotated.image.key, "product");
+      return { ok: false, message: result.error };
+    }
+    original = result.image;
+  }
+  // Mise à jour seulement si la photo n'a pas changé entre-temps (double clic, autre onglet).
+  const { count } = await prisma.productImage.updateMany({
+    where: { id: imageId, storageKey: image.storageKey, originalStorageKey: image.originalStorageKey },
+    // Largeur / hauteur d'origine inversées : ratio exact conservé (pas celui de la copie réduite).
+    data: { storageKey: rotated.image.key, originalStorageKey: original?.key ?? null, width: image.height, height: image.width },
+  });
+  const obsolete = count === 1 ? [image.storageKey, image.originalStorageKey] : [rotated.image.key, original?.key];
+  await Promise.all(obsolete.filter((k): k is string => Boolean(k)).map((k) => deleteImageFiles(k, "product")));
+  if (count !== 1) return { ok: false, message: "La photo a été modifiée entre-temps. Réessayez." };
+  return { ok: true, message: direction === "right" ? "Photo pivotée vers la droite." : "Photo pivotée vers la gauche." };
 }

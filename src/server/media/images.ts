@@ -104,3 +104,58 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
 export async function deleteImageFiles(key: string, preset: ImagePreset): Promise<void> {
   await localStorage.removeVariants(key, variantSuffixes(preset));
 }
+
+/** Rotation d'une image déjà enregistrée : 90 (horaire), -90 (anti-horaire) ou 180 degrés. */
+export type RotationDegrees = 90 | -90 | 180;
+
+/**
+ * Toutes les tailles d'une image pivotée, encodées comme à l'envoi (WebP, aucune métadonnée en sortie).
+ * Logique sans stockage (testée par images.test.ts) : le fichier source est la plus grande version conservée.
+ */
+export async function renderRotatedVariants(
+  source: Buffer,
+  degrees: RotationDegrees,
+  preset: ImagePreset,
+): Promise<{ variants: { suffix: string; data: Buffer }[]; width: number; height: number }> {
+  const { widths, keepOriginal } = IMAGE_PRESETS[preset];
+  // Rotation faite UNE fois (sans perte de netteté supplémentaire), puis chaque taille est réduite depuis ce résultat.
+  const rotated = await sharp(source, { limitInputPixels: MAX_INPUT_PIXELS }).rotate(degrees).toBuffer({ resolveWithObject: true });
+  const targets = [
+    ...widths.map((w) => ({ suffix: String(w), width: w, quality: 80 })),
+    ...(keepOriginal ? [{ suffix: "orig", width: 2400, quality: 90 }] : []),
+  ];
+  const variants = await Promise.all(
+    targets.map(async (t) => ({
+      suffix: t.suffix,
+      data: await sharp(rotated.data, { limitInputPixels: MAX_INPUT_PIXELS })
+        .resize({ width: t.width, height: t.width, fit: "inside", withoutEnlargement: true })
+        .webp({ quality: t.quality, effort: 4 })
+        .toBuffer(),
+    })),
+  );
+  return { variants, width: rotated.info.width, height: rotated.info.height };
+}
+
+/**
+ * Pivote une image enregistrée : nouvelle clé (les fichiers /media sont mis en cache « immutable »),
+ * l'ancienne reste intacte (à supprimer par l'appelant une fois la base à jour).
+ */
+export async function rotateStoredImage(key: string, preset: ImagePreset, degrees: RotationDegrees, subfolder?: string): Promise<ImageResult> {
+  const { widths, keepOriginal } = IMAGE_PRESETS[preset];
+  const source = await localStorage.read(`${key}-${keepOriginal ? "orig" : widths[widths.length - 1]}.webp`);
+  if (!source) return { ok: false, error: "Fichier de la photo introuvable sur le serveur." };
+  const newImageKey = newKey(preset, subfolder);
+  const written: string[] = [];
+  try {
+    const { variants, width, height } = await renderRotatedVariants(source, degrees, preset);
+    for (const v of variants) {
+      await localStorage.write(`${newImageKey}-${v.suffix}.webp`, v.data);
+      written.push(v.suffix);
+    }
+    return { ok: true, image: { key: newImageKey, width, height } };
+  } catch (error) {
+    await localStorage.removeVariants(newImageKey, written);
+    console.error("[images] rotation impossible :", error);
+    return { ok: false, error: "Impossible de faire pivoter cette photo. Réessayez." };
+  }
+}
