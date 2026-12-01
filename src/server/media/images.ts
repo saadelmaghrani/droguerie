@@ -5,6 +5,7 @@ import "server-only";
 import { randomBytes } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
 import { IMAGE_PRESETS, MAX_UPLOAD_BYTES, type ImagePreset } from "@/lib/media";
+import { rotatedSize, sharpAngle, type QuarterTurn } from "@/lib/image-rotation";
 import { localStorage } from "./storage";
 
 /** Formats acceptés, d'après le contenu réel du fichier (pas son extension). SVG refusé (peut contenir du script). */
@@ -37,7 +38,8 @@ export function variantSuffixes(preset: ImagePreset): string[] {
   return [...widths.map(String), ...(keepOriginal ? ["orig"] : [])];
 }
 
-export async function processImage(file: File, preset: ImagePreset, subfolder?: string): Promise<ImageResult> {
+/** `rotation` : quart de tour choisi dans le formulaire avant l'enregistrement (appliqué après le redressement EXIF). */
+export async function processImage(file: File, preset: ImagePreset, subfolder?: string, rotation: QuarterTurn = 0): Promise<ImageResult> {
   const input = Buffer.from(await file.arrayBuffer());
 
   let metadata: Metadata;
@@ -68,7 +70,7 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     // (ni EXIF, ni position GPS).
     const base = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false });
     // Dimensions APRÈS redressement (une photo portrait prise en paysage inverse largeur/hauteur).
-    const { width, height } = metadata.autoOrient;
+    const { width, height } = rotatedSize(metadata.autoOrient.width, metadata.autoOrient.height, rotation);
 
     const targets: { suffix: string; width: number; quality: number }[] = [
       ...widths.map((w) => ({ suffix: String(w), width: w, quality: 80 })),
@@ -76,6 +78,7 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     ];
     for (const target of targets) {
       const oriented = base.clone().autoOrient();
+      if (rotation) oriented.rotate(sharpAngle(rotation));
       // Logo : marges unies retirées (sinon il paraît minuscule dans l'en-tête).
       if (preset === "logo") oriented.trim({ threshold: 20 });
       const data = await oriented

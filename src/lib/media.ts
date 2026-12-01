@@ -31,10 +31,11 @@ export function mediaSrcSet(key: string, preset: ImagePreset): string {
 }
 
 /**
- * Nom du fichier téléchargé depuis l'admin : « <slug-du-produit>-<n° de la photo>.webp »
+ * Nom du fichier téléchargé depuis l'admin : « <slug-du-produit>-<n° de la photo>.webp » (ou l'extension du
+ * fichier choisi, pour une photo pas encore enregistrée)
  * (slug nettoyé ; « photo » s'il est vide ou inutilisable).
  */
-export function productImageFileName(slug: string, position: number): string {
+export function productImageFileName(slug: string, position: number, extension = "webp"): string {
   const base = slug
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
@@ -43,5 +44,5 @@ export function productImageFileName(slug: string, position: number): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 80)
     .replace(/-+$/, "");
-  return `${base || "photo"}-${position + 1}.webp`;
+  return `${base || "photo"}-${position + 1}.${extension}`;
 }

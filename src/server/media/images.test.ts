@@ -1,6 +1,17 @@
+import { readFileSync, rmSync } from "node:fs";
+import path from "node:path";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
-import { renderRotatedVariants } from "./images";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
+// Dossier de stockage temporaire (lu par storage.ts à l'import) : les tests n'écrivent jamais dans storage/.
+const UPLOADS = await vi.hoisted(async () => {
+  const [fs, os, nodePath] = await Promise.all([import("node:fs"), import("node:os"), import("node:path")]);
+  const dir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "img-test-"));
+  process.env.UPLOAD_DIR = dir;
+  return dir;
+});
+import { processImage, renderRotatedVariants } from "./images";
+afterAll(() => rmSync(UPLOADS, { recursive: true, force: true }));
 
 // Image 600 × 300 : moitié gauche rouge, moitié droite bleue (pour vérifier le sens de rotation), avec EXIF.
 async function landscape(): Promise<Buffer> {
@@ -47,5 +58,22 @@ describe("rotation d'une photo enregistrée", () => {
     const meta = await sharp(data).metadata();
     expect([meta.width, meta.height]).toEqual([600, 300]);
     expect(isRed(await pixel(data, 100, 150))).toBe(true);
+  });
+});
+
+describe("envoi d'une photo avec la rotation choisie dans le formulaire de création", () => {
+  const jpeg = async () => new File([new Uint8Array(await sharp(await landscape()).jpeg().toBuffer())], "a.jpg", { type: "image/jpeg" });
+  it("rotation 90° : fichiers en portrait, dimensions inversées, gauche en haut", async () => {
+    const result = await processImage(await jpeg(), "product", "00000000-0000-4000-8000-000000000000", 90);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect([result.image.width, result.image.height]).toEqual([300, 600]);
+    const orig = readFileSync(path.join(UPLOADS, `${result.image.key}-orig.webp`));
+    expect([(await sharp(orig).metadata()).width, (await sharp(orig).metadata()).height]).toEqual([300, 600]);
+    expect(isRed(await pixel(orig, 150, 100))).toBe(true);
+  });
+  it("sans rotation : photo telle qu'envoyée", async () => {
+    const result = await processImage(await jpeg(), "product", "00000000-0000-4000-8000-000000000000");
+    expect(result.ok && [result.image.width, result.image.height]).toEqual([600, 300]);
   });
 });

@@ -1,8 +1,9 @@
 "use client";
 
 // Les 3 emplacements photo d'un produit : 1 = principale, 2 et 3 = secondaires.
-// Par photo : aperçu en grand (clic sur la photo ou loupe), rotation 90° enregistrée sur le fichier, téléchargement,
-// ordre, remplacement, suppression.
+// Par photo : aperçu en grand (clic sur la photo ou loupe), téléchargement, ordre, remplacement, suppression
+// (appliqués tout de suite) et rotation 90° EN ATTENTE : aperçu immédiat, fichiers pivotés seulement quand le
+// produit est enregistré (product-form.tsx → saveProduct). Quitter sans enregistrer ne change rien.
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -18,18 +19,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { QuarterTurn } from "@/lib/image-rotation";
 import { mediaUrl, productImageFileName } from "@/lib/media";
 import {
   moveProductImage,
   removeProductImage,
   replaceProductImageFile,
   restoreOriginalProductImage,
-  rotateProductImage,
   setPrimaryProductImage,
   uploadProductImage,
 } from "@/server/products/image-actions";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
+import { downloadImage, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
 export type ProductImage = {
   id: string;
@@ -50,6 +51,8 @@ export function ProductImages({
   productName,
   productSlug,
   images,
+  rotations,
+  onRotate,
   demo = false,
 }: {
   productId: string;
@@ -57,6 +60,9 @@ export function ProductImages({
   /** Slug enregistré : nom des fichiers téléchargés (« <slug>-1.webp »). */
   productSlug: string;
   images: ProductImage[];
+  /** Rotations en attente, par clé de stockage (état du formulaire, appliquées à l'enregistrement). */
+  rotations: Record<string, QuarterTurn>;
+  onRotate: (storageKey: string, direction: "left" | "right") => void;
   /** Mode présentation client : aucune mention de l'IA (badges, « Revenir à la photo d'origine »). */
   demo?: boolean;
 }) {
@@ -109,7 +115,8 @@ export function ProductImages({
                   onReplace={(file) => run(image.id, () => replaceProductImageFile(image.id, withFile(file)))}
                   onPrimary={() => run(image.id, () => setPrimaryProductImage(image.id))}
                   onMove={(direction) => run(image.id, () => moveProductImage(image.id, direction))}
-                  onRotate={(direction) => run(image.id, () => rotateProductImage(image.id, direction))}
+                  rotation={rotations[image.storageKey] ?? 0}
+                  onRotate={(direction) => onRotate(image.storageKey, direction)}
                   onPreview={() => setPreview(image)}
                   onDelete={() => setToDelete(image)}
                   onRestore={demo ? undefined : () => run(image.id, () => restoreOriginalProductImage(image.id))}
@@ -135,15 +142,27 @@ export function ProductImages({
       <p className="text-xs text-muted-foreground">
         Jusqu&apos;à 3 photos, enregistrées telles que vous les envoyez. La photo principale (la première) est affichée dans le
         catalogue : utilisez « Définir comme principale », les flèches pour changer l&apos;ordre, ou remplacez / supprimez une
-        photo. Cliquez sur une photo pour la voir en grand ; les boutons de rotation la redressent sur le site. Les
-        métadonnées (dont la position GPS) sont retirées à l&apos;envoi.
+        photo. Cliquez sur une photo pour la voir en grand. Une rotation est d&apos;abord montrée en aperçu, puis appliquée
+        à la photo quand vous cliquez sur « Enregistrer ». Les métadonnées (dont la position GPS) sont retirées à l&apos;envoi.
       </p>
 
-      {/* Photo à jour même après une rotation pendant l'aperçu (mêmes id, nouvelle clé). */}
-      <PhotoPreview
-        image={preview ? (images.find((i) => i.id === preview.id) ?? null) : null}
-        productName={productName}
-        fileName={preview ? productImageFileName(productSlug, images.find((i) => i.id === preview.id)?.position ?? preview.position) : ""}
+      {/* Photo à jour (mêmes id, contenu éventuellement déplacé / remplacé) avec sa rotation en attente. */}
+      <PhotoPreviewDialog
+        photo={(() => {
+          const image = preview ? images.find((i) => i.id === preview.id) : undefined;
+          if (!image) return null;
+          const rotation = rotations[image.storageKey] ?? 0;
+          return {
+            src: mediaUrl(image.storageKey, "orig"),
+            rotation,
+            title: `${image.position === 0 ? "Photo principale" : `Photo ${image.position + 1}`} — ${productName}`,
+            description: rotation
+              ? `Rotation de ${rotation}° en attente : appliquée au fichier quand vous enregistrez le produit.`
+              : `${image.width} × ${image.height} px d'origine · affichée ici en haute définition (2400 px max).`,
+            alt: `${productName} — photo ${image.position + 1}`,
+            fileName: productImageFileName(productSlug, image.position),
+          };
+        })()}
         onClose={() => setPreview(null)}
       />
 
@@ -185,6 +204,7 @@ function FilledSlot({
   onReplace,
   onPrimary,
   onMove,
+  rotation,
   onRotate,
   onPreview,
   onDelete,
@@ -200,6 +220,7 @@ function FilledSlot({
   onReplace: (file: File) => void;
   onPrimary: () => void;
   onMove: (direction: "left" | "right") => void;
+  rotation: QuarterTurn;
   onRotate: (direction: "left" | "right") => void;
   onPreview: () => void;
   onDelete: () => void;
@@ -228,6 +249,7 @@ function FilledSlot({
           sizes="(min-width: 640px) 240px, 100vw"
           unoptimized // tailles déjà générées en WebP par le serveur (320 / 800 / 1600)
           className="pointer-events-none object-contain"
+          style={rotationStyle(rotation)}
         />
         <span
           className="pointer-events-none absolute top-2 right-2 inline-flex size-7 items-center justify-center rounded-md bg-background/85 text-foreground shadow-sm ring-1 ring-foreground/10 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
@@ -251,6 +273,12 @@ function FilledSlot({
           <Badge variant="secondary" className="absolute right-2 bottom-2">
             <Sparkles className="size-3" aria-hidden />
             Générée par l&apos;IA
+          </Badge>
+        )}
+        {rotation !== 0 && (
+          <Badge variant="outline" className="pointer-events-none absolute bottom-2 left-2 bg-background/90" title="Appliquée quand vous enregistrez le produit">
+            <RotateCw className="size-3" aria-hidden />
+            {rotation}° · à enregistrer
           </Badge>
         )}
         {busy && (
@@ -282,11 +310,14 @@ function FilledSlot({
           <IconAction label={`Agrandir la photo ${position}`} title="Voir en grand" disabled={false} onClick={onPreview}>
             <Maximize2 aria-hidden />
           </IconAction>
-          <Button asChild variant="ghost" size="icon-sm" title="Télécharger">
-            <a href={mediaUrl(image.storageKey, "orig")} download={fileName} aria-label={`Télécharger la photo ${position} (${fileName})`}>
-              <Download aria-hidden />
-            </a>
-          </Button>
+          <IconAction
+            label={`Télécharger la photo ${position} (${fileName})`}
+            title="Télécharger"
+            disabled={false}
+            onClick={() => downloadImage(mediaUrl(image.storageKey, "orig"), rotation, fileName)}
+          >
+            <Download aria-hidden />
+          </IconAction>
           <IconAction label={`Remplacer la photo ${position}`} title="Remplacer" disabled={disabled} onClick={picker.open}>
             <RefreshCw aria-hidden />
           </IconAction>
@@ -336,57 +367,5 @@ function IconAction({
     <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={onClick} aria-label={label} title={title} className={className}>
       {children}
     </Button>
-  );
-}
-
-/** Aperçu en grand (version la plus grande conservée, 2400 px max) : Échap ou × pour fermer. */
-function PhotoPreview({
-  image,
-  productName,
-  fileName,
-  onClose,
-}: {
-  image: ProductImage | null;
-  productName: string;
-  fileName: string;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog open={image !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="grid max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 sm:max-w-5xl">
-        {image && (
-          <>
-            <DialogHeader className="pr-8">
-              <DialogTitle>
-                {image.position === 0 ? "Photo principale" : `Photo ${image.position + 1}`} — {productName}
-              </DialogTitle>
-              <DialogDescription>
-                {image.width} × {image.height} px d&apos;origine · affichée ici en haute définition (2400 px max).
-              </DialogDescription>
-            </DialogHeader>
-            <div className="flex min-h-0 items-center justify-center overflow-hidden rounded-lg bg-[repeating-conic-gradient(#f1f5f9_0%_25%,#fff_0%_50%)] bg-[length:20px_20px]">
-              {/* Version « orig » : contrôle de la netteté sans la compression des vignettes. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                key={image.storageKey}
-                src={mediaUrl(image.storageKey, "orig")}
-                alt={`${productName} — photo ${image.position + 1}`}
-                width={image.width}
-                height={image.height}
-                className="max-h-[calc(100dvh-12rem)] w-auto max-w-full object-contain"
-              />
-            </div>
-            <div className="flex justify-end">
-              <Button asChild variant="outline" size="sm">
-                <a href={mediaUrl(image.storageKey, "orig")} download={fileName}>
-                  <Download aria-hidden />
-                  Télécharger ({fileName})
-                </a>
-              </Button>
-            </div>
-          </>
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }

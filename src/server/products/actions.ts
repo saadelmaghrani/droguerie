@@ -6,6 +6,8 @@ import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
 import { cleanCategoryName } from "@/lib/category-match";
 import { parsePriceInput } from "@/lib/price";
+import { parsePendingRotations } from "@/lib/image-rotation";
+import { applyPendingRotations } from "./images-service";
 import { isValidSlug, SLUG_MAX_LENGTH, slugify } from "@/lib/slug";
 import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
@@ -112,6 +114,21 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
   };
   const result = id ? await updateProduct(id, data) : await createProduct(data, newCategory || undefined);
 
+  // Modification : rotations de photos choisies dans le formulaire (aperçu), appliquées aux fichiers MAINTENANT
+  // seulement — si l'admin quitte sans enregistrer, rien ne change sur le disque ni sur le site.
+  let rotationNote = "";
+  if (id && result.ok) {
+    let raw: unknown = null;
+    try {
+      raw = JSON.parse(String(formData.get("imageRotations") ?? "").slice(0, 2000) || "null");
+    } catch {
+      raw = null;
+    }
+    const { rotated, errors } = await applyPendingRotations(id, parsePendingRotations(raw));
+    if (rotated) rotationNote += ` ${rotated > 1 ? `${rotated} photos pivotées` : "Photo pivotée"}.`;
+    if (errors.length) rotationNote += ` Rotation non appliquée (${errors.join(" ; ")}).`;
+  }
+
   if (!result.ok) {
     return {
       ok: false,
@@ -125,7 +142,7 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
   invalidateCatalogue();
   return {
     ok: true,
-    message: result.message,
+    message: result.message + rotationNote,
     id: result.id!,
     created: !id,
     pendingPublish: result.pendingPublish ?? false,

@@ -34,6 +34,7 @@ import type { CategorySuggestion } from "@/server/ai/product-text-prompt";
 import { defaultDraftSelection, draftChoiceOf, DraftPhotos, type DraftSelection } from "./draft-photos";
 import { NewProductAi, type ProductDraft } from "./new-product-ai";
 import { PendingImages, type PendingImage } from "./pending-images";
+import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
 import { ProductImages, type ProductImage } from "./product-images";
 
 export type EditableProduct = ProductFormValues & { id: string; imageCount: number; images: ProductImage[] };
@@ -91,6 +92,15 @@ export function ProductForm({
   const [values, setValues] = useState<ProductFormValues>(initial);
   // Création : photos choisies avant l'enregistrement, envoyées juste après la création du produit.
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
+  // Modification : rotations de photos EN ATTENTE (clé de stockage → quart de tour), appliquées à l'enregistrement.
+  // Seules celles dont la photo existe encore comptent : une photo remplacée, supprimée ou PIVOTÉE à
+  // l'enregistrement change de clé, sa rotation en attente disparaît donc d'elle-même.
+  const [rotationsState, setRotations] = useState<Record<string, QuarterTurn>>({});
+  const rotations = Object.fromEntries(
+    Object.entries(rotationsState).filter(([key, r]) => r !== 0 && product?.images.some((i) => i.storageKey === key)),
+  ) as Record<string, QuarterTurn>;
+  const rotateSaved = (storageKey: string, direction: "left" | "right") =>
+    setRotations((current) => ({ ...current, [storageKey]: nextRotation(current[storageKey] ?? 0, direction) }));
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   // Création avec l'IA : proposition générée (photos + texte) et choix de l'admin.
   const [draft, setDraft] = useState<ProductDraft | null>(null);
@@ -122,7 +132,8 @@ export function ProductForm({
     const productId = state.id;
     // Avec l'IA : photos générées retenues + photos ajoutées à la main (emplacements réservés, remplis par l'envoi).
     const { choice, files: draftFiles } = draft ? draftChoiceOf(draftSelection) : { choice: null, files: [] };
-    const files = draft ? draftFiles : pendingImages.map((i) => i.file);
+    // Photos à envoyer, avec la rotation choisie dans l'aperçu (appliquée par le serveur à l'envoi).
+    const files = draft ? draftFiles.map((file) => ({ file, rotation: 0 as QuarterTurn })) : pendingImages.map((i) => ({ file: i.file, rotation: i.rotation }));
     let cancelled = false;
     (async () => {
       if (draft && choice) {
@@ -140,11 +151,12 @@ export function ProductForm({
           toast.error("Photos non ajoutées. Vous pourrez les ajouter depuis la fiche.");
         }
       }
-      for (const [index, file] of files.entries()) {
+      for (const [index, { file, rotation }] of files.entries()) {
         if (cancelled) return;
         setUploadProgress(`Envoi des photos (${index + 1}/${files.length})…`);
         const data = new FormData();
         data.set("file", file);
+        if (rotation) data.set("rotation", String(rotation));
         try {
           const result = await uploadProductImage(productId, data);
           if (!result.ok) toast.error(`Photo ${index + 1} : ${result.message}`);
@@ -200,7 +212,8 @@ export function ProductForm({
   });
 
   const category = categories.find((c) => c.id === values.categoryId);
-  const dirty = JSON.stringify(values) !== JSON.stringify(initial);
+  const pendingRotations = Object.keys(rotations).length;
+  const dirty = JSON.stringify(values) !== JSON.stringify(initial) || pendingRotations > 0;
 
   return (
     <form
@@ -224,6 +237,7 @@ export function ProductForm({
       <input type="hidden" name="isFeatured" value={values.isFeatured ? "on" : ""} />
       <input type="hidden" name="showPrice" value={values.showPrice ? "on" : ""} />
       <input type="hidden" name="directOrderEnabled" value={values.directOrderEnabled ? "on" : ""} />
+      <input type="hidden" name="imageRotations" value={pendingRotations ? JSON.stringify(rotations) : ""} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         {/* Colonne principale : contenu de la fiche */}
@@ -355,12 +369,25 @@ export function ProductForm({
                 </p>
               )}
               {product ? (
-                <ProductImages productId={product.id} productName={product.name} productSlug={product.slug} images={product.images} demo={demo} />
+                <ProductImages
+                  productId={product.id}
+                  productName={product.name}
+                  productSlug={product.slug}
+                  images={product.images}
+                  rotations={rotations}
+                  onRotate={rotateSaved}
+                  demo={demo}
+                />
               ) : (
                 draft ? (
                   <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />
                 ) : (
-                  <PendingImages images={pendingImages} onChange={setPendingImages} disabled={pending || uploadProgress !== null || generating} />
+                  <PendingImages
+                    images={pendingImages}
+                    onChange={setPendingImages}
+                    disabled={pending || uploadProgress !== null || generating}
+                    productSlug={values.slug || slugify(values.name)}
+                  />
                 )
               )}
             </CardContent>
@@ -561,7 +588,16 @@ export function ProductForm({
       <div className="sticky bottom-0 z-20 -mx-4 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10">
         <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2">
           <p className="w-full text-sm text-muted-foreground sm:mr-auto sm:w-auto" aria-live="polite">
-            {uploadProgress ?? (pending ? "Enregistrement…" : dirty ? "Modifications non enregistrées" : product ? "Tout est enregistré" : "Nouveau produit")}
+            {uploadProgress ??
+              (pending
+                ? "Enregistrement…"
+                : dirty
+                  ? pendingRotations
+                    ? `Modifications non enregistrées (${pendingRotations > 1 ? `${pendingRotations} rotations` : "rotation"} de photo)`
+                    : "Modifications non enregistrées"
+                  : product
+                    ? "Tout est enregistré"
+                    : "Nouveau produit")}
           </p>
           <Button variant="outline" asChild>
             <Link href="/admin/produits">

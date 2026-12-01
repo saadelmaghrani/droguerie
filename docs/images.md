@@ -69,21 +69,31 @@ détourage, aucun fond blanc, aucune IA (`image-actions.ts` → `processImage`).
 principale (« Définir comme principale », flèches, remplacer, supprimer). Le fond blanc et l'IA restent
 disponibles uniquement via la carte « Générer avec l'IA » de la page « Nouveau produit ».
 
-### Rotation, aperçu en grand, téléchargement (photo enregistrée)
+### Rotation, aperçu en grand, téléchargement
 
-- **Pivoter à gauche / à droite (90°)** : la rotation est appliquée aux FICHIERS (`rotateStoredImage` →
-  `renderRotatedVariants`, `src/server/media/images.ts`, testé) : la version conservée la plus grande (`-orig`,
-  2400 px) est pivotée une fois, puis toutes les tailles (320 / 800 / 1600 / orig) sont régénérées en WebP, sans
-  métadonnées, sous une **nouvelle clé** (les fichiers `/media` sont en cache « immutable ») ; anciens fichiers
-  supprimés, largeur / hauteur inversées en base. Le site public affiche donc la photo droite.
-- **Cohérence avec « Revenir à la photo d.origine »** : si une photo d.origine est conservée
-  (`original_storage_key`, fond blanc automatique), elle est pivotée en même temps — le retour à l.origine rend
-  une photo dans le même sens. Mise à jour seulement si la photo n.a pas changé entre-temps (double clic, autre
+- **Pivoter à gauche / à droite (90°)** : la rotation est d'abord un **état du formulaire** (`src/lib/image-rotation.ts`,
+  testé) : l'aperçu pivote tout de suite (CSS), un badge « 90° · à enregistrer » et la barre « Modifications non
+  enregistrées (rotation de photo) » le signalent. **Rien n'est écrit sur le disque ni en base avant l'enregistrement** :
+  quitter la page sans enregistrer ne change ni les fichiers ni le site public.
+  - **Création** : les photos restent dans le navigateur ; la rotation est envoyée avec chaque photo après « Créer le
+    produit » et appliquée par `processImage(…, rotation)` (après le redressement EXIF), en une seule fois.
+  - **Modification** : « Enregistrer » envoie `imageRotations` (`{ "<clé de stockage>": 90 | 180 | 270 }`) à
+    `saveProduct`, qui applique `applyPendingRotations` après la mise à jour du produit. La rotation vise le FICHIER
+    (clé de stockage), pas l'emplacement : une photo déplacée entre-temps garde sa rotation ; une photo remplacée ou
+    supprimée la perd. Côté fichiers : `rotateStoredImage` → `renderRotatedVariants` (`src/server/media/images.ts`,
+    testé) pivote la version conservée la plus grande (`-orig`, 2400 px) et régénère toutes les tailles (320 / 800 /
+    1600 / orig) en WebP sans métadonnées, sous une **nouvelle clé** (cache « immutable ») ; anciens fichiers
+    supprimés, largeur / hauteur inversées en base.
+- **Cohérence avec « Revenir à la photo d'origine »** : si une photo d'origine est conservée
+  (`original_storage_key`, fond blanc automatique), elle est pivotée en même temps — le retour à l'origine rend
+  une photo dans le même sens. Mise à jour seulement si la photo n'a pas changé entre-temps (double clic, autre
   onglet) ; sinon les nouveaux fichiers sont supprimés et un message invite à réessayer.
 - **Aperçu en grand** : clic sur la photo (jamais de remplacement involontaire) ou bouton loupe → fenêtre avec la
-  version 2400 px, dimensions d.origine, fermeture par × ou Échap.
-- **Télécharger** : lien direct vers la version 2400 px, nommé `<slug-du-produit>-<n° de photo>.webp`
-  (`productImageFileName`, `src/lib/media.ts`, testé).
+  version 2400 px (ou la photo choisie, à la création), fermeture par × ou Échap. Rotation en attente : l'image est
+  pivotée dans le navigateur (canvas, `photo-preview.tsx`) pour l'aperçu.
+- **Télécharger** : la version affichée (rotation en attente comprise, rendue dans le navigateur), nommée
+  `<slug-du-produit>-<n° de photo>.webp` (`productImageFileName`, `src/lib/media.ts`, testé ; à la création, le slug
+  en cours de saisie et l'extension du fichier choisi s'il n'est pas pivoté).
 
 ## Photo « studio » (fond blanc) — import de démonstration et carte IA
 

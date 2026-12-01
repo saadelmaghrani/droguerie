@@ -5,7 +5,8 @@ import "server-only";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import sharp from "sharp";
-import { deleteImageFiles, rotateStoredImage, type ProcessedImage, type RotationDegrees } from "@/server/media/images";
+import { deleteImageFiles, rotateStoredImage, type ProcessedImage } from "@/server/media/images";
+import { sharpAngle, type QuarterTurn } from "@/lib/image-rotation";
 import { localStorage } from "@/server/media/storage";
 
 export const MAX_PRODUCT_IMAGES = 3;
@@ -191,14 +192,14 @@ export async function restoreOriginalImage(imageId: string): Promise<ImageServic
 }
 
 /**
- * Pivote une photo de 90° (horaire / anti-horaire). Les fichiers sont réécrits sous une nouvelle clé (cache
+ * Pivote une photo enregistrée (90°, 180° ou 270° horaires). Les fichiers sont réécrits sous une nouvelle clé (cache
  * navigateur « immutable »). La photo d'origine conservée (fond blanc automatique) est pivotée elle aussi :
  * « Revenir à la photo d'origine » rend donc une photo dans le même sens.
  */
-export async function rotateImage(imageId: string, direction: "left" | "right"): Promise<ImageServiceResult> {
+export async function rotateImage(imageId: string, rotation: Exclude<QuarterTurn, 0>): Promise<ImageServiceResult> {
   const image = await prisma.productImage.findUnique({ where: { id: imageId } });
   if (!image) return NOT_FOUND;
-  const degrees: RotationDegrees = direction === "right" ? 90 : -90;
+  const degrees = sharpAngle(rotation);
   const rotated = await rotateStoredImage(image.storageKey, "product", degrees, image.productId);
   if (!rotated.ok) return { ok: false, message: rotated.error };
   let original: ProcessedImage | null = null;
@@ -210,14 +211,45 @@ export async function rotateImage(imageId: string, direction: "left" | "right"):
     }
     original = result.image;
   }
-  // Mise à jour seulement si la photo n'a pas changé entre-temps (double clic, autre onglet).
+  const swap = rotation !== 180;
+  // Mise à jour seulement si la photo n'a pas changé entre-temps (autre onglet, remplacement).
   const { count } = await prisma.productImage.updateMany({
     where: { id: imageId, storageKey: image.storageKey, originalStorageKey: image.originalStorageKey },
-    // Largeur / hauteur d'origine inversées : ratio exact conservé (pas celui de la copie réduite).
-    data: { storageKey: rotated.image.key, originalStorageKey: original?.key ?? null, width: image.height, height: image.width },
+    // Largeur / hauteur d'origine (inversées pour un quart de tour) : ratio exact conservé.
+    data: {
+      storageKey: rotated.image.key,
+      originalStorageKey: original?.key ?? null,
+      width: swap ? image.height : image.width,
+      height: swap ? image.width : image.height,
+    },
   });
   const obsolete = count === 1 ? [image.storageKey, image.originalStorageKey] : [rotated.image.key, original?.key];
   await Promise.all(obsolete.filter((k): k is string => Boolean(k)).map((k) => deleteImageFiles(k, "product")));
   if (count !== 1) return { ok: false, message: "La photo a été modifiée entre-temps. Réessayez." };
-  return { ok: true, message: direction === "right" ? "Photo pivotée vers la droite." : "Photo pivotée vers la gauche." };
+  return { ok: true, message: "Photo pivotée." };
+}
+
+/**
+ * Rotations en attente du formulaire de modification, appliquées à l'enregistrement du produit.
+ * Chaque rotation vise un FICHIER (clé de stockage) de CE produit : une photo remplacée ou supprimée entre-temps
+ * est simplement ignorée. Renvoie le nombre de photos pivotées et les éventuels échecs.
+ */
+export async function applyPendingRotations(
+  productId: string,
+  rotations: Map<string, Exclude<QuarterTurn, 0>>,
+): Promise<{ rotated: number; errors: string[] }> {
+  if (rotations.size === 0) return { rotated: 0, errors: [] };
+  const images = await prisma.productImage.findMany({
+    where: { productId, storageKey: { in: [...rotations.keys()] } },
+    select: { id: true, storageKey: true, position: true },
+    orderBy: { position: "asc" },
+  });
+  let rotated = 0;
+  const errors: string[] = [];
+  for (const image of images) {
+    const result = await rotateImage(image.id, rotations.get(image.storageKey)!);
+    if (result.ok) rotated++;
+    else errors.push(`photo ${image.position + 1} : ${result.message}`);
+  }
+  return { rotated, errors };
 }

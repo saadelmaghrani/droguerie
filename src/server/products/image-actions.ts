@@ -8,6 +8,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/server/auth/dal";
 import { processImage, readUploadedFile } from "@/server/media/images";
+import { parseRotation } from "@/lib/image-rotation";
 import {
   addProductImage,
   compactImagePositions,
@@ -18,7 +19,6 @@ import {
   moveImage,
   replaceProductImage,
   restoreOriginalImage,
-  rotateImage,
   type ImageServiceResult,
 } from "./images-service";
 
@@ -39,8 +39,9 @@ export async function uploadProductImage(productId: string, formData: FormData):
   const upload = readUploadedFile(formData.get("file"));
   if (!upload.ok) return { ok: false, message: upload.error };
   // Mode manuel : photo enregistrée telle qu'envoyée (redressée selon l'EXIF, métadonnées retirées,
-  // déclinée en WebP) — aucun détourage, aucun fond blanc, aucune IA.
-  const processed = await processImage(upload.file, "product", productId);
+  // déclinée en WebP) — aucun détourage, aucun fond blanc, aucune IA. Rotation choisie dans le formulaire
+  // de création (aperçu) appliquée ici, une seule fois, au moment de l'enregistrement.
+  const processed = await processImage(upload.file, "product", productId, parseRotation(formData.get("rotation")) ?? 0);
   if (!processed.ok) return { ok: false, message: processed.error };
 
   const result = await addProductImage(productId, processed.image);
@@ -113,7 +114,3 @@ export async function restoreOriginalProductImage(imageId: string): Promise<Imag
   return result;
 }
 
-/** Rotation de 90° (« right » : sens horaire, « left » : sens anti-horaire), enregistrée sur les fichiers. */
-export async function rotateProductImage(imageId: string, direction: "left" | "right"): Promise<ImageServiceResult> {
-  return run(imageId, (id) => (direction === "left" || direction === "right" ? rotateImage(id, direction) : Promise.resolve(INVALID)));
-}

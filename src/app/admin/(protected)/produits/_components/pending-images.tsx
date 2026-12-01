@@ -3,39 +3,65 @@
 // Photos choisies AVANT la création du produit (fiche « Nouveau produit ») — mode MANUEL :
 // chaque photo est montrée et sera enregistrée telle qu'envoyée (aucun fond blanc, aucune IA).
 // Les fichiers restent dans le navigateur ; product-form.tsx les envoie dans cet ordre juste après
-// la création (la 1re devient la photo principale).
-import { useEffect, useRef } from "react";
-import { RefreshCw, Star, X } from "lucide-react";
+// la création (la 1re devient la photo principale). Rotation : montrée tout de suite dans l'aperçu, appliquée par
+// le serveur à l'envoi (après « Créer le produit ») — rien n'est écrit sur le disque avant.
+import { useEffect, useRef, useState } from "react";
+import { Download, Maximize2, RefreshCw, RotateCcw, RotateCw, Star, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
+import { productImageFileName } from "@/lib/media";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
+import { downloadImage, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
-export type PendingImage = { id: string; file: File; previewUrl: string };
+export type PendingImage = { id: string; file: File; previewUrl: string; rotation: QuarterTurn };
+
+/** Extension du fichier téléchargé : la photo telle que choisie (sans rotation) garde son format. */
+const extensionOf = (image: PendingImage) =>
+  image.rotation ? "webp" : ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[image.file.type] ?? "jpg";
 
 const MAX = 3;
 
 function PendingSlot({
   image,
   index,
+  fileName,
   disabled,
   onPrimary,
   onReplace,
   onRemove,
+  onRotate,
+  onPreview,
 }: {
   image: PendingImage;
   index: number;
+  fileName: string;
   disabled: boolean;
   onPrimary: () => void;
   onReplace: (file: File) => void;
   onRemove: () => void;
+  onRotate: (direction: "left" | "right") => void;
+  onPreview: () => void;
 }) {
   const picker = useImagePicker(onReplace);
   const position = index + 1;
   return (
     <li className="grid min-w-0 content-start gap-2">
-      <div className="relative aspect-square overflow-hidden rounded-lg border bg-white">
+      <div className="group relative aspect-square overflow-hidden rounded-lg border bg-white">
+        {/* Clic sur la photo : aperçu en grand (jamais de remplacement involontaire). */}
+        <button
+          type="button"
+          onClick={onPreview}
+          className="absolute inset-0 z-0 cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          aria-label={`Agrandir la photo ${position}`}
+        />
         {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:), non optimisable */}
-        <img src={image.previewUrl} alt={`Photo ${position} : ${image.file.name}`} className="absolute inset-0 size-full object-contain" />
+        <img
+          src={image.previewUrl}
+          alt={`Photo ${position} : ${image.file.name}`}
+          className="pointer-events-none absolute inset-0 size-full object-contain"
+          style={rotationStyle(image.rotation)}
+        />
         {index === 0 && (
           <Badge className="absolute left-2 top-2 gap-1">
             <Star className="size-3" aria-hidden />
@@ -43,8 +69,27 @@ function PendingSlot({
           </Badge>
         )}
       </div>
-      <div className="flex flex-wrap items-center gap-1">
+      <div className="flex flex-wrap items-center gap-0.5" role="toolbar" aria-label={`Actions de la photo ${position}`}>
         {picker.input}
+        <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={() => onRotate("left")} aria-label={`Pivoter la photo ${position} de 90° vers la gauche`} title="Pivoter à gauche (90°)">
+          <RotateCcw aria-hidden />
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={() => onRotate("right")} aria-label={`Pivoter la photo ${position} de 90° vers la droite`} title="Pivoter à droite (90°)">
+          <RotateCw aria-hidden />
+        </Button>
+        <Button type="button" variant="ghost" size="icon-sm" onClick={onPreview} aria-label={`Agrandir la photo ${position}`} title="Voir en grand">
+          <Maximize2 aria-hidden />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => downloadImage(image.previewUrl, image.rotation, fileName)}
+          aria-label={`Télécharger la photo ${position} (${fileName})`}
+          title="Télécharger"
+        >
+          <Download aria-hidden />
+        </Button>
         <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={picker.open} aria-label={`Remplacer la photo ${position}`} title="Remplacer">
           <RefreshCw aria-hidden />
         </Button>
@@ -75,11 +120,15 @@ export function PendingImages({
   images,
   onChange,
   disabled,
+  productSlug,
 }: {
   images: PendingImage[];
   onChange: (images: PendingImage[]) => void;
   disabled: boolean;
+  /** Slug en cours de saisie : nom des fichiers téléchargés. */
+  productSlug: string;
 }) {
+  const [previewId, setPreviewId] = useState<string | null>(null);
   // Libère les aperçus (URL locales) quand on quitte la page.
   const latest = useRef(images);
   useEffect(() => {
@@ -88,17 +137,22 @@ export function PendingImages({
   useEffect(() => () => latest.current.forEach((i) => URL.revokeObjectURL(i.previewUrl)), []);
 
   const add = (file: File) =>
-    onChange([...images, { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file) }].slice(0, MAX));
+    onChange([...images, { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), rotation: 0 as const }].slice(0, MAX));
   const remove = (image: PendingImage) => {
     URL.revokeObjectURL(image.previewUrl);
     onChange(images.filter((i) => i.id !== image.id));
   };
   const replace = (image: PendingImage, file: File) => {
     URL.revokeObjectURL(image.previewUrl);
-    onChange(images.map((i) => (i.id === image.id ? { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file) } : i)));
+    onChange(images.map((i) => (i.id === image.id ? { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), rotation: 0 as const } : i)));
   };
   // La photo choisie passe en 1re position ; les autres gardent leur ordre.
   const makePrimary = (image: PendingImage) => onChange([image, ...images.filter((i) => i.id !== image.id)]);
+  const rotate = (image: PendingImage, direction: "left" | "right") =>
+    onChange(images.map((i) => (i.id === image.id ? { ...i, rotation: nextRotation(i.rotation, direction) } : i)));
+  const fileNameOf = (image: PendingImage, index: number) => productImageFileName(productSlug, index, extensionOf(image));
+  const previewIndex = images.findIndex((i) => i.id === previewId);
+  const previewImage = previewIndex >= 0 ? images[previewIndex]! : null;
 
   return (
     <div className="grid gap-3">
@@ -112,6 +166,9 @@ export function PendingImages({
             onPrimary={() => makePrimary(image)}
             onReplace={(file) => replace(image, file)}
             onRemove={() => remove(image)}
+            onRotate={(direction) => rotate(image, direction)}
+            onPreview={() => setPreviewId(image.id)}
+            fileName={fileNameOf(image, index)}
           />
         ))}
         {images.length < MAX && (
@@ -129,8 +186,24 @@ export function PendingImages({
       </ul>
       <p className="text-xs text-muted-foreground">
         Jusqu&apos;à {MAX} photos, enregistrées telles que vous les envoyez. La première est la photo principale (affichée dans le
-        catalogue) : utilisez « Définir comme principale » pour en choisir une autre.
+        catalogue) : utilisez « Définir comme principale » pour en choisir une autre. Les rotations sont montrées tout de
+        suite et appliquées aux photos à la création du produit.
       </p>
+      <PhotoPreviewDialog
+        photo={
+          previewImage && {
+            src: previewImage.previewUrl,
+            rotation: previewImage.rotation,
+            title: `${previewIndex === 0 ? "Photo principale" : `Photo ${previewIndex + 1}`} (pas encore enregistrée)`,
+            description: previewImage.rotation
+              ? `${previewImage.file.name} · rotation de ${previewImage.rotation}° appliquée à la création du produit.`
+              : previewImage.file.name,
+            alt: `Photo ${previewIndex + 1} : ${previewImage.file.name}`,
+            fileName: fileNameOf(previewImage, previewIndex),
+          }
+        }
+        onClose={() => setPreviewId(null)}
+      />
     </div>
   );
 }

@@ -14,6 +14,9 @@ describe("nom du fichier téléchargé", () => {
     expect(productImageFileName("", 0)).toBe("photo-1.webp");
     expect(productImageFileName("---", 1)).toBe("photo-2.webp");
   });
+  it("extension du fichier choisi (photo pas encore enregistrée)", () => {
+    expect(productImageFileName("seau", 0, "jpg")).toBe("seau-1.jpg");
+  });
   it("longueur limitée", () => {
     expect(productImageFileName("a".repeat(200), 0)).toBe(`${"a".repeat(80)}-1.webp`);
   });

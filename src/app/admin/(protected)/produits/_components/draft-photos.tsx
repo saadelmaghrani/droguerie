@@ -92,7 +92,7 @@ export function DraftPhotos({
 
   const addFile = (file: File) => {
     if (room <= 0) return;
-    const upload = { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file) };
+    const upload = { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), rotation: 0 as const };
     onChange({ order: [...order, upload.id], uploads: [...selection.uploads, upload] });
   };
   const remove = (id: string) => {
