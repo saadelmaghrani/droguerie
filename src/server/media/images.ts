@@ -4,7 +4,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
-import { encodeWithinLimit, HEIC_CONVERT_MAX_SIDE, HEIC_UNSUPPORTED_MESSAGE, IMAGE_PRESETS, MAX_UPLOAD_BYTES, type ImagePreset } from "@/lib/media";
+import { HEIC_CONVERT_MAX_SIDE, IMAGE_PRESETS, MAX_UPLOAD_BYTES, type ImagePreset } from "@/lib/media";
 import { rotatedSize, sharpAngle, type QuarterTurn } from "@/lib/image-rotation";
 import { localStorage } from "./storage";
 
@@ -28,7 +28,8 @@ export function heicDecodingAvailable(): boolean {
   return (sharp.format.heif?.input as { fileSuffix?: string[] } | undefined)?.fileSuffix?.includes(".heic") ?? false;
 }
 
-export { HEIC_UNSUPPORTED_MESSAGE };
+export const HEIC_UNSUPPORTED_MESSAGE =
+  "Photo HEIC (iPhone) non lisible par le serveur. Ouvrez la page avec Safari (conversion automatique), ou envoyez la photo en JPEG (iPhone : Réglages › Appareil photo › Formats › « Le plus compatible »).";
 
 /** Photo HEIC/HEIF en HEVC que la libvips du serveur ne sait pas décoder → message explicite, sinon null. */
 function heicError(metadata: Metadata): string | null {
@@ -172,17 +173,12 @@ export async function convertHeicToJpeg(file: File): Promise<{ ok: true; jpeg: B
     return { ok: false, error: "Image trop grande (plus de 50 millions de pixels)." };
   }
   try {
-    const oriented = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
+    const jpeg = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
       .autoOrient()
       .resize({ width: HEIC_CONVERT_MAX_SIDE, height: HEIC_CONVERT_MAX_SIDE, fit: "inside", withoutEnlargement: true })
-      .raw()
-      .toBuffer({ resolveWithObject: true });
-    // Qualité réduite si besoin pour rester sous la limite d'envoi (8 Mo), comme dans le navigateur.
-    const encoded = await encodeWithinLimit(async (quality) => {
-      const data = await sharp(oriented.data, { raw: oriented.info }).jpeg({ quality: Math.round(quality * 100), mozjpeg: true }).toBuffer();
-      return { data, size: data.length };
-    });
-    return { ok: true, jpeg: encoded!.data };
+      .jpeg({ quality: 92, mozjpeg: true })
+      .toBuffer();
+    return { ok: true, jpeg };
   } catch (error) {
     console.error("[images] conversion HEIC impossible :", error);
     return { ok: false, error: HEIC_UNSUPPORTED_MESSAGE };

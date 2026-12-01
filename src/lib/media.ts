@@ -25,29 +25,6 @@ export const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,
  * Le site n'en garde de toute façon que 2400 px (version « orig »).
  */
 export const HEIC_CONVERT_MAX_SIDE = 4096;
-/** Qualités JPEG essayées tour à tour pour qu'une photo HEIC convertie tienne dans MAX_UPLOAD_BYTES. */
-export const HEIC_JPEG_QUALITIES = [0.92, 0.85, 0.75, 0.65] as const;
-
-/** Première qualité dont le résultat tient dans la limite (sinon la dernière : le serveur expliquera le refus). */
-export async function encodeWithinLimit<T extends { size: number }>(
-  encode: (quality: number) => Promise<T | null>,
-  limit = MAX_UPLOAD_BYTES,
-): Promise<T | null> {
-  let last: T | null = null;
-  for (const quality of HEIC_JPEG_QUALITIES) {
-    last = await encode(quality);
-    if (!last || last.size <= limit) return last;
-  }
-  return last;
-}
-
-/**
- * Message unique (navigateur ET serveur) quand une photo HEIC ne peut être convertie ni par ce navigateur, ni par le
- * serveur : ce qui se passe, et deux solutions concrètes.
- */
-export const HEIC_UNSUPPORTED_MESSAGE =
-  "Format HEIC (iPhone) non pris en charge directement : ce navigateur ne sait pas le convertir et le serveur ne peut pas le lire. Ouvrez cette page dans Safari (conversion automatique en JPEG), ou réglez l'iPhone sur « Le plus compatible » (Réglages › Appareil photo › Formats) pour prendre vos photos en JPEG.";
-
 /** Formats annoncés à l'admin (aides des zones d'envoi). */
 export const ACCEPTED_FORMATS_LABEL = "JPEG, PNG, WebP, HEIC";
 
