@@ -251,7 +251,7 @@ model Product {
 
   @@index([status, categoryId]) // catalogue filtré par catégorie
   @@index([status, publishedAt(sort: Desc)]) // « Nouveautés »
-  @@index([isFeatured, featuredOrder]) // « Produits mis en avant »
+  @@index([isFeatured, featuredOrder]) // « Produits plus vendus » (cochés « Plus vendus » dans l'admin)
   @@map("products")
 }
 

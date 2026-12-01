@@ -47,7 +47,7 @@ Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 | Fuite de la position GPS du téléphone | Aucune métadonnée écrite en sortie |
 | Lecture de fichiers hors du dossier (`../../.env`) | Route `/media` : liste blanche stricte des noms + vérification du chemin dans `storage.ts` |
 | Envoi par une personne non connectée | Toutes les actions commencent par `requireAdmin()` |
-| Fichiers énormes | 8 Mo par fichier (navigateur + serveur), `bodySizeLimit: 9mb` dans `next.config.ts` |
+| Fichiers énormes | 8 Mo par fichier (navigateur + serveur) ; requête de 12 Mo au plus (`bodySizeLimit` et `proxyClientMaxBodySize` dans `next.config.ts` : photo principale + photos de référence de « Générer avec l'IA ») ; Caddy : 13 Mo |
 
 ## Limites connues
 

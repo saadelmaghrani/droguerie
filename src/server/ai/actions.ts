@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/server/auth/dal";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { readReferenceImage, readUploadedFile } from "@/server/media/images";
-import { MAX_AI_PHOTOS } from "@/lib/ai-costs";
+import { MAX_AI_PHOTOS, MAX_AI_REFERENCE_BYTES } from "@/lib/ai-costs";
 import { attachDraftToProduct, createProductDraft, discardDraft, type DraftResult, type ReferencePhoto } from "./draft-service";
 import { DRAFT_SLOTS, MAX_PRODUCT_PHOTOS, UPLOAD_ITEM } from "./draft-order";
 import { isAiFeatureEnabled } from "./client";
@@ -21,9 +21,6 @@ const draftOptionsSchema = z.object({
   extraKind: z.enum(["montage", "ai"]),
   sceneBackground: z.enum(["white", "scene"]),
 });
-
-/** Photo de référence : réduite dans le navigateur avant l'envoi (≈ 0,5 Mo) ; au-delà, refusée. */
-const MAX_REFERENCE_BYTES = 4 * 1024 * 1024;
 
 /**
  * Un seul clic : fond blanc + 2 montages locaux + nom/description (+ 2 mises en scène IA si demandées). Rien n'est
@@ -46,7 +43,7 @@ export async function generateProductDraftAction(formData: FormData): Promise<Dr
     const label = `Photo ${index + 2}`;
     const ref = readUploadedFile(value);
     if (!ref.ok) return { ok: false, message: `${label} : ${ref.error}` };
-    if (ref.file.size > MAX_REFERENCE_BYTES) return { ok: false, message: `${label} : fichier trop lourd (4 Mo maximum).` };
+    if (ref.file.size > MAX_AI_REFERENCE_BYTES) return { ok: false, message: `${label} : fichier trop lourd (4 Mo maximum).` };
     const read = await readReferenceImage(ref.file);
     if (!read.ok) return { ok: false, message: `${label} : ${read.error}` };
     references.push({ png: read.png, webp: read.webp });

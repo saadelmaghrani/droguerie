@@ -35,6 +35,7 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "12mb",
     },
     // Le proxy (/admin) garde le corps des requêtes en mémoire : même limite que ci-dessus (10 Mo par défaut).
+    // Caddy (production) doit accepter un peu plus : voir Caddyfile (request_body max_size).
     proxyClientMaxBodySize: "12mb",
   },
   turbopack: {

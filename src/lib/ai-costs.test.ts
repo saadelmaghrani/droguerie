@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateGenerationUsd, formatUsd } from "./ai-costs";
+import { aiUploadSizeError, estimateGenerationUsd, formatUsd } from "./ai-costs";
 
 describe("estimateGenerationUsd", () => {
   it("montages locaux : seul le texte est payant", () => {
@@ -20,6 +20,22 @@ describe("estimateGenerationUsd", () => {
   });
   it("sans OpenAI : gratuit (photos locales uniquement)", () => {
     expect(estimateGenerationUsd({ extraCount: 2, extraKind: "ai", openAiConfigured: false })).toBe(0);
+  });
+});
+
+describe("taille des photos envoyées à l'IA", () => {
+  const MB = 1024 * 1024;
+  it("photo principale de 8 Mo + 3 références réduites : accepté", () => {
+    expect(aiUploadSizeError([8 * MB, 0.5 * MB, 0.6 * MB, 0.4 * MB])).toBeNull();
+  });
+  it("référence non réduite (ex. HEIC) : message nommant la photo", () => {
+    expect(aiUploadSizeError([2 * MB, 0.5 * MB, 6 * MB])).toMatch(/^Photo 3 trop lourde \(6\.0 Mo\)/);
+  });
+  it("total au-delà de la limite : message clair", () => {
+    expect(aiUploadSizeError([8 * MB, 3.5 * MB])).toMatch(/trop lourdes au total \(11\.5 Mo, 11 Mo au maximum\)/);
+  });
+  it("la photo principale seule n'est jamais refusée ici (8 Mo, vérifiée à l'ajout)", () => {
+    expect(aiUploadSizeError([8 * MB])).toBeNull();
   });
 });
 

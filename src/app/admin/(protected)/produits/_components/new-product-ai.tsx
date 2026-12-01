@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  aiUploadSizeError,
   DEFAULT_SCENE_BACKGROUND,
   EXTRA_COUNTS,
   estimateGenerationUsd,
@@ -120,7 +121,14 @@ export function NewProductAi({
     data.set("notes", notes);
     startTransition(async () => {
       try {
-        for (const ref of await Promise.all(references.map((r) => shrinkReference(r.file)))) data.append("references", ref);
+        const shrunk = await Promise.all(references.map((r) => shrinkReference(r.file)));
+        // Trop lourd pour être envoyé (référence non réduite, ex. HEIC) : explication claire, rien n'est envoyé.
+        const sizeError = aiUploadSizeError([main.file.size, ...shrunk.map((f) => f.size)]);
+        if (sizeError) {
+          setError(sizeError);
+          return;
+        }
+        for (const ref of shrunk) data.append("references", ref);
         const result = await generateProductDraftAction(data);
         if (result.ok) {
           onGenerated(result);

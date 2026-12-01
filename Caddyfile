@@ -7,9 +7,11 @@
 {$SITE_DOMAIN} {
 	encode zstd gzip
 
-	# Envoi de photos : 8 Mo par fichier (src/lib/media.ts) + enveloppe ; au-delà, refus immédiat.
+	# Envoi de photos : 8 Mo par fichier (src/lib/media.ts) ; « Générer avec l'IA » : photo principale + jusqu'à
+	# 3 photos de référence réduites (≈ 0,5 Mo chacune). Doit rester AU-DESSUS de bodySizeLimit (next.config.ts,
+	# 12 Mo) ; au-delà, refus immédiat.
 	request_body {
-		max_size 10MB
+		max_size 13MB
 	}
 
 	header {

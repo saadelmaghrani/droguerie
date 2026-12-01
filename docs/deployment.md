@@ -112,6 +112,7 @@ Testé le 26/11/2026 : sauvegarde restaurée dans une base vierge (produits, ima
 
 - [ ] DNS du domaine vers le serveur ; `SITE_DOMAIN` et `SITE_URL` renseignés
 - [ ] Secrets générés : `POSTGRES_PASSWORD` (lettres/chiffres), `APP_ENCRYPTION_KEY` ; `.env.production` sauvegardé hors serveur
+- [ ] `DEMO_CLIENT_STAGE=0` (mode présentation client désactivé : commande directe, Commandes, Statistiques et IA visibles)
 - [ ] `SEED_DEMO_DATA=false` (le seed refuse `true` en production) ; base de production **neuve**, jamais une copie
       de la base de développement (produits d'essai et photos d'outilmarket.ma non libres de droits)
 - [ ] Mot de passe admin changé, `ADMIN_PASSWORD` retiré du fichier
@@ -128,7 +129,7 @@ Testé le 26/11/2026 : sauvegarde restaurée dans une base vierge (produits, ima
   Le traçage n'embarque jamais `storage/`, `backups/`, `src/` (`outputFileTracingExcludes`) ; la bibliothèque
   `libonnxruntime.so` est ajoutée explicitement (`outputFileTracingIncludes`), sinon le détourage échoue.
 - **Image `tools`** (cible `tools`) : dépendances complètes, pour `migrate`, le seed et les scripts admin.
-- **Caddy** : HTTPS automatique, HTTP/3, compression zstd/gzip, HSTS, corps de requête limité à 10 Mo,
+- **Caddy** : HTTPS automatique, HTTP/3, compression zstd/gzip, HSTS, corps de requête limité à 13 Mo (au-dessus des 12 Mo acceptés par l'application),
   streaming sans tampon (`flush_interval -1`, nécessaire aux pages avec Suspense). Il remplace l'en-tête
   `X-Forwarded-For` par la vraie IP du visiteur (limitation des tentatives de connexion, statistiques).
 - **Fuseau horaire** : ne jamais utiliser `AT TIME ZONE 'Africa/Casablanca'` en SQL (données fausses dans

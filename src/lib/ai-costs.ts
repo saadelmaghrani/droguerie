@@ -15,6 +15,22 @@ export const TYPICAL_COST_USD = {
 
 /** Photos du même produit fournies à l'IA : la 1re est traitée (fond blanc…), les autres servent de références. */
 export const MAX_AI_PHOTOS = 4;
+/** Photo de référence après réduction dans le navigateur (≈ 0,5 Mo en temps normal). */
+export const MAX_AI_REFERENCE_BYTES = 4 * 1024 * 1024;
+/** Total des photos d'une génération : sous la limite des requêtes (12 Mo, next.config.ts) avec une marge. */
+export const MAX_AI_TOTAL_BYTES = 11 * 1024 * 1024;
+
+/**
+ * Vérification AVANT l'envoi (navigateur) : message clair au lieu d'un envoi refusé sans explication.
+ * `sizes` : taille de chaque photo envoyée, la principale en premier. null si tout est accepté.
+ */
+export function aiUploadSizeError(sizes: readonly number[]): string | null {
+  const heavy = sizes.findIndex((size, i) => i > 0 && size > MAX_AI_REFERENCE_BYTES);
+  if (heavy > 0) return `Photo ${heavy + 1} trop lourde (${(sizes[heavy]! / 1024 / 1024).toFixed(1)} Mo) : envoyez-la en JPEG (iPhone : format « Le plus compatible »).`;
+  const total = sizes.reduce((sum, size) => sum + size, 0);
+  if (total > MAX_AI_TOTAL_BYTES) return `Photos trop lourdes au total (${(total / 1024 / 1024).toFixed(1)} Mo, ${MAX_AI_TOTAL_BYTES / 1024 / 1024} Mo au maximum) : retirez une photo de référence ou réduisez la photo principale.`;
+  return null;
+}
 
 export type ExtraKind = "montage" | "ai";
 /** Fond des photos « Générées par l'IA » : blanc pur par défaut ; mise en scène seulement si choisie. */
