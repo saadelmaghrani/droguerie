@@ -51,8 +51,18 @@ Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 
 ## Limites connues
 
-- **HEIC (iPhone)** non pris en charge par la version de sharp utilisée : message clair invitant à
-  envoyer en JPEG. En pratique, Safari sur iPhone convertit généralement en JPEG lors de l'envoi.
+- **HEIC / HEIF (iPhone)** : acceptés par toutes les zones d'envoi (`image/heic`, `image/heif`, `.heic`, `.heif` ;
+  type vide reconnu par l'extension — `isHeicFile`, `checkImageFile`, `src/lib/media.ts`, testés). Dès la sélection,
+  la photo est convertie en **JPEG** (qualité 92, 4096 px max, orientation appliquée, aucune métadonnée), puis suit le
+  parcours normal (aperçu, rotation, envoi, WebP) :
+  1. **dans le navigateur** quand il sait lire le HEIC (Safari sur Mac / iPhone) — `heic-convert.ts` ;
+  2. **sinon par le serveur** (`convertHeicAction` → `convertHeicToJpeg`, admin seulement, rien n'est enregistré).
+  ⚠️ Les binaires précompilés de sharp ne contiennent **pas** le décodeur HEVC (brevets) : `heicDecodingAvailable()`
+  est faux (sharp n'annonce que `.avif`). Les HEIC d'iPhone envoyés depuis Chrome / Firefox sont alors refusés avec un
+  **message explicite** (« ouvrez la page avec Safari, ou envoyez en JPEG »), jamais une erreur générique ; même message
+  si un HEIC arrive directement au serveur (`processImage`, `readReferenceImage`). Les HEIF en **AV1** sont décodés
+  partout. Pour décoder le HEVC côté serveur : libvips compilée avec libde265, ou un décodeur WebAssembly
+  (ex. `heic-decode` / `libheif-js`, LGPL-3.0) — non installé.
 - Pas de barre de progression pendant l'envoi (indicateur « Envoi et traitement… »).
 
 ## Production

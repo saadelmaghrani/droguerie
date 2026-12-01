@@ -19,7 +19,32 @@ export type ImagePreset = keyof typeof IMAGE_PRESETS;
 
 /** Taille maximale d'un fichier envoyé (voir aussi next.config.ts : bodySizeLimit). */
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-export const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,image/gif,image/tiff";
+export const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,image/gif,image/tiff,image/heic,image/heif,.heic,.heif";
+/**
+ * Conversion HEIC → JPEG : plus grand côté limité (photos 48 Mpx des iPhone récents → JPEG sous les 8 Mo).
+ * Le site n'en garde de toute façon que 2400 px (version « orig »).
+ */
+export const HEIC_CONVERT_MAX_SIDE = 4096;
+/** Formats annoncés à l'admin (aides des zones d'envoi). */
+export const ACCEPTED_FORMATS_LABEL = "JPEG, PNG, WebP, HEIC";
+
+/**
+ * Photo HEIC / HEIF (iPhone) : d'après le type, ou l'extension quand le navigateur ne donne pas de type
+ * (Chrome / Windows envoient souvent un type vide pour .heic).
+ */
+export function isHeicFile(file: { name: string; type: string }): boolean {
+  return /^image\/(heic|heif)(-sequence)?$/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
+}
+
+/** Vérification rapide AVANT l'envoi (navigateur) ; le serveur revérifie le vrai contenu du fichier. null si accepté. */
+export function checkImageFile(file: { name: string; type: string; size: number }): string | null {
+  const isImage = (file.type.startsWith("image/") && file.type !== "image/svg+xml") || isHeicFile(file);
+  if (!isImage) return `Ce fichier n'est pas une photo (${ACCEPTED_FORMATS_LABEL}).`;
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return `Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo). Maximum : ${MAX_UPLOAD_BYTES / 1024 / 1024} Mo.`;
+  }
+  return null;
+}
 
 export function mediaUrl(key: string, width: number | "orig"): string {
   return `/media/${key}-${width}.webp`;
