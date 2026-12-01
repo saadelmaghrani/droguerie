@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -10,7 +10,7 @@ const UPLOADS = await vi.hoisted(async () => {
   process.env.UPLOAD_DIR = dir;
   return dir;
 });
-import { convertHeicToJpeg, HEIC_UNSUPPORTED_MESSAGE, heicDecodingAvailable, processImage, readReferenceImage, renderRotatedVariants } from "./images";
+import { processImage, readReferenceImage, renderRotatedVariants } from "./images";
 afterAll(() => rmSync(UPLOADS, { recursive: true, force: true }));
 
 // Image 600 × 300 : moitié gauche rouge, moitié droite bleue (pour vérifier le sens de rotation), avec EXIF.
@@ -99,50 +99,5 @@ describe("photo de référence pour l'IA (lue en mémoire)", () => {
     const tiny = await sharp({ create: { width: 100, height: 100, channels: 3, background: "#fff" } }).jpeg().toBuffer();
     expect(await readReferenceImage(new File([new Uint8Array(tiny)], "t.jpg"))).toMatchObject({ ok: false, error: expect.stringMatching(/trop petite/) });
     expect(await readReferenceImage(new File([new Uint8Array([1, 2, 3])], "x.jpg"))).toMatchObject({ ok: false });
-  });
-});
-
-describe("photos HEIC / HEIF", () => {
-  const count = () => readdirSync(UPLOADS, { recursive: true }).length;
-  it("le serveur annonce s'il sait décoder le HEIC d'iPhone (d'après la libvips de sharp)", () => {
-    const suffixes = (sharp.format.heif.input as { fileSuffix?: string[] }).fileSuffix ?? [];
-    expect(heicDecodingAvailable()).toBe(suffixes.includes(".heic"));
-  });
-  it("HEIF en AV1 (décodable partout) : accepté, redressé, sans métadonnées", async () => {
-    const heif = await sharp(await landscape()).withExif({ IFD0: { Copyright: "secret" } }).heif({ compression: "av1" }).toBuffer();
-    const file = () => new File([new Uint8Array(heif)], "photo.heif", { type: "image/heif" });
-    const processed = await processImage(file(), "product", "00000000-0000-4000-8000-000000000000");
-    expect(processed.ok && [processed.image.width, processed.image.height]).toEqual([600, 300]);
-    const converted = await convertHeicToJpeg(file());
-    expect(converted.ok).toBe(true);
-    if (!converted.ok) return;
-    const meta = await sharp(converted.jpeg).metadata();
-    expect([meta.format, meta.width, meta.height, meta.exif]).toEqual(["jpeg", 600, 300, undefined]);
-    expect(isRed(await pixel(converted.jpeg, 100, 150))).toBe(true);
-  });
-  it("conversion réservée au HEIC (un JPEG n'est pas « converti »)", async () => {
-    const jpeg = await sharp(await landscape()).jpeg().toBuffer();
-    expect(await convertHeicToJpeg(new File([new Uint8Array(jpeg)], "a.jpg"))).toEqual({ ok: false, error: "Ce fichier n'est pas une photo HEIC." });
-  });
-
-  // Vraie photo HEIC (compression HEVC, comme un iPhone) : fichier du système macOS, absent ailleurs → test sauté.
-  const SAMPLE = "/System/Library/Desktop Pictures/.thumbnails/Valley Light.heic";
-  describe.skipIf(!existsSync(SAMPLE))("HEIC en HEVC (iPhone)", () => {
-    const heic = () => new File([new Uint8Array(readFileSync(SAMPLE))], "IMG_0001.HEIC", { type: "" });
-    it("sans codec HEVC : message explicite partout, aucun fichier écrit ; avec codec : converti", async () => {
-      const before = count();
-      const [processed, reference, converted] = await Promise.all([
-        processImage(heic(), "product", "00000000-0000-4000-8000-000000000000"),
-        readReferenceImage(heic()),
-        convertHeicToJpeg(heic()),
-      ]);
-      if (heicDecodingAvailable()) {
-        expect([processed.ok, reference.ok, converted.ok]).toEqual([true, true, true]);
-      } else {
-        for (const r of [processed, reference, converted]) expect(r).toEqual({ ok: false, error: HEIC_UNSUPPORTED_MESSAGE });
-        expect(HEIC_UNSUPPORTED_MESSAGE).toMatch(/HEIC \(iPhone\).*Safari.*JPEG/);
-        expect(count()).toBe(before);
-      }
-    });
   });
 });

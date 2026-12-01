@@ -20,7 +20,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { QuarterTurn } from "@/lib/image-rotation";
-import { mediaUrl, productImageFileName, ACCEPTED_FORMATS_LABEL } from "@/lib/media";
+import { mediaUrl, productImageFileName } from "@/lib/media";
 import {
   moveProductImage,
   removeProductImage,
@@ -126,7 +126,7 @@ export function ProductImages({
               ) : position === firstFree ? (
                 <ImageDropzone
                   label="Ajouter une photo"
-                  hint={`Glissez-déposez ou cliquez · ${ACCEPTED_FORMATS_LABEL} · 8 Mo max`}
+                  hint="Glissez-déposez ou cliquez · JPEG, PNG, WebP · 8 Mo max"
                   pending={isPending && busy === "upload"}
                   disabled={isPending}
                   onFile={(file) => run("upload", () => uploadProductImage(productId, withFile(file)))}

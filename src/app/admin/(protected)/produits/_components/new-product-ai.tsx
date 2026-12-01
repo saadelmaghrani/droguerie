@@ -28,7 +28,6 @@ import {
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
 import { NOTES_MAX_LENGTH as NOTES_MAX } from "@/server/ai/product-text-prompt";
 import type { DraftPart, DraftResult } from "@/server/ai/draft-service";
-import { ACCEPTED_FORMATS_LABEL } from "@/lib/media";
 import { ImageDropzone } from "../../_components/image-dropzone";
 
 export type ProductDraft = Extract<DraftResult, { ok: true }>;
@@ -272,7 +271,7 @@ export function NewProductAi({
                   </ol>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit ({ACCEPTED_FORMATS_LABEL}). La 1re est traitée (fond blanc, photos) ; les autres aident
+                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re est traitée (fond blanc, photos) ; les autres aident
                   l&apos;IA à lire la marque, l&apos;étiquette et les détails, sans être publiées. Une photo du dos ou d&apos;un autre côté
                   en 2e position sert aussi à la 2e photo supplémentaire (cette autre face, au lieu d&apos;un autre angle).
                 </p>

@@ -2,40 +2,28 @@
 
 // Zone d'envoi d'image : clic ou glisser-déposer. Vérification rapide côté navigateur
 // (taille, type) pour éviter un envoi inutile ; le serveur revérifie TOUT (vrai format, etc.).
-// Photos HEIC (iPhone) : converties en JPEG dès la sélection (heic-convert.ts), pour toutes les zones d'envoi.
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Loader2 } from "lucide-react";
-import { ACCEPTED_IMAGE_TYPES, checkImageFile, isHeicFile } from "@/lib/media";
+import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
-/** Ouvre le sélecteur de fichiers et appelle onFile avec une image valide (HEIC converti en JPEG au préalable). */
+export function checkImageFile(file: File): string | null {
+  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).";
+  if (file.size > MAX_UPLOAD_BYTES) {
+    return `Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo). Maximum : ${MAX_UPLOAD_BYTES / 1024 / 1024} Mo.`;
+  }
+  return null;
+}
+
+/** Ouvre le sélecteur de fichiers et appelle onFile avec une image valide. */
 export function useImagePicker(onFile: (file: File) => void) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [converting, setConverting] = useState(false);
-  const handle = async (file: File | undefined) => {
+  const handle = (file: File | undefined) => {
     if (!file) return;
     const error = checkImageFile(file);
-    if (error) {
-      toast.error(error);
-      return;
-    }
-    if (!isHeicFile(file)) {
-      onFile(file);
-      return;
-    }
-    setConverting(true);
-    const toastId = toast.loading("Conversion de la photo HEIC en JPEG…");
-    try {
-      const { heicToJpeg } = await import("./heic-convert");
-      const result = await heicToJpeg(file);
-      if (result.ok) {
-        toast.dismiss(toastId);
-        onFile(result.file);
-      } else toast.error(result.error, { id: toastId, duration: 10_000 });
-    } finally {
-      setConverting(false);
-    }
+    if (error) toast.error(error);
+    else onFile(file);
   };
   const input = (
     <input
@@ -46,12 +34,12 @@ export function useImagePicker(onFile: (file: File) => void) {
       tabIndex={-1}
       aria-hidden
       onChange={(e) => {
-        void handle(e.target.files?.[0]);
+        handle(e.target.files?.[0]);
         e.target.value = ""; // permet de renvoyer le même fichier
       }}
     />
   );
-  return { open: () => inputRef.current?.click(), handle, input, converting };
+  return { open: () => inputRef.current?.click(), handle, input };
 }
 
 export function ImageDropzone({
@@ -71,8 +59,7 @@ export function ImageDropzone({
 }) {
   const [dragging, setDragging] = useState(false);
   const picker = useImagePicker(onFile);
-  const busy = pending || picker.converting;
-  const inactive = busy || disabled;
+  const inactive = pending || disabled;
 
   return (
     // Le champ fichier est À CÔTÉ du bouton (un élément interactif dans un <button> est du HTML invalide).
@@ -90,7 +77,7 @@ export function ImageDropzone({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        if (!inactive) void picker.handle(e.dataTransfer.files?.[0]);
+        if (!inactive) picker.handle(e.dataTransfer.files?.[0]);
       }}
       className={cn(
         "flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-4 text-center text-sm text-muted-foreground transition-colors",
@@ -99,9 +86,9 @@ export function ImageDropzone({
         className,
       )}
     >
-      {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <ImagePlus className="size-6" aria-hidden />}
-      <span className="font-medium text-foreground">{picker.converting ? "Conversion HEIC…" : pending ? "Envoi et traitement…" : label}</span>
-      {hint && !busy && <span className="text-xs">{hint}</span>}
+      {pending ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <ImagePlus className="size-6" aria-hidden />}
+      <span className="font-medium text-foreground">{pending ? "Envoi et traitement…" : label}</span>
+      {hint && !pending && <span className="text-xs">{hint}</span>}
     </button>
     </div>
   );

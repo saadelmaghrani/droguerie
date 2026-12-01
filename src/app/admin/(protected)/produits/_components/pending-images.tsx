@@ -10,7 +10,7 @@ import { Download, Maximize2, RefreshCw, RotateCcw, RotateCw, Star, X } from "lu
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
-import { productImageFileName, ACCEPTED_FORMATS_LABEL } from "@/lib/media";
+import { productImageFileName } from "@/lib/media";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
 import { downloadImage, localFileExtension, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
@@ -172,7 +172,7 @@ export function PendingImages({
           <li>
             <ImageDropzone
               label="Ajouter une photo"
-              hint={`Glissez-déposez ou cliquez · ${ACCEPTED_FORMATS_LABEL} · 8 Mo max`}
+              hint="Glissez-déposez ou cliquez · JPEG, PNG, WebP · 8 Mo max"
               pending={false}
               disabled={disabled}
               onFile={add}

@@ -15,7 +15,7 @@ import { ArrowLeft, ArrowRight, Download, Maximize2, RotateCcw, RotateCw, Sparkl
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
-import { mediaUrl, productImageFileName, ACCEPTED_FORMATS_LABEL } from "@/lib/media";
+import { mediaUrl, productImageFileName } from "@/lib/media";
 import {
   appendToOrder,
   initialDraftOrder,
@@ -249,7 +249,7 @@ export function DraftPhotos({
           <li>
             <ImageDropzone
               label="Ajouter une photo"
-              hint={`Glissez-déposez ou cliquez · ${ACCEPTED_FORMATS_LABEL} · 8 Mo max`}
+              hint="Glissez-déposez ou cliquez · JPEG, PNG, WebP · 8 Mo max"
               pending={false}
               disabled={disabled}
               onFile={addFile}

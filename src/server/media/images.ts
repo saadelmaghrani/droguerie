@@ -4,7 +4,7 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import sharp, { type Metadata } from "sharp";
-import { HEIC_CONVERT_MAX_SIDE, IMAGE_PRESETS, MAX_UPLOAD_BYTES, type ImagePreset } from "@/lib/media";
+import { IMAGE_PRESETS, MAX_UPLOAD_BYTES, type ImagePreset } from "@/lib/media";
 import { rotatedSize, sharpAngle, type QuarterTurn } from "@/lib/image-rotation";
 import { localStorage } from "./storage";
 
@@ -17,24 +17,6 @@ export type ProcessedImage = { key: string; width: number; height: number };
 export type ImageResult = { ok: true; image: ProcessedImage } | { ok: false; error: string };
 
 const MB = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} Mo`;
-
-/**
- * Le serveur sait-il décoder les photos HEIC d'iPhone (compression HEVC) ? Dépend de la libvips de sharp : les
- * binaires précompilés n'ont que l'AV1 (AVIF) — sharp n'annonce alors que « .avif » pour le format heif.
- * Sans décodeur, les photos HEIC sont converties en JPEG dans le navigateur (Safari), sinon refusées avec un
- * message explicite (jamais une erreur générique).
- */
-export function heicDecodingAvailable(): boolean {
-  return (sharp.format.heif?.input as { fileSuffix?: string[] } | undefined)?.fileSuffix?.includes(".heic") ?? false;
-}
-
-export const HEIC_UNSUPPORTED_MESSAGE =
-  "Photo HEIC (iPhone) non lisible par le serveur. Ouvrez la page avec Safari (conversion automatique), ou envoyez la photo en JPEG (iPhone : Réglages › Appareil photo › Formats › « Le plus compatible »).";
-
-/** Photo HEIC/HEIF en HEVC que la libvips du serveur ne sait pas décoder → message explicite, sinon null. */
-function heicError(metadata: Metadata): string | null {
-  return metadata.format === "heif" && metadata.compression === "hevc" && !heicDecodingAvailable() ? HEIC_UNSUPPORTED_MESSAGE : null;
-}
 
 /** Vérifie la valeur reçue d'un formulaire : un vrai fichier, non vide, pas trop lourd. */
 export function readUploadedFile(value: FormDataEntryValue | null): { ok: true; file: File } | { ok: false; error: string } {
@@ -69,10 +51,8 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     return { ok: false, error: "Ce fichier n'est pas une image lisible." };
   }
   if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) {
-    return { ok: false, error: "Format non accepté. Utilisez une photo JPEG, PNG, WebP ou HEIC." };
+    return { ok: false, error: "Format non accepté. Utilisez une photo JPEG, PNG ou WebP." };
   }
-  const heic = heicError(metadata);
-  if (heic) return { ok: false, error: heic };
   if (metadata.width * metadata.height > MAX_INPUT_PIXELS) {
     return { ok: false, error: "Image trop grande (plus de 50 millions de pixels). Réduisez sa taille avant de l'envoyer." };
   }
@@ -114,10 +94,12 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     // Échec en cours de route (ex. HEIC iPhone non décodable) : on ne laisse aucun fichier orphelin.
     await localStorage.removeVariants(key, written);
     console.error("[images] traitement impossible :", error);
-    const isHeic = metadata.format === "heif";
+    const isHeic = metadata.format === "heif" && metadata.compression === "hevc";
     return {
       ok: false,
-      error: isHeic ? HEIC_UNSUPPORTED_MESSAGE : "Impossible de traiter cette image. Essayez avec une autre photo.",
+      error: isHeic
+        ? "Format HEIC (iPhone) non pris en charge. Envoyez la photo en JPEG (iPhone : Réglages → Appareil photo → Formats → « Le plus compatible »)."
+        : "Impossible de traiter cette image. Essayez avec une autre photo.",
     };
   }
 }
@@ -135,9 +117,7 @@ export async function readReferenceImage(file: File): Promise<{ ok: true; png: B
   } catch {
     return { ok: false, error: "Ce fichier n'est pas une image lisible." };
   }
-  if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) return { ok: false, error: "Format non accepté. Utilisez une photo JPEG, PNG, WebP ou HEIC." };
-  const heic = heicError(metadata);
-  if (heic) return { ok: false, error: heic };
+  if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) return { ok: false, error: "Format non accepté. Utilisez une photo JPEG, PNG ou WebP." };
   if (metadata.width * metadata.height > MAX_INPUT_PIXELS) return { ok: false, error: "Image trop grande (plus de 50 millions de pixels)." };
   if (!metadata.width || !metadata.height || metadata.width < 200 || metadata.height < 200) return { ok: false, error: "Image trop petite (200 × 200 pixels minimum)." };
   try {
@@ -149,39 +129,8 @@ export async function readReferenceImage(file: File): Promise<{ ok: true; png: B
     const webp = await sharp(oriented).resize({ width: 800, height: 800, fit: "inside", withoutEnlargement: true }).webp({ quality: 80 }).toBuffer();
     return { ok: true, png: oriented, webp };
   } catch {
-    return { ok: false, error: metadata.format === "heif" ? HEIC_UNSUPPORTED_MESSAGE : "Impossible de lire cette photo." };
-  }
-}
-
-/**
- * Photo HEIC / HEIF → JPEG (qualité 92), redressée selon son orientation, SANS métadonnées (ni EXIF ni GPS), en
- * mémoire. Utilisée quand le navigateur ne sait pas convertir lui-même (Chrome, Firefox) : l'aperçu, la rotation
- * et l'envoi travaillent ensuite sur un JPEG ordinaire. Message explicite si le serveur n'a pas le codec.
- */
-export async function convertHeicToJpeg(file: File): Promise<{ ok: true; jpeg: Buffer } | { ok: false; error: string }> {
-  const input = Buffer.from(await file.arrayBuffer());
-  let metadata: Metadata;
-  try {
-    metadata = await sharp(input, { limitInputPixels: false }).metadata();
-  } catch {
-    return { ok: false, error: "Ce fichier n'est pas une image lisible." };
-  }
-  if (metadata.format !== "heif") return { ok: false, error: "Ce fichier n'est pas une photo HEIC." };
-  const heic = heicError(metadata);
-  if (heic) return { ok: false, error: heic };
-  if (!metadata.width || !metadata.height || metadata.width * metadata.height > MAX_INPUT_PIXELS) {
-    return { ok: false, error: "Image trop grande (plus de 50 millions de pixels)." };
-  }
-  try {
-    const jpeg = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS, animated: false })
-      .autoOrient()
-      .resize({ width: HEIC_CONVERT_MAX_SIDE, height: HEIC_CONVERT_MAX_SIDE, fit: "inside", withoutEnlargement: true })
-      .jpeg({ quality: 92, mozjpeg: true })
-      .toBuffer();
-    return { ok: true, jpeg };
-  } catch (error) {
-    console.error("[images] conversion HEIC impossible :", error);
-    return { ok: false, error: HEIC_UNSUPPORTED_MESSAGE };
+    const isHeic = metadata.format === "heif" && metadata.compression === "hevc";
+    return { ok: false, error: isHeic ? "Format HEIC (iPhone) non pris en charge : envoyez la photo en JPEG." : "Impossible de lire cette photo." };
   }
 }
 

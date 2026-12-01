@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCEPTED_FORMATS_LABEL, ACCEPTED_IMAGE_TYPES, checkImageFile, isHeicFile, mediaUrl, productImageFileName } from "./media";
+import { mediaUrl, productImageFileName } from "./media";
 
 describe("nom du fichier téléchargé", () => {
   it("<slug>-<n° de photo>.webp (photo principale = 1)", () => {
@@ -22,28 +22,5 @@ describe("nom du fichier téléchargé", () => {
   });
   it("URL de la version la plus grande conservée", () => {
     expect(mediaUrl("products/x/abc", "orig")).toBe("/media/products/x/abc-orig.webp");
-  });
-});
-
-describe("photos HEIC / HEIF (iPhone)", () => {
-  it("reconnues par le type ou par l'extension (type vide sous Chrome / Windows)", () => {
-    for (const f of [
-      { name: "IMG_0001.HEIC", type: "" },
-      { name: "photo.heif", type: "" },
-      { name: "x", type: "image/heic" },
-      { name: "x", type: "image/heif-sequence" },
-    ]) expect(isHeicFile(f)).toBe(true);
-    for (const f of [{ name: "photo.jpg", type: "image/jpeg" }, { name: "heic.txt", type: "text/plain" }]) expect(isHeicFile(f)).toBe(false);
-  });
-  it("acceptées par la zone d'envoi (type, extension et aide)", () => {
-    expect(ACCEPTED_IMAGE_TYPES.split(",")).toEqual(expect.arrayContaining(["image/heic", "image/heif", ".heic", ".heif"]));
-    expect(ACCEPTED_FORMATS_LABEL).toContain("HEIC");
-    expect(checkImageFile({ name: "IMG_0001.HEIC", type: "", size: 2_000_000 })).toBeNull();
-    expect(checkImageFile({ name: "a.heic", type: "image/heic", size: 2_000_000 })).toBeNull();
-  });
-  it("les autres règles restent : pas de SVG, pas de non-image, 8 Mo maximum", () => {
-    expect(checkImageFile({ name: "a.svg", type: "image/svg+xml", size: 10 })).toMatch(/n'est pas une photo \(JPEG, PNG, WebP, HEIC\)/);
-    expect(checkImageFile({ name: "a.pdf", type: "application/pdf", size: 10 })).toMatch(/n'est pas une photo/);
-    expect(checkImageFile({ name: "a.heic", type: "", size: 9 * 1024 * 1024 })).toMatch(/trop lourd/);
   });
 });
