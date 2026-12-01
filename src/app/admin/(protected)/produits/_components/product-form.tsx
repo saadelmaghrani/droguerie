@@ -104,7 +104,7 @@ export function ProductForm({
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
   // Création avec l'IA : proposition générée (photos + texte) et choix de l'admin.
   const [draft, setDraft] = useState<ProductDraft | null>(null);
-  const [draftSelection, setDraftSelection] = useState<DraftSelection>({ order: [], uploads: [] });
+  const [draftSelection, setDraftSelection] = useState<DraftSelection>({ order: [], uploads: [], rotations: {} });
   const [generating, setGenerating] = useState(false);
   // Catégorie proposée par l'IA (existante ou nouvelle) et choix « nouvelle catégorie » en cours.
   const [aiCategory, setAiCategory] = useState<CategorySuggestion | null>(null);
@@ -133,7 +133,7 @@ export function ProductForm({
     // Avec l'IA : photos générées retenues + photos ajoutées à la main (emplacements réservés, remplis par l'envoi).
     const { choice, files: draftFiles } = draft ? draftChoiceOf(draftSelection) : { choice: null, files: [] };
     // Photos à envoyer, avec la rotation choisie dans l'aperçu (appliquée par le serveur à l'envoi).
-    const files = draft ? draftFiles.map((file) => ({ file, rotation: 0 as QuarterTurn })) : pendingImages.map((i) => ({ file: i.file, rotation: i.rotation }));
+    const files: { file: File; rotation: QuarterTurn }[] = draft ? draftFiles : pendingImages.map((i) => ({ file: i.file, rotation: i.rotation }));
     let cancelled = false;
     (async () => {
       if (draft && choice) {
@@ -143,6 +143,7 @@ export function ProductForm({
             // Photos générées : seules celles choisies par l'admin sont rattachées au produit.
             const result = await attachProductDraftAction(productId, draft.draftId, choice);
             if (!result.ok) toast.error(result.message);
+            else if (result.rotationErrors > 0) toast.warning("Une rotation de photo n'a pas pu être appliquée : pivotez-la depuis la fiche.");
           } else {
             // Aucune photo générée retenue : le brouillon (fichiers générés) est supprimé.
             await discardProductDraftAction(draft.draftId);
@@ -380,7 +381,14 @@ export function ProductForm({
                 />
               ) : (
                 draft ? (
-                  <DraftPhotos key={draft.draftId} draft={draft} selection={draftSelection} onChange={setDraftSelection} disabled={pending || uploadProgress !== null} />
+                  <DraftPhotos
+                    key={draft.draftId}
+                    draft={draft}
+                    selection={draftSelection}
+                    onChange={setDraftSelection}
+                    disabled={pending || uploadProgress !== null}
+                    productSlug={values.slug || slugify(values.name)}
+                  />
                 ) : (
                   <PendingImages
                     images={pendingImages}

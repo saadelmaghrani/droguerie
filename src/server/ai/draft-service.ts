@@ -27,6 +27,7 @@ import { budgetError, ESTIMATED_COST_USD } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeMontage, composeWhite, cutoutProduct, MONTAGE_LABELS, type CutoutProduct, type MontageStyle } from "./studio-cutout";
 import { normalizeOrder, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
+import { rotateImage } from "@/server/products/images-service";
 
 export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 
@@ -216,7 +217,7 @@ type ImageOutput = DraftImage & { role: "studio" | "extra"; slot?: ExtraSlot };
  * supprime les fichiers non retenus. La photo d'origine, si elle n'est pas publiée, reste en sauvegarde
  * sur la photo principale (« Revenir à la photo d'origine »).
  */
-export async function attachDraftToProduct(productId: string, draftId: string, choice: DraftChoice): Promise<{ ok: true; count: number } | { ok: false; message: string }> {
+export async function attachDraftToProduct(productId: string, draftId: string, choice: DraftChoice): Promise<{ ok: true; count: number; rotationErrors: number } | { ok: false; message: string }> {
   const draft = await prisma.productDraft.findUnique({ where: { id: draftId } });
   if (!draft || draft.consumedAt) return { ok: false, message: "Les photos générées ont expiré : ajoutez-les depuis la fiche." };
   const generations = await prisma.aiGeneration.findMany({ where: { draftId, status: "PENDING" } });
@@ -265,7 +266,21 @@ export async function attachDraftToProduct(productId: string, draftId: string, c
   });
   if (result === null) return { ok: false, message: "Ce produit a déjà des photos : les photos générées n'ont pas été ajoutées." };
   await Promise.all(unused.map((key) => deleteImageFiles(key, "product")));
-  return { ok: true, count: result };
+  // Rotations choisies dans l'aperçu : appliquées MAINTENANT seulement (produit créé), photo par photo
+  // (la photo d'origine gardée en sauvegarde est pivotée avec elle, voir rotateImage).
+  let rotationErrors = 0;
+  for (const { slot, position } of slots) {
+    const rotation = choice.rotations?.[slot];
+    if (!rotation) continue;
+    const image = await prisma.productImage.findUnique({ where: { productId_position: { productId, position } }, select: { id: true } });
+    if (!image) continue;
+    const rotated = await rotateImage(image.id, rotation);
+    if (!rotated.ok) {
+      rotationErrors++;
+      console.error(`[IA] rotation de la photo ${position + 1} non appliquée :`, rotated.message);
+    }
+  }
+  return { ok: true, count: result, rotationErrors };
 }
 
 /** Abandon (nouvelle photo, page quittée) : fichiers supprimés, propositions refusées. */

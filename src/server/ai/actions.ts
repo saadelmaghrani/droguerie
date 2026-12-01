@@ -56,6 +56,8 @@ const choiceSchema = z.object({
   // Photos retenues, dans l'ordre (la 1re = principale) ; nettoyé à nouveau par le service.
   // « upload » : emplacement d'une photo ajoutée à la main (envoyée juste après).
   order: z.array(z.enum([...DRAFT_SLOTS, UPLOAD_ITEM])).min(1).max(MAX_PRODUCT_PHOTOS),
+  // Rotations en attente des photos générées (aperçu), appliquées au rattachement.
+  rotations: z.partialRecord(z.enum(DRAFT_SLOTS), z.union([z.literal(90), z.literal(180), z.literal(270)])).optional(),
 });
 
 /** Après « Créer le produit » : rattache les photos choisies par l'admin. */

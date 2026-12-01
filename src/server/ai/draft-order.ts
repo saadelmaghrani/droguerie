@@ -19,7 +19,14 @@ export const MAX_PRODUCT_PHOTOS = 3;
  * Si la photo d'origine n'en fait pas partie, elle est gardée en sauvegarde (non publiée) sur la principale,
  * pour « Revenir à la photo d'origine ».
  */
-export type DraftChoice = { order: DraftOrderItem[] };
+export type DraftChoice = {
+  order: DraftOrderItem[];
+  /**
+   * Rotations choisies dans l'aperçu (quart de tour horaire) pour les photos générées retenues : appliquées aux
+   * fichiers seulement au rattachement, après « Créer le produit » (rien n'est modifié avant).
+   */
+  rotations?: Partial<Record<DraftSlot, 90 | 180 | 270>>;
+};
 
 /**
  * Emplacement réservé à une photo ajoutée À LA MAIN par l'admin avant la création : le fichier est envoyé

@@ -6,13 +6,16 @@
 //    (sinon la photo d'origine) puis les montages.
 //  - L'admin peut ajouter ses propres photos (emplacement « Ajouter une photo »), réordonner, définir la
 //    principale et retirer chaque photo.
+//  - Par photo : rotation 90° EN ATTENTE (aperçu immédiat), aperçu en grand, téléchargement.
 // Rien n'est enregistré ici : après « Créer le produit », product-form.tsx rattache les photos générées
-// (attachDraftToProduct, emplacements des photos manuelles réservés), envoie les fichiers, puis compacte.
-import { useEffect, useRef } from "react";
-import { ArrowLeft, ArrowRight, RotateCcw, Sparkles, Star, TriangleAlert, X } from "lucide-react";
+// (attachDraftToProduct, qui applique alors les rotations ; emplacements des photos manuelles réservés), envoie les
+// fichiers ajoutés à la main (avec leur rotation), puis compacte.
+import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, ArrowRight, Download, Maximize2, RotateCcw, RotateCw, Sparkles, Star, TriangleAlert, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { mediaUrl } from "@/lib/media";
+import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
+import { mediaUrl, productImageFileName } from "@/lib/media";
 import {
   appendToOrder,
   initialDraftOrder,
@@ -26,21 +29,34 @@ import {
 import { ImageDropzone } from "../../_components/image-dropzone";
 import type { ProductDraft } from "./new-product-ai";
 import type { PendingImage } from "./pending-images";
+import { downloadImage, localFileExtension, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
 /**
  * Choix de l'admin : `order` contient des emplacements générés (« ai-0 », « studio »…) et des identifiants de
  * photos ajoutées à la main (`uploads`), dans l'ordre d'affichage.
  */
-export type DraftSelection = { order: string[]; uploads: PendingImage[] };
+export type DraftSelection = {
+  order: string[];
+  uploads: PendingImage[];
+  /** Rotations en attente des photos GÉNÉRÉES (par emplacement) ; celles ajoutées à la main portent la leur. */
+  rotations: Record<string, QuarterTurn>;
+};
 
-type Photo = { id: string; label: string; src: string; ai: boolean; generated: boolean };
+/** `full` : version la plus grande (aperçu en grand, téléchargement). */
+type Photo = { id: string; label: string; src: string; full: string; ai: boolean; generated: boolean; file?: File };
 
 /** Photos générées disponibles (générations réussies uniquement). */
 function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
   const photos: Photo[] = [
-    ...draft.extras.flatMap((e) => (e.part.ok ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), ai: e.kind === "ai", generated: true }] : [])),
-    ...(draft.studio.ok ? [{ id: "studio", label: "Fond blanc (détourage)", src: mediaUrl(draft.studio.value.key, 800), ai: false, generated: true }] : []),
-    { id: "original", label: "Photo d'origine", src: mediaUrl(draft.original.key, 800), ai: false, generated: true },
+    ...draft.extras.flatMap((e) =>
+      e.part.ok
+        ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), full: mediaUrl(e.part.value.key, "orig"), ai: e.kind === "ai", generated: true }]
+        : [],
+    ),
+    ...(draft.studio.ok
+      ? [{ id: "studio", label: "Fond blanc (détourage)", src: mediaUrl(draft.studio.value.key, 800), full: mediaUrl(draft.studio.value.key, "orig"), ai: false, generated: true }]
+      : []),
+    { id: "original", label: "Photo d'origine", src: mediaUrl(draft.original.key, 800), full: mediaUrl(draft.original.key, "orig"), ai: false, generated: true },
   ];
   return new Map(photos.map((p) => [p.id, p]));
 }
@@ -48,15 +64,23 @@ function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
 /** Choix initial : uniquement les images IA générées (sinon fond blanc + montages). */
 export function defaultDraftSelection(draft: ProductDraft): DraftSelection {
   const generated = (kind: "ai" | "montage") => draft.extras.filter((e) => e.kind === kind && e.part.ok).map((e) => e.slot);
-  return { order: initialDraftOrder(draft.studio.ok ? "studio" : "original", generated("ai"), generated("montage")), uploads: [] };
+  return { order: initialDraftOrder(draft.studio.ok ? "studio" : "original", generated("ai"), generated("montage")), uploads: [], rotations: {} };
 }
 
-/** Pour le serveur : emplacements générés tels quels, photos manuelles remplacées par « upload ». */
-export function draftChoiceOf(selection: DraftSelection): { choice: DraftChoice; files: File[] } {
+/**
+ * Pour le serveur : emplacements générés tels quels (avec leur rotation en attente), photos manuelles remplacées
+ * par « upload » (fichiers envoyés ensuite, avec leur rotation).
+ */
+export function draftChoiceOf(selection: DraftSelection): { choice: DraftChoice; files: { file: File; rotation: QuarterTurn }[] } {
   const uploads = new Map(selection.uploads.map((u) => [u.id, u]));
+  const rotations: NonNullable<DraftChoice["rotations"]> = {};
+  for (const id of selection.order) {
+    const rotation = selection.rotations[id];
+    if (!uploads.has(id) && rotation) rotations[id as DraftSlot] = rotation;
+  }
   return {
-    choice: { order: selection.order.map((id) => (uploads.has(id) ? UPLOAD_ITEM : (id as DraftSlot))) },
-    files: selection.order.flatMap((id) => (uploads.has(id) ? [uploads.get(id)!.file] : [])),
+    choice: { order: selection.order.map((id) => (uploads.has(id) ? UPLOAD_ITEM : (id as DraftSlot))), rotations },
+    files: selection.order.flatMap((id) => (uploads.has(id) ? [{ file: uploads.get(id)!.file, rotation: uploads.get(id)!.rotation }] : [])),
   };
 }
 
@@ -65,17 +89,33 @@ export function DraftPhotos({
   selection,
   onChange,
   disabled,
+  productSlug,
 }: {
   draft: ProductDraft;
   selection: DraftSelection;
   onChange: (selection: DraftSelection) => void;
   disabled: boolean;
+  /** Slug en cours de saisie : nom des fichiers téléchargés. */
+  productSlug: string;
 }) {
+  const [previewId, setPreviewId] = useState<string | null>(null);
   const generated = generatedPhotos(draft);
   const photos = new Map<string, Photo>([
     ...generated,
-    ...selection.uploads.map((u): [string, Photo] => [u.id, { id: u.id, label: u.file.name, src: u.previewUrl, ai: false, generated: false }]),
+    ...selection.uploads.map((u): [string, Photo] => [
+      u.id,
+      { id: u.id, label: u.file.name, src: u.previewUrl, full: u.previewUrl, ai: false, generated: false, file: u.file },
+    ]),
   ]);
+  const uploadById = new Map(selection.uploads.map((u) => [u.id, u]));
+  const rotationOf = (id: string): QuarterTurn => uploadById.get(id)?.rotation ?? selection.rotations[id] ?? 0;
+  const rotate = (id: string, direction: "left" | "right") => {
+    const next = nextRotation(rotationOf(id), direction);
+    if (uploadById.has(id)) onChange({ ...selection, uploads: selection.uploads.map((u) => (u.id === id ? { ...u, rotation: next } : u)) });
+    else onChange({ ...selection, rotations: { ...selection.rotations, [id]: next } });
+  };
+  const fileNameOf = (photo: Photo, index: number) =>
+    productImageFileName(productSlug, index, photo.file ? localFileExtension(photo.file, rotationOf(photo.id)) : "webp");
   const order = selection.order.filter((id) => photos.has(id));
   const setOrder = (next: string[]) => onChange({ ...selection, order: next });
   const initial = defaultDraftSelection(draft).order;
@@ -93,12 +133,12 @@ export function DraftPhotos({
   const addFile = (file: File) => {
     if (room <= 0) return;
     const upload = { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), rotation: 0 as const };
-    onChange({ order: [...order, upload.id], uploads: [...selection.uploads, upload] });
+    onChange({ ...selection, order: [...order, upload.id], uploads: [...selection.uploads, upload] });
   };
   const remove = (id: string) => {
     const upload = selection.uploads.find((u) => u.id === id);
     if (upload) URL.revokeObjectURL(upload.previewUrl);
-    onChange({ order: order.filter((i) => i !== id), uploads: selection.uploads.filter((u) => u.id !== id) });
+    onChange({ ...selection, order: order.filter((i) => i !== id), uploads: selection.uploads.filter((u) => u.id !== id) });
   };
 
   return (
@@ -116,42 +156,85 @@ export function DraftPhotos({
           return (
             <li key={id} data-order-slot={photo.generated ? id : "upload"} className="grid min-w-0 content-start gap-2">
               <div className="relative aspect-square overflow-hidden rounded-lg border bg-white">
+                {/* Clic sur la photo : aperçu en grand (vérifier les détails, le texte). */}
+                <button
+                  type="button"
+                  onClick={() => setPreviewId(id)}
+                  className="absolute inset-0 z-0 cursor-zoom-in rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  aria-label={`Agrandir la photo ${position}`}
+                />
                 {/* eslint-disable-next-line @next/next/no-img-element -- WebP déjà générés ou aperçu local (blob:) */}
-                <img src={photo.src} alt={`Photo ${position} : ${photo.label}`} className="absolute inset-0 size-full object-contain" />
+                <img
+                  src={photo.src}
+                  alt={`Photo ${position} : ${photo.label}`}
+                  className="pointer-events-none absolute inset-0 size-full object-contain"
+                  style={rotationStyle(rotationOf(id))}
+                />
+                {rotationOf(id) !== 0 && (
+                  <Badge variant="outline" className="pointer-events-none absolute top-1.5 right-1.5 bg-background/90" title="Appliquée à la création du produit">
+                    <RotateCw className="size-3" aria-hidden />
+                    {rotationOf(id)}°
+                  </Badge>
+                )}
                 {index === 0 && (
-                  <Badge className="absolute bottom-1.5 left-1.5 gap-1">
+                  <Badge className="pointer-events-none absolute bottom-1.5 left-1.5 gap-1">
                     <Star className="size-3" aria-hidden />
                     Principale
                   </Badge>
                 )}
                 {photo.ai && (
-                  <Badge variant="secondary" className="absolute top-1.5 left-1.5">
+                  <Badge variant="secondary" className="pointer-events-none absolute top-1.5 left-1.5">
                     <Sparkles className="size-3" aria-hidden />
                     IA
                   </Badge>
                 )}
               </div>
               <span className="truncate text-xs text-muted-foreground" title={photo.label}>{photo.label}</span>
-              <div className="flex items-center gap-1">
-                <Button type="button" variant="ghost" size="icon-sm" disabled={disabled || index === 0} onClick={() => setOrder(moveInOrder(order, id, -1))} aria-label={`Avancer la photo ${position}`} title="Avancer">
-                  <ArrowLeft aria-hidden />
-                </Button>
-                <Button type="button" variant="ghost" size="icon-sm" disabled={disabled || index === order.length - 1} onClick={() => setOrder(moveInOrder(order, id, 1))} aria-label={`Reculer la photo ${position}`} title="Reculer">
-                  <ArrowRight aria-hidden />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  // La photo principale est obligatoire : la dernière photo ne peut pas être retirée.
-                  disabled={disabled || order.length === 1}
-                  onClick={() => remove(id)}
-                  aria-label={`Retirer la photo ${position}`}
-                  title={order.length === 1 ? "Photo principale obligatoire" : "Retirer (elle ne sera pas enregistrée)"}
-                  className="ml-auto text-destructive hover:text-destructive"
-                >
-                  <X aria-hidden />
-                </Button>
+              {/* 2 rangées fixes : ordre + orientation | aperçu, téléchargement, retrait. */}
+              <div className="grid gap-0.5" role="toolbar" aria-label={`Actions de la photo ${position}`}>
+                <div className="flex items-center gap-0.5">
+                  <Button type="button" variant="ghost" size="icon-sm" disabled={disabled || index === 0} onClick={() => setOrder(moveInOrder(order, id, -1))} aria-label={`Avancer la photo ${position}`} title="Avancer">
+                    <ArrowLeft aria-hidden />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon-sm" disabled={disabled || index === order.length - 1} onClick={() => setOrder(moveInOrder(order, id, 1))} aria-label={`Reculer la photo ${position}`} title="Reculer">
+                    <ArrowRight aria-hidden />
+                  </Button>
+                  <span className="mx-1 h-4 w-px bg-border" aria-hidden />
+                  <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={() => rotate(id, "left")} aria-label={`Pivoter la photo ${position} de 90° vers la gauche`} title="Pivoter à gauche (90°)">
+                    <RotateCcw aria-hidden />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={() => rotate(id, "right")} aria-label={`Pivoter la photo ${position} de 90° vers la droite`} title="Pivoter à droite (90°)">
+                    <RotateCw aria-hidden />
+                  </Button>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setPreviewId(id)} aria-label={`Agrandir la photo ${position}`} title="Voir en grand">
+                    <Maximize2 aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => downloadImage(photo.full, rotationOf(id), fileNameOf(photo, index))}
+                    aria-label={`Télécharger la photo ${position} (${fileNameOf(photo, index)})`}
+                    title="Télécharger"
+                  >
+                    <Download aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    // La photo principale est obligatoire : la dernière photo ne peut pas être retirée.
+                    disabled={disabled || order.length === 1}
+                    onClick={() => remove(id)}
+                    aria-label={`Retirer la photo ${position}`}
+                    title={order.length === 1 ? "Photo principale obligatoire" : "Retirer (elle ne sera pas enregistrée)"}
+                    className="ml-auto text-destructive hover:text-destructive"
+                  >
+                    <X aria-hidden />
+                  </Button>
+                </div>
               </div>
               {index > 0 && (
                 <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => setOrder(makeMainInOrder(order, id))} className="h-auto justify-start py-1.5 text-left whitespace-normal">
@@ -191,8 +274,30 @@ export function DraftPhotos({
       )}
       <p className="text-xs text-muted-foreground">
         Jusqu&apos;à {MAX_PRODUCT_PHOTOS} photos. Les photos que vous ajoutez sont enregistrées telles quelles ; la première est la photo
-        principale.
+        principale. Cliquez sur une photo pour la voir en grand ; une rotation est montrée tout de suite et appliquée à la
+        création du produit.
       </p>
+      <PhotoPreviewDialog
+        photo={(() => {
+          const index = previewId ? order.indexOf(previewId) : -1;
+          const photo = index >= 0 ? photos.get(previewId!) : undefined;
+          if (!photo) return null;
+          const rotation = rotationOf(photo.id);
+          return {
+            src: photo.full,
+            rotation,
+            title: `${index === 0 ? "Photo principale" : `Photo ${index + 1}`} — ${photo.label}`,
+            description: rotation
+              ? `Rotation de ${rotation}° en attente : appliquée à la création du produit.`
+              : photo.ai
+                ? "Image redessinée par l'IA : vérifiez la marque, le logo, les inscriptions et les couleurs."
+                : "Pas encore enregistrée : rattachée au produit à sa création.",
+            alt: `Photo ${index + 1} : ${photo.label}`,
+            fileName: fileNameOf(photo, index),
+          };
+        })()}
+        onClose={() => setPreviewId(null)}
+      />
       {missing.length > 0 && room > 0 && (
         <div>
           <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={() => setOrder(appendToOrder(order, missing))}>

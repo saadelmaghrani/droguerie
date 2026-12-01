@@ -77,6 +77,11 @@ disponibles uniquement via la carte « Générer avec l'IA » de la page « Nouv
   quitter la page sans enregistrer ne change ni les fichiers ni le site public.
   - **Création** : les photos restent dans le navigateur ; la rotation est envoyée avec chaque photo après « Créer le
     produit » et appliquée par `processImage(…, rotation)` (après le redressement EXIF), en une seule fois.
+  - **Création avec l'IA** (photos proposées, `draft-photos.tsx`) : mêmes contrôles sur chaque photo générée
+    (rotation, aperçu en grand pour vérifier le texte et le logo, téléchargement `<slug>-<n>.webp`). Les fichiers
+    du brouillon ne sont pas modifiés ; la rotation part avec le choix (`DraftChoice.rotations`) et
+    `attachDraftToProduct` l'applique juste après avoir rattaché les photos au produit créé (la photo d'origine
+    gardée en sauvegarde est pivotée avec elle). Photos ajoutées à la main : comme ci-dessus.
   - **Modification** : « Enregistrer » envoie `imageRotations` (`{ "<clé de stockage>": 90 | 180 | 270 }`) à
     `saveProduct`, qui applique `applyPendingRotations` après la mise à jour du produit. La rotation vise le FICHIER
     (clé de stockage), pas l'emplacement : une photo déplacée entre-temps garde sa rotation ; une photo remplacée ou

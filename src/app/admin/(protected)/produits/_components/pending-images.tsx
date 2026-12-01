@@ -12,13 +12,10 @@ import { Button } from "@/components/ui/button";
 import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
 import { productImageFileName } from "@/lib/media";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
-import { downloadImage, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
+import { downloadImage, localFileExtension, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
 export type PendingImage = { id: string; file: File; previewUrl: string; rotation: QuarterTurn };
 
-/** Extension du fichier téléchargé : la photo telle que choisie (sans rotation) garde son format. */
-const extensionOf = (image: PendingImage) =>
-  image.rotation ? "webp" : ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[image.file.type] ?? "jpg";
 
 const MAX = 3;
 
@@ -150,7 +147,7 @@ export function PendingImages({
   const makePrimary = (image: PendingImage) => onChange([image, ...images.filter((i) => i.id !== image.id)]);
   const rotate = (image: PendingImage, direction: "left" | "right") =>
     onChange(images.map((i) => (i.id === image.id ? { ...i, rotation: nextRotation(i.rotation, direction) } : i)));
-  const fileNameOf = (image: PendingImage, index: number) => productImageFileName(productSlug, index, extensionOf(image));
+  const fileNameOf = (image: PendingImage, index: number) => productImageFileName(productSlug, index, localFileExtension(image.file, image.rotation));
   const previewIndex = images.findIndex((i) => i.id === previewId);
   const previewImage = previewIndex >= 0 ? images[previewIndex]! : null;
 

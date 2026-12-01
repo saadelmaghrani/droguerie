@@ -11,6 +11,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { QuarterTurn } from "@/lib/image-rotation";
 
+/** Extension d'une photo choisie mais pas encore envoyée : son format d'origine, ou WebP si elle est pivotée. */
+export function localFileExtension(file: File, rotation: QuarterTurn): string {
+  if (rotation) return "webp";
+  return ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif" } as Record<string, string>)[file.type] ?? "jpg";
+}
+
 /** Style d'une vignette pivotée (conteneur carré + object-contain : l'image reste entière). */
 export const rotationStyle = (rotation: QuarterTurn) =>
   rotation ? { transform: `rotate(${rotation}deg)`, transition: "transform 150ms ease-out" } : { transition: "transform 150ms ease-out" };
