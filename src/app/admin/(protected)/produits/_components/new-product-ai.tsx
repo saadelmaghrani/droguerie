@@ -272,16 +272,14 @@ export function NewProductAi({
                   </ol>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re est traitée (fond blanc, photos IA) ; les autres aident
-                  l&apos;IA à lire la marque, l&apos;étiquette et les détails, sans être publiées. Une photo du dos ou d&apos;un autre côté
-                  en 2e position sert aussi à la 2e photo IA (cette autre face, au lieu d&apos;un autre angle).
+                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re devient la photo principale (fond blanc) ; la 2e
+                  (dos, autre côté) sert à la 2e photo IA. Les autres aident l&apos;IA, sans être publiées.
                 </p>
               </div>
               <div className="grid gap-3 text-sm">
                 <p>
-                  À partir de vos photos, en un clic : photo principale sur fond blanc (<strong>produit strictement identique</strong>), photos
-                  générées par l&apos;IA en option, nom, description (sans prix, sans caractéristique inventée) et catégorie choisie en comparant
-                  avec les produits déjà rangés dans votre catalogue.
+                  En un clic : photo principale sur fond blanc (<strong>produit identique</strong>), photos IA en option, nom,
+                  description et catégorie d&apos;après votre catalogue.
                 </p>
 
                 <fieldset className="grid gap-2" disabled={disabled || !configured}>
@@ -302,8 +300,7 @@ export function NewProductAi({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Redessinées par OpenAI (à vérifier), {formatUsd(scenePhotoCost)} par photo
-                    {photoCount > 1 ? ` (${photoCount} photos de référence envoyées)` : ""}, environ une minute.
+                    Redessinées (à vérifier) · {formatUsd(scenePhotoCost)} par photo · ≈ 1 min.
                   </p>
                   {aiScenes && (
                     <div className="grid gap-1" role="radiogroup" aria-label="Fond des photos générées par l'IA">
@@ -332,8 +329,7 @@ export function NewProductAi({
                     </div>
                   )}
                   <p className="text-xs text-muted-foreground">
-                    Montages <strong>gratuits</strong> avec le produit d&apos;origine (studio, table en bois) : dans la section
-                    « Photos » de la fiche, sans passer par l&apos;IA.
+                    Montages gratuits (studio, table) : section « Photos ».
                   </p>
                 </fieldset>
 
@@ -352,12 +348,12 @@ export function NewProductAi({
                     placeholder="Ex. : marque Spontex, lot de 10, face abrasive pour casseroles, convient aux surfaces fragiles…"
                   />
                   <p className="text-xs text-muted-foreground">
-                    Matière, marque, taille, usage, argument clé… L&apos;IA s&apos;appuie dessus en priorité pour le nom et la description.
+                    Marque, matière, taille, usage… utilisés en priorité pour le texte.
                   </p>
                 </div>
 
                 <p className="text-sm" aria-live="polite">
-                  Coût estimé de cette génération : <strong>{formatUsd(cost)}</strong>
+                  Coût estimé : <strong>{formatUsd(cost)}</strong>
                   {aiScenes && <span className="text-muted-foreground"> (dont {extraCount} × {formatUsd(scenePhotoCost).replace("≈ ", "")} de photos IA)</span>}
                   {configured && photoCount > 1 && <span className="text-muted-foreground"> · {photoCount} photos lues par l&apos;IA</span>}
                 </p>
@@ -365,8 +361,7 @@ export function NewProductAi({
                   <p className="flex items-start gap-1.5 text-amber-800">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                     <span>
-                      La rédaction automatique n&apos;est pas disponible : aucune clé API OpenAI valide n&apos;est configurée. Seule la photo
-                      principale fond blanc sera préparée. Ajoutez la clé dans{" "}
+                      Aucune clé OpenAI valide : seule la photo fond blanc sera préparée. Ajoutez la clé dans{" "}
                       <Link href="/admin/parametres#ia" className="font-medium underline underline-offset-2">
                         Paramètres › Assistant IA
                       </Link>
