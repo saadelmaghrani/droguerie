@@ -1,17 +1,24 @@
-// Pictogrammes des catégories (menu, pastilles, tuiles). Icônes en trait fin (lucide, licence ISC),
-// dans la couleur principale du site. L'admin en choisit une ; sinon, suggestion d'après le nom.
+// Pictogrammes des catégories (menu, pastilles, tuiles). Icônes en trait fin (lucide, licence ISC, et pictogrammes
+// maison au même format : custom-category-icons.tsx), dans la couleur principale du site. L'admin en choisit une ;
+// sinon, suggestion d'après le nom. Clés enregistrées en base : ajouter, jamais renommer ni supprimer.
 // Logique pure : serveur + navigateur. Testé par category-icons.test.ts.
 import {
   AirVent, Archive, Bath, Bike, Boxes, BrickWall, Brush, Cable, Car, CookingPot, Drill, Droplets, Fish, Flame, Flower2,
   Gift, Hammer, House, KeyRound, Lamp, LayoutGrid, Lightbulb, Lock, Nut, Package, PaintBucket, Paintbrush, PaintRoller,
   PawPrint, Plug, Ruler, Scissors, Shirt, Shovel, ShowerHead, Smartphone, Sofa, Sparkles, SprayCan, Sprout, Thermometer,
-  Toolbox, Trash, Utensils, WashingMachine, WavesLadder, Wrench, Zap, type LucideIcon,
+  Toolbox, Trash, Utensils, WashingMachine, WavesLadder, Wrench, Zap,
 } from "lucide-react";
+import type { ComponentType } from "react";
+import { Sponge, type CategoryIconProps } from "./custom-category-icons";
+
+/** Icône lucide ou pictogramme maison (defineCategoryIcon) : mêmes propriétés. */
+type CategoryIconComponent = ComponentType<CategoryIconProps>;
 
 export const CATEGORY_ICONS = {
   sparkles: { label: "Entretien", Icon: Sparkles },
   "spray-can": { label: "Produits ménagers", Icon: SprayCan },
   brush: { label: "Brosse", Icon: Brush },
+  sponge: { label: "Éponges", Icon: Sponge }, // pictogramme maison
   "washing-machine": { label: "Lessive", Icon: WashingMachine },
   trash: { label: "Poubelles", Icon: Trash },
   "paint-roller": { label: "Peinture", Icon: PaintRoller },
@@ -57,7 +64,7 @@ export const CATEGORY_ICONS = {
   shirt: { label: "Textile", Icon: Shirt },
   gift: { label: "Cadeaux", Icon: Gift },
   package: { label: "Divers", Icon: Package },
-} as const satisfies Record<string, { label: string; Icon: LucideIcon }>;
+} as const satisfies Record<string, { label: string; Icon: CategoryIconComponent }>;
 
 export type CategoryIconKey = keyof typeof CATEGORY_ICONS;
 export const CATEGORY_ICON_KEYS = Object.keys(CATEGORY_ICONS) as CategoryIconKey[];
