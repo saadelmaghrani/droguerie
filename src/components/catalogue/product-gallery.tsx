@@ -1,22 +1,22 @@
 "use client";
 
 // Galerie de la fiche produit : grande photo + vignettes cliquables (3 photos maximum).
-import { useState } from "react";
-import type { IconKey } from "@/lib/category-icons";
-import { ProductPlaceholder } from "./product-placeholder";
+// Image par défaut (pas de photo) : rendue par le serveur (`placeholder`), pour ne pas envoyer au navigateur le
+// registre complet des pictogrammes.
+import { useState, type ReactNode } from "react";
 import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 type GalleryImage = { id: string; storageKey: string; width: number; height: number };
 
-export function ProductGallery({ images, productName, placeholderIcon }: { images: GalleryImage[]; productName: string; placeholderIcon: IconKey }) {
+export function ProductGallery({ images, productName, placeholder }: { images: GalleryImage[]; productName: string; placeholder: ReactNode }) {
   const [selectedId, setSelectedId] = useState(images[0]?.id);
   const selected = images.find((i) => i.id === selectedId) ?? images[0];
 
   if (!selected) {
     return (
       <div className="aspect-square overflow-hidden rounded-2xl ring-1 ring-slate-200">
-        <ProductPlaceholder icon={placeholderIcon} size="lg" />
+        {placeholder}
       </div>
     );
   }

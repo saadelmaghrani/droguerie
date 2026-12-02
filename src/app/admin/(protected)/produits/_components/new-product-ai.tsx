@@ -21,11 +21,11 @@ import {
   estimateGenerationUsd,
   formatUsd,
   MAX_AI_PHOTOS,
+  NOTES_MAX_LENGTH as NOTES_MAX,
   TYPICAL_COST_USD,
   type ExtraCount,
 } from "@/lib/ai-costs";
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
-import { NOTES_MAX_LENGTH as NOTES_MAX } from "@/server/ai/product-text-prompt";
 import type { DraftPart, DraftResult } from "@/server/ai/draft-service";
 import { ImageDropzone } from "../../_components/image-dropzone";
 

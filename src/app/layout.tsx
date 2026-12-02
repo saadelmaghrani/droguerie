@@ -9,9 +9,12 @@ const geistSans = Geist({
   subsets: ["latin"],
 });
 
+// Police à chasse fixe : utilisée seulement dans quelques écrans de l'admin (font-mono). Pas de préchargement :
+// le navigateur ne la télécharge que si une page l'affiche (le site public ne la charge plus).
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
+  preload: false,
 });
 
 export const metadata: Metadata = {

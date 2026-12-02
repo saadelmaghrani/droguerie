@@ -9,6 +9,7 @@ import { productWhatsappValues, renderWhatsappTemplate } from "@/lib/whatsapp-te
 import type { ProductDetailData } from "@/server/products/preview";
 import { WhatsappIcon } from "@/components/site/whatsapp-icon";
 import { ProductGallery } from "./product-gallery";
+import { ProductPlaceholder } from "./product-placeholder";
 
 export function ProductDetail({
   product,
@@ -55,7 +56,7 @@ export function ProductDetail({
       </nav>
 
       <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
-        <ProductGallery images={product.images} productName={product.name} placeholderIcon={product.category.icon} />
+        <ProductGallery images={product.images} productName={product.name} placeholder={<ProductPlaceholder icon={product.category.icon} size="lg" />} />
 
         <div className="grid content-start gap-5">
           <div className="grid gap-2">

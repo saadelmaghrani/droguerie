@@ -281,15 +281,20 @@ export type PublicProduct = ProductDetailData & { categoryId: string; updatedAt:
 export async function getPublicProduct(slug: string): Promise<PublicProduct | null> {
   "use cache";
   cached();
-  const product = await prisma.product.findFirst({
-    where: { slug, ...visibleWhere },
-    include: {
-      category: { select: { id: true, name: true, slug: true, isActive: true, icon: true, whatsappNumber: { select: { phone: true, isActive: true } } } },
-      images: { orderBy: { position: "asc" }, select: { id: true, storageKey: true, width: true, height: true } },
-    },
-  });
+  // Les deux lectures en parallèle ; seulement les colonnes affichées.
+  const [product, defaultNumber] = await Promise.all([
+    prisma.product.findFirst({
+      where: { slug, ...visibleWhere },
+      select: {
+        id: true, name: true, slug: true, description: true, reference: true, brand: true, status: true,
+        price: true, showPrice: true, directOrderEnabled: true, updatedAt: true,
+        category: { select: { id: true, name: true, slug: true, isActive: true, icon: true, whatsappNumber: { select: { phone: true, isActive: true } } } },
+        images: { orderBy: { position: "asc" }, select: { id: true, storageKey: true, width: true, height: true } },
+      },
+    }),
+    prisma.whatsappNumber.findFirst({ where: { isDefault: true }, select: { phone: true, isActive: true } }),
+  ]);
   if (!product) return null;
-  const defaultNumber = await prisma.whatsappNumber.findFirst({ where: { isDefault: true }, select: { phone: true, isActive: true } });
   const { whatsappNumber, id: categoryId, icon, ...rest } = product.category;
   const category = { ...rest, icon: categoryIconKey(icon, rest.name) };
   return {

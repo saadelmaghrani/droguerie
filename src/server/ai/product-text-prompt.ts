@@ -1,6 +1,7 @@
 // Nom + description + catégorie d'un produit par l'IA : consigne, format de réponse, lecture du résultat.
 // Sans "server-only" : logique pure, testée par ai.test.ts.
 import { z } from "zod";
+import { NOTES_MAX_LENGTH } from "@/lib/ai-costs";
 import { cleanCategoryName, findSimilarCategory } from "@/lib/category-match";
 
 /**
@@ -59,7 +60,7 @@ export type ProductTextHints = {
   notes?: string;
 };
 
-export const NOTES_MAX_LENGTH = 500;
+export { NOTES_MAX_LENGTH };
 
 /** Notes nettoyées : caractères de contrôle retirés, espaces normalisés, longueur limitée. */
 export function cleanNotes(notes: string | null | undefined): string {

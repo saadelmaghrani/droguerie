@@ -15,6 +15,8 @@ export const TYPICAL_COST_USD = {
 
 /** Photos du même produit fournies à l'IA : la 1re est traitée (fond blanc…), les autres servent de références. */
 export const MAX_AI_PHOTOS = 4;
+/** « Notes pour l'IA » : longueur maximale (ici et non dans product-text-prompt.ts : ce dernier charge zod). */
+export const NOTES_MAX_LENGTH = 500;
 /** Photo de référence après réduction dans le navigateur (≈ 0,5 Mo en temps normal). */
 export const MAX_AI_REFERENCE_BYTES = 4 * 1024 * 1024;
 /** Total des photos d'une génération : sous la limite des requêtes (12 Mo, next.config.ts) avec une marge. */

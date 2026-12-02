@@ -47,8 +47,9 @@ async function HomeContent() {
   const showCategories = settings.showCategories && categories.length > 0;
   const shown: Record<HomeSection, boolean> = { categories: showCategories, featured: showFeatured, newArrivals: showNew };
   const visibleSections = settings.homeSectionsOrder.filter((id) => shown[id]);
-  // Images chargées en priorité : seulement pour la 1re grille de produits affichée (haut de page).
-  const firstProductSection = visibleSections.find((id) => id !== "categories");
+  // Images chargées tout de suite : seulement celles de la 1re section (juste sous la bannière). Les sections
+  // suivantes sont sous le premier écran : chargement différé.
+  const firstSection = visibleSections[0];
 
   return (
     <>
@@ -92,17 +93,17 @@ async function HomeContent() {
           id === "categories" ? (
             <section key={id} aria-labelledby="cats">
               <h2 id="cats" className="mb-4 text-xl font-semibold tracking-tight text-slate-900 sm:text-2xl">Nos catégories</h2>
-              <CategoryTiles categories={categories} />
+              <CategoryTiles categories={categories} eager={firstSection === "categories"} />
             </section>
           ) : id === "featured" ? (
             <section key={id}>
               <SectionTitle title={HOME_SECTION_INFO.featured.label} href="/produits" linkLabel="Tout voir" />
-              <ProductGrid products={featured} priorityCount={id === firstProductSection ? 2 : 0} />
+              <ProductGrid products={featured} priorityCount={id === firstSection ? 2 : 0} />
             </section>
           ) : (
             <section key={id}>
               <SectionTitle title="Nouveautés" href="/produits" linkLabel="Tout le catalogue" />
-              <ProductGrid products={newest} priorityCount={id === firstProductSection ? 2 : 0} />
+              <ProductGrid products={newest} priorityCount={id === firstSection ? 2 : 0} />
             </section>
           ),
         )}
