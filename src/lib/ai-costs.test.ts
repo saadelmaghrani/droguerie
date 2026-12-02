@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiUploadSizeError, estimateGenerationUsd, formatUsd } from "./ai-costs";
+import { aiUploadSizeError, DEFAULT_SCENE_BACKGROUND, estimateGenerationUsd, formatUsd, parseDraftOptions } from "./ai-costs";
 
 describe("estimateGenerationUsd", () => {
   it("sans photo IA : seul le texte est payant (montages gratuits : section Photos)", () => {
@@ -43,5 +43,20 @@ describe("formatUsd", () => {
     expect(formatUsd(0)).toBe("gratuit");
     expect(formatUsd(0.001)).toBe("≈ 0,001 $");
     expect(formatUsd(0.101)).toBe("≈ 0,10 $");
+  });
+});
+
+describe("options de génération reçues", () => {
+  it("fond des photos IA : toujours blanc pur", () => {
+    expect(DEFAULT_SCENE_BACKGROUND).toBe("white");
+    expect(parseDraftOptions("2")).toEqual({ extraCount: 2, sceneBackground: "white" });
+    expect(parseDraftOptions("1")?.sceneBackground).toBe("white");
+  });
+  it("aucune photo IA si rien n'est demandé ; nombre invalide refusé", () => {
+    expect(parseDraftOptions(null)).toEqual({ extraCount: 0, sceneBackground: "white" });
+    expect(parseDraftOptions("")).toEqual({ extraCount: 0, sceneBackground: "white" });
+    expect(parseDraftOptions("3")).toBeNull();
+    expect(parseDraftOptions("scene")).toBeNull();
+    expect(parseDraftOptions("-1")).toBeNull();
   });
 });

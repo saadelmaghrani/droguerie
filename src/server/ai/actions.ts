@@ -9,17 +9,13 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/server/auth/dal";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { readReferenceImage, readUploadedFile } from "@/server/media/images";
-import { MAX_AI_PHOTOS, MAX_AI_REFERENCE_BYTES } from "@/lib/ai-costs";
+import { MAX_AI_PHOTOS, MAX_AI_REFERENCE_BYTES, parseDraftOptions } from "@/lib/ai-costs";
 import { attachDraftToProduct, createProductDraft, discardDraft, type DraftResult, type ReferencePhoto } from "./draft-service";
 import { DRAFT_SLOTS, MAX_PRODUCT_PHOTOS, UPLOAD_ITEM } from "./draft-order";
 import { isAiFeatureEnabled } from "./client";
 import { cleanNotes } from "./product-text-prompt";
 
 const uuid = z.uuid();
-const draftOptionsSchema = z.object({
-  extraCount: z.union([z.literal(0), z.literal(1), z.literal(2)]),
-  sceneBackground: z.enum(["white", "scene"]),
-});
 
 /**
  * Un seul clic : fond blanc + nom/description (+ 1 ou 2 photos IA si demandées). Rien n'est
@@ -52,20 +48,16 @@ export async function generateProductDraftAction(formData: FormData): Promise<Dr
   const category = uuid.safeParse(categoryId).success
     ? await prisma.category.findUnique({ where: { id: categoryId }, select: { name: true } })
     : null;
-  const options = draftOptionsSchema.safeParse({
-    // Photos IA (payantes) : seulement si demandées explicitement.
-    extraCount: Number(formData.get("extraCount") ?? 0),
-    // Fond blanc pur sauf choix explicite « Mise en scène ».
-    sceneBackground: formData.get("sceneBackground") === "scene" ? "scene" : "white",
-  });
-  if (!options.success) return { ok: false, message: "Choix de photos invalide." };
+  // Photos IA (payantes) : seulement si demandées explicitement ; fond toujours blanc pur #FFFFFF.
+  const options = parseDraftOptions(formData.get("extraCount"));
+  if (!options) return { ok: false, message: "Choix de photos invalide." };
   const notes = cleanNotes(String(formData.get("notes") ?? ""));
   return createProductDraft(
     upload.file,
     references,
     { name, description: "", brand: "", reference: "", categoryName: category?.name ?? "", notes },
     admin.id,
-    options.data,
+    options,
   );
 }
 

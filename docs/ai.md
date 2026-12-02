@@ -252,8 +252,10 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
 - **Garantie** (`enforceWhiteBackground`) : l'image renvoyée par OpenAI est détourée localement puis recadrée
   comme la photo principale (`composeWhite` : #FFFFFF, centré, 12 % de marge). Repli si détourage impossible :
   pixels quasi blancs (≥ 240) forcés à #FFFFFF (`whitenNearWhite`).
-- **Indication contraire** : choix « Fond des photos IA → Mise en scène (table, studio) » dans la carte
-  « Générer avec l'IA » (`sceneBackground = "scene"`) : anciennes consignes `SCENE_PROMPTS`, image non retouchée.
+- **Toujours fond blanc** (depuis le 02/12/2026) : le choix « Fond des photos IA » a été retiré de la carte
+  « Générer avec l'IA » ; le serveur impose `sceneBackground = "white"` (`parseDraftOptions`, `ai-costs.ts`, testé) et
+  ignore toute autre valeur envoyée. Les consignes `SCENE_PROMPTS` (« scene ») restent dans le code mais ne sont plus
+  utilisées. Décor gratuit (studio, table) : montages de la section « Photos ».
 - Libellés (`aiSceneLabel`, `draft-order.ts`) : « Fond blanc · produit entier » / « Fond blanc · autre face (photo 2) »
   ou « Fond blanc · autre angle » ; idem « Mise en scène · … ». Les montages (section Photos) partent de la photo
   choisie par l'admin : pour l'autre face, choisir la photo du dos comme photo de départ.

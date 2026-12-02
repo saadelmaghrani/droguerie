@@ -32,11 +32,23 @@ export function aiUploadSizeError(sizes: readonly number[]): string | null {
   return null;
 }
 
-/** Fond des photos « Générées par l'IA » : blanc pur par défaut ; mise en scène seulement si choisie. */
+/**
+ * Fond des photos « Générées par l'IA ». Depuis le 02/12/2026 : TOUJOURS blanc pur #FFFFFF (plus de choix dans
+ * l'admin). « scene » reste connu des consignes (scenes-openai.ts) mais n'est plus jamais demandé.
+ */
 export type SceneBackground = "white" | "scene";
 export const DEFAULT_SCENE_BACKGROUND: SceneBackground = "white";
 export const EXTRA_COUNTS = [0, 1, 2] as const;
 export type ExtraCount = (typeof EXTRA_COUNTS)[number];
+
+/**
+ * Options de génération reçues du navigateur : nombre de photos IA (0 si absent), fond TOUJOURS blanc
+ * (une ancienne valeur « sceneBackground » envoyée est ignorée). null si le nombre est invalide.
+ */
+export function parseDraftOptions(extraCount: unknown): { extraCount: ExtraCount; sceneBackground: SceneBackground } | null {
+  const count = extraCount === null || extraCount === undefined || extraCount === "" ? 0 : Number(extraCount);
+  return (EXTRA_COUNTS as readonly number[]).includes(count) ? { extraCount: count as ExtraCount, sceneBackground: DEFAULT_SCENE_BACKGROUND } : null;
+}
 
 /**
  * Coût estimé d'une génération : texte (si OpenAI est configuré) + photos IA éventuelles (`extraCount`). Chaque photo de

@@ -17,14 +17,12 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import {
   aiUploadSizeError,
-  DEFAULT_SCENE_BACKGROUND,
   EXTRA_COUNTS,
   estimateGenerationUsd,
   formatUsd,
   MAX_AI_PHOTOS,
   TYPICAL_COST_USD,
   type ExtraCount,
-  type SceneBackground,
 } from "@/lib/ai-costs";
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
 import { NOTES_MAX_LENGTH as NOTES_MAX } from "@/server/ai/product-text-prompt";
@@ -85,7 +83,6 @@ export function NewProductAi({
   // Photos générées par l'IA (payantes) : aucune par défaut, choix explicite. Sans clé OpenAI : impossible.
   const [extraCountChoice, setExtraCount] = useState<ExtraCount>(0);
   const extraCount: ExtraCount = configured ? extraCountChoice : 0;
-  const [sceneBackground, setSceneBackground] = useState<SceneBackground>(DEFAULT_SCENE_BACKGROUND);
   const [notes, setNotes] = useState("");
   const aiScenes = extraCount > 0;
   const photoCount = Math.max(photos.length, 1);
@@ -117,7 +114,6 @@ export function NewProductAi({
     data.set("name", hints.name);
     data.set("categoryId", hints.categoryId);
     data.set("extraCount", String(extraCount));
-    data.set("sceneBackground", sceneBackground);
     data.set("notes", notes);
     startTransition(async () => {
       try {
@@ -186,7 +182,7 @@ export function NewProductAi({
             <ul className="grid gap-1.5 text-sm">
               {[
                 STEPS.studio,
-                ...(extraCount === 0 ? [] : [`${extraCount} photo${extraCount > 1 ? "s" : ""} IA ${sceneBackground === "white" ? "sur fond blanc" : "mise" + (extraCount > 1 ? "s" : "") + " en scène"} (OpenAI)`]),
+                ...(extraCount === 0 ? [] : [`${extraCount} photo${extraCount > 1 ? "s" : ""} IA sur fond blanc (OpenAI)`]),
                 ...(configured ? [STEPS.text] : []),
               ].map((step) => (
                 <li key={step} className="flex items-center gap-2">
@@ -296,36 +292,7 @@ export function NewProductAi({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Redessinées (à vérifier) · {formatUsd(scenePhotoCost)} par photo · ≈ 1 min.
-                  </p>
-                  {aiScenes && (
-                    <div className="grid gap-1" role="radiogroup" aria-label="Fond des photos générées par l'IA">
-                      <span className="text-xs font-medium">Fond des photos IA</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {([
-                          ["white", "Blanc pur #FFFFFF (recommandé)"],
-                          ["scene", "Mise en scène (table, studio)"],
-                        ] as const).map(([value, label]) => (
-                          <label
-                            key={value}
-                            className={`inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${sceneBackground === value ? "border-primary bg-primary/5 font-medium" : ""}`}
-                          >
-                            <input
-                              type="radio"
-                              name="ai-scene-background"
-                              value={value}
-                              checked={sceneBackground === value}
-                              onChange={() => setSceneBackground(value)}
-                              className="sr-only"
-                            />
-                            {label}
-                          </label>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    Montages gratuits (studio, table) : section « Photos ».
+                    Fond blanc, redessinées (à vérifier) · {formatUsd(scenePhotoCost)} par photo · ≈ 1 min.
                   </p>
                 </fieldset>
 
