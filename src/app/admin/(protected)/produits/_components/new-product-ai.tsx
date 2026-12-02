@@ -272,8 +272,8 @@ export function NewProductAi({
                   </ol>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re devient la photo principale (fond blanc) ; la 2e
-                  (dos, autre côté) sert à la 2e photo IA. Les autres aident l&apos;IA, sans être publiées.
+                  1–{MAX_AI_PHOTOS} photos du <strong>même</strong> produit : 1re = principale (fond blanc), 2e = dos/angle (2e photo IA),
+                  3e–4e = repères IA. Seule la 1re est publiée.
                 </p>
               </div>
               <div className="grid gap-3 text-sm">
