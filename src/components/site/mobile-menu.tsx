@@ -6,10 +6,12 @@ import { useState } from "react";
 import { House, LayoutGrid, Menu } from "lucide-react";
 import { CategoryIcon, type CategoryIconKey } from "@/lib/category-icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import type { ClientAccessLink } from "@/lib/client-access";
+import { ClientAccessIcon } from "./client-access-icon";
 
 type MenuCategory = { slug: string; name: string; productCount: number; icon: CategoryIconKey };
 
-export function MobileMenu({ storeName, categories }: { storeName: string; categories: MenuCategory[] }) {
+export function MobileMenu({ storeName, categories, clientAccess }: { storeName: string; categories: MenuCategory[]; clientAccess: ClientAccessLink | null }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
@@ -41,6 +43,21 @@ export function MobileMenu({ storeName, categories }: { storeName: string; categ
                 Tous les produits
               </Link>
             </li>
+            {clientAccess && (
+              <li>
+                <a
+                  href={clientAccess.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={close}
+                  aria-label={clientAccess.ariaLabel}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 font-medium text-slate-900 hover:bg-slate-100"
+                >
+                  <ClientAccessIcon className="size-5 text-[var(--brand)]" />
+                  {clientAccess.label}
+                </a>
+              </li>
+            )}
           </ul>
           {categories.length > 0 && (
             <>
