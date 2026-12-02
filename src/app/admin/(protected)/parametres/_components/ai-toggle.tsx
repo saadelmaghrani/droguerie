@@ -29,8 +29,7 @@ export function AiToggle({ enabled }: { enabled: boolean }) {
       <div className="grid gap-1">
         <Label htmlFor="ai-enabled">Activer l&apos;assistant IA</Label>
         <p className="text-xs text-muted-foreground">
-          Affiche « Générer avec l&apos;IA » sur la page Nouveau produit (photos et texte proposés à partir d&apos;une photo).
-          Désactivé, tout se fait à la main.
+          Affiche « Générer avec l&apos;IA » sur la page Nouveau produit. Désactivé : tout se fait à la main.
         </p>
       </div>
       <Switch id="ai-enabled" checked={checked} onCheckedChange={change} disabled={isPending} />

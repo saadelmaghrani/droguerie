@@ -459,7 +459,7 @@ export function ProductForm({
                 product.status === "PUBLISHED" ? (
                   <p className="flex items-start gap-1.5 text-sm text-amber-700">
                     <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-                    Pas de photo : le site affiche une image par défaut (pictogramme de la catégorie). Ajoutez une photo dès que possible.
+                    Pas de photo : le site affiche le pictogramme de la catégorie. Ajoutez-en une dès que possible.
                   </p>
                 ) : (
                   <p className="flex items-start gap-1.5 text-sm text-destructive">

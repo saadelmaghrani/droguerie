@@ -86,8 +86,8 @@ async function StatsContent({ searchParams }: { searchParams: SearchParams }) {
       {empty && (
         <p className="flex items-start gap-2 rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Aucune visite enregistrée sur cette période{categoryId ? " pour cette catégorie" : ""}. Les visites du site public sont
-          comptées automatiquement (celles des appareils du magasin ne le sont pas).
+          Aucune visite sur cette période{categoryId ? " pour cette catégorie" : ""}. Les visites sont comptées automatiquement,
+          sauf celles des appareils du magasin.
         </p>
       )}
 
@@ -189,8 +189,8 @@ async function StatsContent({ searchParams }: { searchParams: SearchParams }) {
       </Card>
 
       <p className="text-xs text-muted-foreground">
-        Mesure sans cookie : identifiant anonyme qui change chaque jour (aucune adresse IP conservée). Robots, aperçus de liens et
-        appareils du magasin ne sont pas comptés. Données conservées 25 mois.
+        Mesure sans cookie : identifiant anonyme renouvelé chaque jour, aucune adresse IP conservée. Robots, aperçus de liens
+        et appareils du magasin exclus. Données conservées 25 mois.
       </p>
     </div>
   );

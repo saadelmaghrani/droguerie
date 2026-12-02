@@ -196,7 +196,7 @@ function Choose({ pending, onFile, categoryNames }: { pending: boolean; onFile: 
             </div>
           </dl>
           <p className="text-muted-foreground">
-            Prix facultatif (ex. 49,90), importé <strong>masqué</strong> sur le site : à afficher ensuite fiche par fiche. Les photos s&apos;ajoutent ensuite depuis chaque fiche.
+            Prix facultatif (ex. 49,90), importé <strong>masqué</strong> sur le site : à afficher fiche par fiche. Photos à ajouter depuis chaque fiche.
           </p>
           <div className="grid gap-1.5">
             <p className="font-medium">Catégories existantes</p>

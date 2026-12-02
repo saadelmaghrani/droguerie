@@ -54,8 +54,8 @@ async function OrdersContent() {
         <ShoppingBag className="size-8 text-muted-foreground" aria-hidden />
         <p className="font-medium">Aucune commande pour le moment</p>
         <p className="max-w-md text-sm text-muted-foreground">
-          Les demandes envoyées avec le bouton « Acheter » apparaissent ici. Activez la commande directe produit par produit
-          (fiche produit › Prix et commande, ou menu « … » de la liste des produits).
+          Les demandes du bouton « Acheter » arrivent ici. La commande directe s&apos;active par produit : fiche › Prix et
+          commande, ou menu « … » de la liste.
         </p>
       </div>
     );

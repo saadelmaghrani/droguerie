@@ -95,8 +95,8 @@ export function OrderForm({ action }: { action: (state: OrderFormState, formData
         {pending ? "Envoi en cours…" : "Envoyer ma demande"}
       </button>
       <p className="text-xs text-slate-500">
-        Vos informations servent uniquement à vous contacter pour confirmer et livrer votre commande. Aucun paiement en ligne :
-        nous vous appelons pour confirmer le prix et la livraison.
+        Vos coordonnées servent uniquement à confirmer et livrer votre commande. Aucun paiement en ligne : nous vous appelons
+        pour le prix et la livraison.
       </p>
     </form>
   );

@@ -167,8 +167,7 @@ export function NewProductAi({
               <PartLine label={STEPS.text} part={draft.text} />
             </ul>
             <p className="text-sm text-muted-foreground">
-              Relisez le nom et la description ci-dessous, choisissez les photos à garder (montages gratuits possibles dans la
-              section « Photos »), puis cliquez sur « Créer le produit ».
+              Relisez le texte, choisissez les photos (montages gratuits dans « Photos »), puis « Créer le produit ».
             </p>
             <div>
               <Button type="button" variant="outline" size="sm" onClick={reset} disabled={disabled}>

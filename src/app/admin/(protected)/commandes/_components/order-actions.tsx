@@ -245,8 +245,8 @@ export function OrderActions({ order }: { order: EditableOrder }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer la commande n° {order.number} ?</AlertDialogTitle>
             <AlertDialogDescription>
-              La demande de {order.customerName} ({order.city}) sera supprimée définitivement. Cette action est irréversible.
-              Pour la garder dans l&apos;historique, passez-la plutôt au statut « Annulée ».
+              La demande de {order.customerName} ({order.city}) sera supprimée définitivement. Pour la garder dans
+              l&apos;historique, passez-la plutôt en « Annulée ».
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

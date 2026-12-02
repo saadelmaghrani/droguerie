@@ -72,7 +72,7 @@ export async function AiSettingsRow() {
             <span>
               Assistant IA indisponible : aucune clé API valide.{" "}
               <span className="font-normal text-muted-foreground">
-                Ajoutez votre clé ci-dessous. En attendant, vos produits se créent et se modifient normalement à la main.
+                Ajoutez votre clé ci-dessous. En attendant, tout se fait à la main.
               </span>
             </span>
           </p>
@@ -119,17 +119,15 @@ export async function AiSettingsRow() {
             <summary className="cursor-pointer font-medium">Comment fonctionne la facturation ?</summary>
             <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-muted-foreground">
               <li>
-                L&apos;assistant utilise le compte OpenAI <strong>du magasin</strong> (platform.openai.com). C&apos;est un compte
-                différent de l&apos;abonnement ChatGPT (Plus, Pro…).
+                Compte OpenAI <strong>du magasin</strong> (platform.openai.com), distinct de l&apos;abonnement ChatGPT.
               </li>
-              <li>Paiement à l&apos;utilisation : on ajoute du crédit au compte et chaque proposition coûte quelques centimes.</li>
+              <li>Paiement à l&apos;utilisation : crédit prépayé, quelques centimes par proposition.</li>
               <li>
-                Double sécurité : le site s&apos;arrête de lui-même au plafond mensuel ci-dessus. Un plafond peut aussi être fixé sur le
-                compte OpenAI.
+                Le site s&apos;arrête de lui-même au plafond mensuel ci-dessus ; un plafond peut aussi être fixé chez OpenAI.
               </li>
-              <li>Ordre de grandeur : nom + description ≈ 0,001 $ par produit ; photos IA (option) ≈ 0,10 $ par produit. Photos fond blanc et montages : gratuits.</li>
-              <li>Le coût affiché ici est une estimation ; le montant exact est sur le tableau de bord OpenAI.</li>
-              <li>Si l&apos;assistant est indisponible, rien n&apos;est bloqué : remplissez simplement la fiche à la main.</li>
+              <li>Ordre de grandeur : texte ≈ 0,001 $ par produit ; photos IA (option) ≈ 0,10 $. Fond blanc et montages : gratuits.</li>
+              <li>Coût affiché : estimation. Montant exact : tableau de bord OpenAI.</li>
+              <li>Assistant indisponible : rien n&apos;est bloqué, la fiche se remplit à la main.</li>
             </ul>
           </details>
         )}

@@ -192,9 +192,8 @@ export function PendingImages({
         )}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Jusqu&apos;à {MAX} photos, enregistrées telles que vous les envoyez. La première est la photo principale (affichée dans le
-        catalogue) : utilisez « Définir comme principale » pour en choisir une autre. Les rotations sont montrées tout de
-        suite et appliquées aux photos à la création du produit.
+        Jusqu&apos;à {MAX} photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à la création du
+        produit.
       </p>
       <MontageTool
         sources={images.map((i) => ({ id: i.id, label: i.label ?? i.file.name, thumb: i.previewUrl, rotation: i.rotation, load: async () => i.file }))}

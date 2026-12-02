@@ -281,9 +281,8 @@ export function DraftPhotos({
         )
       )}
       <p className="text-xs text-muted-foreground">
-        Jusqu&apos;à {MAX_PRODUCT_PHOTOS} photos. Les photos que vous ajoutez sont enregistrées telles quelles ; la première est la photo
-        principale. Cliquez sur une photo pour la voir en grand ; une rotation est montrée tout de suite et appliquée à la
-        création du produit.
+        Jusqu&apos;à {MAX_PRODUCT_PHOTOS} photos ; la 1re est la principale. Vos photos sont enregistrées telles quelles. Rotations
+        appliquées à la création du produit.
       </p>
       <MontageTool
         sources={order.map((id) => {

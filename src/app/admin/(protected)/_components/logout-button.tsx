@@ -31,8 +31,7 @@ export function LogoutButton() {
         <AlertDialogHeader>
           <AlertDialogTitle>Se déconnecter ?</AlertDialogTitle>
           <AlertDialogDescription>
-            Vous quitterez l&apos;espace d&apos;administration. Pensez à enregistrer vos modifications en cours :
-            elles seront perdues sinon.
+            Les modifications non enregistrées seront perdues.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

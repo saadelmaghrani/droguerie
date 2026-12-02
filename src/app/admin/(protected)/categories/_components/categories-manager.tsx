@@ -125,8 +125,8 @@ export function CategoriesManager({
       {!defaultNumber && (
         <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-          Aucun numéro WhatsApp par défaut : les catégories sans numéro n&apos;auront pas de bouton WhatsApp
-          fonctionnel. Ajoutez-en un dans la section WhatsApp.
+          Aucun numéro WhatsApp par défaut : les catégories sans numéro n&apos;ont pas de bouton WhatsApp. Ajoutez-en un
+          dans la section WhatsApp.
         </p>
       )}
 
@@ -271,8 +271,7 @@ export function CategoriesManager({
           <AlertDialogHeader>
             <AlertDialogTitle>Supprimer « {toDelete?.name} » ?</AlertDialogTitle>
             <AlertDialogDescription>
-              La catégorie ne contient aucun produit. Son adresse (/categories/{toDelete?.slug}) ne fonctionnera
-              plus. Cette action est définitive.
+              Catégorie vide. Son adresse (/categories/{toDelete?.slug}) ne fonctionnera plus. Action définitive.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

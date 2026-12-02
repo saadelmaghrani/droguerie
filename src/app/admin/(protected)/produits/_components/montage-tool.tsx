@@ -85,8 +85,8 @@ export function MontageTool({
           <Badge variant="secondary">Gratuit</Badge>
         </h3>
         <p className="text-xs text-muted-foreground">
-          Le produit de la photo choisie est détouré puis posé sur un décor (studio, table en bois) :{" "}
-          <strong>identique au pixel près</strong>, rien n&apos;est redessiné. Les montages s&apos;ajoutent aux photos ci-dessus.
+          Produit détouré et posé sur un décor, <strong>identique au pixel près</strong>. Les montages s&apos;ajoutent aux
+          photos ci-dessus.
         </p>
       </div>
 

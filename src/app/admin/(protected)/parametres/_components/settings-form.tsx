@@ -361,7 +361,7 @@ export function SettingsForm({
               <Field id="s-heroCtaLabel" label="Texte du bouton" error={errorOf("heroCtaLabel")} hint="Le bouton mène au catalogue. Laissez vide pour le masquer.">
                 <Input {...inputProps("heroCtaLabel")} maxLength={30} placeholder="Voir le catalogue" />
               </Field>
-              <StoreImageField kind="hero" label="Image de la bannière" imageKey={heroImageKey} hint="Format paysage conseillé (au moins 1600 px de large). Enregistrée immédiatement." />
+              <StoreImageField kind="hero" label="Image de la bannière" imageKey={heroImageKey} hint="Format paysage, 1600 px de large au moins. Enregistrée immédiatement." />
           </>
         ))}
         {panel("infos", "Informations pratiques", "Chaque information laissée vide est automatiquement masquée sur le site.", (
@@ -398,7 +398,7 @@ export function SettingsForm({
                     addressCheck ? (
                       <span className="text-destructive">{addressCheck}</span>
                     ) : (
-                      `Affichée dans le pied de page. ${ADDRESS_MAX_LINES} lignes au plus. Laissez vide pour la masquer.`
+                      `Pied de page, ${ADDRESS_MAX_LINES} lignes au plus.`
                     )
                   }
                 >
@@ -432,7 +432,7 @@ export function SettingsForm({
                     validateOpeningHours(values.openingHours) ? (
                       <span className="text-destructive">{validateOpeningHours(values.openingHours)}</span>
                     ) : (
-                      `Affichés dans le pied de page du site. Une ligne par plage (${OPENING_HOURS_MAX_LINES} au plus), ex. « Samedi : 9h00 – 13h00 ». Laissez vide pour masquer le bloc.`
+                      `Pied de page. Une ligne par plage (${OPENING_HOURS_MAX_LINES} au plus), ex. « Samedi : 9h00 – 13h00 ».`
                     )
                   }
                 >
@@ -449,7 +449,7 @@ export function SettingsForm({
         {panel(
           "whatsapp",
           "Message WhatsApp",
-          "Texte prérempli quand un client clique sur WhatsApp depuis une fiche produit, adapté à chaque produit.",
+          "Texte prérempli quand un client clique sur WhatsApp depuis une fiche produit.",
           (
             <WhatsappTemplateField
               value={values.whatsappMessageTemplate}
@@ -511,8 +511,7 @@ export function SettingsForm({
         {panel("accueil", "Page d'accueil", "Sections affichées sous la bannière : activation et ordre d'affichage.", (
           <>
               <p className="text-xs text-muted-foreground">
-                Ordre d&apos;affichage sous la bannière : utilisez les flèches pour changer la position. Une section vide est
-                masquée automatiquement.
+                Flèches : changer l&apos;ordre. Une section vide est masquée.
               </p>
               <ol className="grid gap-2" aria-label="Sections de la page d'accueil, dans l'ordre">
                 {values.homeSectionsOrder.map((id, index) => {

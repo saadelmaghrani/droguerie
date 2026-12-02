@@ -164,10 +164,8 @@ export function ProductImages({
         })}
       </ul>
       <p className="text-xs text-muted-foreground">
-        Jusqu&apos;à 3 photos, enregistrées telles que vous les envoyez. La photo principale (la première) est affichée dans le
-        catalogue : utilisez « Définir comme principale », les flèches pour changer l&apos;ordre, ou remplacez / supprimez une
-        photo. Cliquez sur une photo pour la voir en grand. Une rotation est d&apos;abord montrée en aperçu, puis appliquée
-        à la photo quand vous cliquez sur « Enregistrer ». Les métadonnées (dont la position GPS) sont retirées à l&apos;envoi.
+        Jusqu&apos;à 3 photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à
+        l&apos;enregistrement. Métadonnées (dont GPS) retirées à l&apos;envoi.
       </p>
 
       <MontageTool

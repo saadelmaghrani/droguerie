@@ -162,9 +162,9 @@ export function AiKeyForm({ status }: { status: AiKeyStatus }) {
           </Button>
         </div>
         <p id="ai-api-key-hint" className="text-xs text-muted-foreground">
-          À créer sur platform.openai.com › API keys (compte OpenAI du magasin, différent de l&apos;abonnement ChatGPT).
+          À créer sur platform.openai.com › API keys (compte du magasin, distinct de ChatGPT).
           {value.trim() ? " « Tester la clé » vérifie la clé saisie avant de l'enregistrer." : hasKey ? " « Tester la clé » vérifie la clé enregistrée." : ""}{" "}
-          La clé est enregistrée chiffrée et n&apos;est plus jamais affichée en entier.
+          Enregistrée chiffrée, jamais réaffichée en entier.
         </p>
         <div id="ai-api-key-result" aria-live="polite">
           {result && (
@@ -191,8 +191,8 @@ export function AiKeyForm({ status }: { status: AiKeyStatus }) {
             <AlertDialogHeader>
               <AlertDialogTitle>Supprimer la clé API ?</AlertDialogTitle>
               <AlertDialogDescription>
-                L&apos;assistant IA ne pourra plus rédiger les fiches produits tant qu&apos;une nouvelle clé n&apos;est pas enregistrée
-                (sauf clé fournie à l&apos;installation du site). La clé reste valable sur votre compte OpenAI.
+                L&apos;assistant IA s&apos;arrête jusqu&apos;à l&apos;enregistrement d&apos;une nouvelle clé (sauf clé fournie à
+                l&apos;installation). La clé reste valable sur votre compte OpenAI.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

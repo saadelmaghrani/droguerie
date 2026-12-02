@@ -93,8 +93,7 @@ export function WhatsappTemplateField({
           </p>
         ) : (
           <p id="s-whatsappMessageTemplate-hint" className="text-xs text-muted-foreground">
-            Laissé vide : message par défaut. Une ligne dont toutes les variables sont vides (ex. pas de référence) est retirée
-            automatiquement.
+            Vide : message par défaut. Une ligne dont toutes les variables sont vides est retirée.
           </p>
         )}
       </div>
