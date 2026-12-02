@@ -150,3 +150,26 @@ Limite : pas de correction de **perspective** (photo prise en plongée) : un mod
 - **Copies qui se chevauchent** (présentoir, pinces suspendues) : une seule silhouette, impossible à séparer sans
   redessiner. Le détourage local fait souvent ressortir l'article de devant ; pour les photos générées par l'IA,
   la consigne `SINGLE_ITEM_RULE` (`scenes-openai.ts`) impose UN exemplaire (sinon `PACK_RULE`).
+
+## Pictogrammes de catégorie ajoutés par l'admin
+
+Grille « Pictogramme » (fenêtre d'une catégorie) → **+ Ajouter** : nom (2 à 40 caractères) + fichier **SVG** (50 Ko max).
+Les pictogrammes intégrés (`src/lib/category-icons.tsx`, y compris les pictogrammes maison du code) ne changent pas.
+
+- **Nettoyage strict** (`src/lib/svg-icon.ts`, testé) : le fichier reçu n'est jamais recopié ; il est lu avec une grammaire
+  étroite puis **reconstruit** à partir d'une liste blanche (path, circle, rect, line, polyline, polygon, ellipse, g ;
+  attributs de géométrie et de trait aux valeurs vérifiées). Refusés : script, `on…`, `href`, `foreignObject`, `use`,
+  `image`, animations, texte, DOCTYPE / entités / CDATA, `url(…)` externes. Ignorés : title, defs, style, clip-path,
+  attributs des éditeurs (Illustrator, Inkscape, Figma). Couleurs → noir (seule la forme compte) ; icône au trait en
+  grille 24 → épaisseur des pictogrammes intégrés (1,75). Le résultat est ensuite rendu par sharp : un SVG qui ne
+  dessine rien est refusé.
+- **Stockage** : `UPLOAD_DIR/icons/<32 hex>.svg` (volume Docker « uploads », sauvegardé avec les photos) ; table
+  `custom_icons` (clé `custom-<hex>`, libellé). La catégorie enregistre cette clé dans `categories.icon`.
+- **Service** : `/media/icons/<hex>.svg`, `image/svg+xml` avec `Content-Security-Policy: default-src 'none'; sandbox` et
+  `nosniff` (aucun script, même ouvert directement).
+- **Affichage** (admin et site : menu mobile, pastilles, tuiles, image par défaut des produits sans photo) : même
+  élément `<svg>` 24 × 24 que les icônes intégrées, le fichier servant de **masque** à un carré de la couleur du texte
+  (`CategoryIcon`) → même taille, même couleur.
+- **Suppression** (pictogramme sélectionné → « Supprimer ce pictogramme », confirmation avec le nombre de catégories
+  concernées) : les catégories qui l'utilisaient reviennent sur « Automatique » dans la même transaction, puis le
+  fichier est supprimé. Maximum 60 pictogrammes ajoutés ; noms uniques (y compris face aux intégrés).

@@ -1,6 +1,8 @@
 // Pictogrammes des catégories (menu, pastilles, tuiles). Icônes en trait fin (lucide, licence ISC, et pictogrammes
 // maison au même format : custom-category-icons.tsx), dans la couleur principale du site. L'admin en choisit une ;
 // sinon, suggestion d'après le nom. Clés enregistrées en base : ajouter, jamais renommer ni supprimer.
+// En plus : pictogrammes AJOUTÉS PAR L'ADMIN (table custom_icons, fichiers SVG nettoyés par src/lib/svg-icon.ts),
+// clé « custom-<32 hex> » ; affichés comme un masque rempli de la couleur du texte (même boîte, même couleur).
 // Logique pure : serveur + navigateur. Testé par category-icons.test.ts.
 import {
   AirVent, Archive, Bath, Bike, Boxes, BrickWall, Brush, Cable, Car, CookingPot, Drill, Droplets, Fish, Flame, Flower2,
@@ -74,6 +76,23 @@ export function isCategoryIconKey(value: unknown): value is CategoryIconKey {
   return typeof value === "string" && Object.hasOwn(CATEGORY_ICONS, value);
 }
 
+/** Pictogramme ajouté par l'admin : « custom-<32 caractères hexadécimaux> » (jamais une clé intégrée). */
+export type CustomIconKey = `custom-${string}`;
+/** Pictogramme affichable : intégré ou ajouté par l'admin. */
+export type IconKey = CategoryIconKey | CustomIconKey;
+
+const CUSTOM_KEY_RE = /^custom-([0-9a-f]{32})$/;
+
+export function isCustomIconKey(value: unknown): value is CustomIconKey {
+  return typeof value === "string" && CUSTOM_KEY_RE.test(value);
+}
+
+/** Fichier du pictogramme ajouté (servi par /media, nettoyé à l'envoi). */
+export function customIconPath(key: CustomIconKey): string {
+  return `icons/${CUSTOM_KEY_RE.exec(key)![1]}.svg`;
+}
+export const customIconUrl = (key: CustomIconKey) => `/media/${customIconPath(key)}`;
+
 /** Mots-clés (sans accents, minuscules) → pictogramme. Le premier qui correspond l'emporte. */
 const KEYWORDS: [RegExp, CategoryIconKey][] = [
   [/piscin/, "waves-ladder"],
@@ -115,12 +134,36 @@ export function suggestCategoryIcon(name: string): CategoryIconKey {
   return KEYWORDS.find(([pattern]) => pattern.test(normalized))?.[1] ?? DEFAULT_CATEGORY_ICON;
 }
 
-/** Pictogramme à afficher : choix de l'admin s'il est valide, sinon suggestion. */
-export function categoryIconKey(icon: string | null | undefined, name: string): CategoryIconKey {
-  return isCategoryIconKey(icon) ? icon : suggestCategoryIcon(name);
+/**
+ * Pictogramme à afficher : choix de l'admin s'il est valide, sinon suggestion d'après le nom.
+ * Pictogramme ajouté (« custom-… ») : sa suppression remet les catégories concernées sur « Automatique » dans la
+ * même transaction (custom-icons.ts) ; une clé enregistrée désigne donc toujours un pictogramme existant.
+ */
+export function categoryIconKey(icon: string | null | undefined, name: string): IconKey {
+  if (isCategoryIconKey(icon) || isCustomIconKey(icon)) return icon;
+  return suggestCategoryIcon(name);
 }
 
-export function CategoryIcon({ icon, className }: { icon: CategoryIconKey; className?: string }) {
+export function CategoryIcon({ icon, className }: { icon: IconKey; className?: string }) {
+  if (isCustomIconKey(icon)) {
+    // Même élément et même boîte qu'une icône lucide (svg 24 × 24, taille donnée par la classe) ; le dessin est
+    // le SVG nettoyé utilisé comme MASQUE d'un carré rempli de la couleur du texte (currentColor).
+    const mask = `url(${customIconUrl(icon)}) center / contain no-repeat`;
+    return (
+      <svg
+        xmlns="http://www.w3.org/2000/svg"
+        width={24}
+        height={24}
+        viewBox="0 0 24 24"
+        className={className}
+        aria-hidden
+        data-icon={icon}
+        style={{ mask, WebkitMask: mask }}
+      >
+        <rect width="24" height="24" fill="currentColor" />
+      </svg>
+    );
+  }
   const { Icon } = CATEGORY_ICONS[icon];
   return <Icon className={className} aria-hidden strokeWidth={1.75} />;
 }

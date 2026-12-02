@@ -44,6 +44,7 @@ import {
   removeCategory,
   toggleCategory,
 } from "@/server/categories/actions";
+import type { CustomIconRow } from "@/server/categories/custom-icons";
 import type { CategoryRow, WhatsappOption } from "@/server/categories/service";
 import { CategoryFormDialog } from "./category-form-dialog";
 
@@ -74,9 +75,12 @@ function WhatsappInfo({ row, defaultNumber }: { row: CategoryRow; defaultNumber?
 export function CategoriesManager({
   categories,
   whatsappOptions,
+  customIcons,
 }: {
   categories: CategoryRow[];
   whatsappOptions: WhatsappOption[];
+  /** Pictogrammes ajoutés par l'admin (grille « Pictogramme »). */
+  customIcons: CustomIconRow[];
 }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryRow | null>(null);
@@ -254,6 +258,7 @@ export function CategoriesManager({
         open={formOpen}
         category={editing}
         whatsappOptions={whatsappOptions}
+        customIcons={customIcons}
         onOpenChange={setFormOpen}
         onSaved={(message) => {
           setFormOpen(false);

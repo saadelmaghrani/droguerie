@@ -9,7 +9,7 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
-import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
+import { categoryIconKey, type IconKey } from "@/lib/category-icons";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { isDemoClientStage } from "@/lib/demo-stage";
 import { normalizeHomeOrder, type HomeSection } from "@/lib/home-sections";
@@ -104,7 +104,7 @@ export type PublicCategory = {
   slug: string;
   description: string | null;
   /** Pictogramme à afficher (choix de l'admin ou suggestion d'après le nom). */
-  icon: CategoryIconKey;
+  icon: IconKey;
   productCount: number;
   /** Produits visibles dont le prix est affiché (descriptions Google : « Prix sur demande » sinon). */
   pricedCount: number;
@@ -160,7 +160,7 @@ export type ProductCardData = {
   brand: string | null;
   categoryName: string;
   /** Pictogramme de la catégorie : image par défaut si le produit n'a pas de photo. */
-  categoryIcon: CategoryIconKey;
+  categoryIcon: IconKey;
   image: { key: string; width: number; height: number } | null;
   /** Prix à afficher (DH), ou null : masqué ou non renseigné → « Prix sur demande ». */
   price: number | null;

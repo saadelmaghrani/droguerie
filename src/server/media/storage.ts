@@ -11,6 +11,8 @@ export interface Storage {
   read(file: string): Promise<Buffer | null>;
   /** Supprime tous les fichiers dont le nom commence par `${key}-` (toutes les tailles). */
   removeVariants(key: string, suffixes: string[]): Promise<void>;
+  /** Supprime un fichier précis (absent : rien à faire). */
+  remove(file: string): Promise<void>;
 }
 
 // /*turbopackIgnore: true*/ : dossier choisi à l'exécution (UPLOAD_DIR). Sans ce marquage, Turbopack
@@ -48,5 +50,9 @@ export const localStorage: Storage = {
 
   async removeVariants(key, suffixes) {
     await Promise.all(suffixes.map((suffix) => rm(/*turbopackIgnore: true*/ resolveSafe(`${key}-${suffix}.webp`), { force: true })));
+  },
+
+  async remove(file) {
+    await rm(/*turbopackIgnore: true*/ resolveSafe(file), { force: true });
   },
 };

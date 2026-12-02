@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { CircleAlert, Loader2, TriangleAlert } from "lucide-react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { CircleAlert, Loader2, Plus, Trash2, TriangleAlert } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -16,12 +17,14 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { CATEGORY_ICON_KEYS, CATEGORY_ICONS, CategoryIcon, suggestCategoryIcon, type CategoryIconKey } from "@/lib/category-icons";
+import { CATEGORY_ICON_KEYS, CATEGORY_ICONS, CategoryIcon, isCustomIconKey, suggestCategoryIcon, type IconKey } from "@/lib/category-icons";
+import { CUSTOM_ICON_LABEL_MAX, SVG_ICON_MAX_BYTES } from "@/lib/svg-icon";
 import { submitWithoutReset } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/phone";
 import { isValidSlug, slugify } from "@/lib/slug";
-import { saveCategory, type CategoryFormState } from "@/server/categories/actions";
+import { addCustomIcon, removeCustomIcon, saveCategory, type CategoryFormState } from "@/server/categories/actions";
+import type { CustomIconRow } from "@/server/categories/custom-icons";
 import type { CategoryRow, WhatsappOption } from "@/server/categories/service";
 import { appendImageChoice, CategoryImageField, imageSignature, type ImageChoice } from "./category-image-field";
 
@@ -32,12 +35,14 @@ export function CategoryFormDialog({
   open,
   category,
   whatsappOptions,
+  customIcons,
   onOpenChange,
   onSaved,
 }: {
   open: boolean;
   category: CategoryRow | null;
   whatsappOptions: WhatsappOption[];
+  customIcons: CustomIconRow[];
   onOpenChange: (open: boolean) => void;
   onSaved: (message: string) => void;
 }) {
@@ -53,6 +58,7 @@ export function CategoryFormDialog({
             key={category?.id ?? "new"}
             category={category}
             whatsappOptions={whatsappOptions}
+            customIcons={customIcons}
             onSaved={onSaved}
             onCancel={() => onOpenChange(false)}
           />
@@ -75,11 +81,13 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 function CategoryForm({
   category,
   whatsappOptions,
+  customIcons,
   onSaved,
   onCancel,
 }: {
   category: CategoryRow | null;
   whatsappOptions: WhatsappOption[];
+  customIcons: CustomIconRow[];
   onSaved: (message: string) => void;
   onCancel: () => void;
 }) {
@@ -103,13 +111,14 @@ function CategoryForm({
 
   const failure = state && !state.ok ? state : null;
   // Une erreur serveur disparaît dès que l'admin modifie le champ concerné.
-  const errorFor = (field: "name" | "slug" | "description" | "whatsappNumberId" | "image", current: string) =>
+  const errorFor = (field: "name" | "slug" | "description" | "whatsappNumberId" | "image" | "icon", current: string) =>
     failure?.fieldErrors[field] && failure.values[field] === current ? failure.fieldErrors[field] : undefined;
   const nameError = errorFor("name", name);
   const slugError = errorFor("slug", slug) ?? (slug && !isValidSlug(slug) ? "Minuscules, chiffres et tirets uniquement." : undefined);
   const descriptionError = errorFor("description", description);
   const whatsappError = errorFor("whatsappNumberId", whatsappId);
   const imageError = errorFor("image", imageSignature(image));
+  const iconError = errorFor("icon", icon);
   const generalError = failure && Object.keys(failure.fieldErrors).length === 0 ? failure.message : undefined;
 
   const defaultNumber = whatsappOptions.find((o) => o.isDefault);
@@ -205,7 +214,7 @@ function CategoryForm({
 
       <CategoryImageField currentKey={category?.imageKey ?? null} choice={image} onChange={setImage} error={imageError} disabled={pending} />
 
-      <IconPicker value={icon} onChange={setIcon} name={name} disabled={pending} />
+      <IconPicker value={icon} onChange={setIcon} name={name} disabled={pending} customIcons={customIcons} error={iconError} />
 
       <div className="grid gap-2">
         <Label htmlFor="cat-whatsapp">Numéro WhatsApp</Label>
@@ -275,10 +284,34 @@ function CategoryForm({
   );
 }
 
-/** Choix du pictogramme : « Automatique » (suggéré d'après le nom) ou une icône précise. */
-function IconPicker({ value, onChange, name, disabled }: { value: string; onChange: (icon: string) => void; name: string; disabled: boolean }) {
+/**
+ * Choix du pictogramme : « Automatique » (suggéré d'après le nom), un pictogramme intégré, ou un pictogramme
+ * AJOUTÉ par l'admin (« + Ajouter » : nom + fichier SVG, nettoyé par le serveur). Un pictogramme ajouté peut être
+ * supprimé : les catégories qui l'utilisaient reviennent sur « Automatique ».
+ */
+function IconPicker({
+  value,
+  onChange,
+  name,
+  disabled,
+  customIcons,
+  error,
+}: {
+  value: string;
+  onChange: (icon: string) => void;
+  name: string;
+  disabled: boolean;
+  customIcons: CustomIconRow[];
+  error?: string;
+}) {
   const suggested = suggestCategoryIcon(name);
-  const option = (key: string, label: string, icon: CategoryIconKey) => (
+  const [adding, setAdding] = useState(false);
+  // Pictogramme tout juste ajouté : affiché avant même le rafraîchissement de la liste par le serveur.
+  const [justAdded, setJustAdded] = useState<CustomIconRow | null>(null);
+  const icons = justAdded && !customIcons.some((i) => i.key === justAdded.key) ? [...customIcons, justAdded] : customIcons;
+  const selectedCustom = isCustomIconKey(value) ? icons.find((i) => i.key === value) : undefined;
+
+  const option = (key: string, label: string, icon: IconKey) => (
     <label
       key={key || "auto"}
       title={label}
@@ -295,13 +328,213 @@ function IconPicker({ value, onChange, name, disabled }: { value: string; onChan
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium">Pictogramme</legend>
-      <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto rounded-lg border p-1.5 sm:grid-cols-6">
+      <div className="grid max-h-56 grid-cols-4 gap-1.5 overflow-y-auto rounded-lg border p-1.5 sm:grid-cols-6" data-icon-grid>
         {option("", "Automatique", suggested)}
         {CATEGORY_ICON_KEYS.map((key) => option(key, CATEGORY_ICONS[key].label, key))}
+        {icons.map((i) => option(i.key, i.label, i.key))}
+        <button
+          type="button"
+          onClick={() => setAdding(true)}
+          disabled={disabled || adding}
+          className="flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-2 text-center text-[11px] leading-tight font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+        >
+          <Plus className="size-6" aria-hidden strokeWidth={1.75} />
+          Ajouter
+        </button>
       </div>
+      {adding && (
+        <AddIconPanel
+          disabled={disabled}
+          onCancel={() => setAdding(false)}
+          onAdded={(icon) => {
+            setJustAdded(icon);
+            onChange(icon.key);
+            setAdding(false);
+          }}
+        />
+      )}
+      {selectedCustom && !adding && (
+        <DeleteIconLine
+          icon={selectedCustom}
+          disabled={disabled}
+          onDeleted={() => {
+            if (justAdded?.key === selectedCustom.key) setJustAdded(null);
+            onChange("");
+          }}
+        />
+      )}
+      {error && (
+        <p className="flex items-start gap-1.5 text-sm text-destructive">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {error}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         Affiché dans le menu du site. « Automatique » choisit d&apos;après le nom (ici : {CATEGORY_ICONS[suggested].label.toLowerCase()}).
       </p>
     </fieldset>
+  );
+}
+
+/** Ajout d'un pictogramme : nom + fichier SVG (aperçu local dans la couleur du texte, comme dans la grille). */
+function AddIconPanel({ disabled, onCancel, onAdded }: { disabled: boolean; onCancel: () => void; onAdded: (icon: CustomIconRow) => void }) {
+  const [label, setLabel] = useState("");
+  // Nom pré-rempli d'après le fichier (remplacé si l'admin choisit un autre fichier) ou saisi (conservé).
+  const [labelTyped, setLabelTyped] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  function choose(next: File | undefined) {
+    setError(null);
+    if (!next) return;
+    if (next.size > SVG_ICON_MAX_BYTES) {
+      setError(`Fichier trop lourd (${Math.ceil(next.size / 1024)} Ko) : ${SVG_ICON_MAX_BYTES / 1024} Ko maximum.`);
+      return;
+    }
+    if (!/\.svg$/i.test(next.name) && next.type !== "image/svg+xml") {
+      setError("Format non accepté : choisissez un fichier SVG.");
+      return;
+    }
+    setFile(next);
+    setPreview(URL.createObjectURL(next));
+    if (!labelTyped || !label.trim()) setLabel(next.name.replace(/\.svg$/i, "").replace(/[-_]+/g, " ").trim().slice(0, CUSTOM_ICON_LABEL_MAX));
+  }
+
+  function submit() {
+    if (!file) {
+      setError("Choisissez un fichier SVG.");
+      return;
+    }
+    const data = new FormData();
+    data.set("file", file);
+    data.set("label", label);
+    startTransition(async () => {
+      try {
+        const result = await addCustomIcon(data);
+        if (!result.ok) {
+          setError(result.message);
+          return;
+        }
+        toast.success(result.message);
+        onAdded(result.icon);
+      } catch {
+        setError("Envoi impossible. Vérifiez la connexion et réessayez.");
+      }
+    });
+  }
+
+  const mask = preview ? `url(${preview}) center / contain no-repeat` : undefined;
+  return (
+    <div className="grid gap-3 rounded-lg border bg-muted/30 p-3" data-add-icon>
+      <p className="text-sm font-medium">Nouveau pictogramme</p>
+      <div className="flex items-start gap-3">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={disabled || pending}
+          className="flex size-16 shrink-0 items-center justify-center rounded-lg border border-dashed bg-background text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          aria-label={file ? `Changer le fichier (${file.name})` : "Choisir un fichier SVG"}
+        >
+          {mask ? (
+            <span className="size-8 bg-foreground" style={{ mask, WebkitMask: mask }} aria-hidden data-icon-preview />
+          ) : (
+            <Plus className="size-6" aria-hidden strokeWidth={1.75} />
+          )}
+        </button>
+        <input ref={inputRef} type="file" accept=".svg,image/svg+xml" className="sr-only" tabIndex={-1} onChange={(e) => choose(e.target.files?.[0])} />
+        <div className="grid min-w-0 flex-1 gap-1.5">
+          <Label htmlFor="cat-icon-label">Nom</Label>
+          <Input
+            id="cat-icon-label"
+            value={label}
+            onChange={(e) => {
+              setLabel(e.target.value.slice(0, CUSTOM_ICON_LABEL_MAX));
+              setLabelTyped(true);
+            }}
+            maxLength={CUSTOM_ICON_LABEL_MAX}
+            placeholder="Ex. : Seau et serpillière"
+            disabled={disabled || pending}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault(); // n'envoie pas le formulaire de la catégorie
+                submit();
+              }
+            }}
+          />
+          <p className="text-xs text-muted-foreground">SVG, {SVG_ICON_MAX_BYTES / 1024} Ko max · dessin simple, affiché dans la couleur du site.</p>
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
+          <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" onClick={submit} disabled={disabled || pending || !file}>
+          {pending && <Loader2 className="animate-spin" aria-hidden />}
+          Ajouter le pictogramme
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancel} disabled={pending}>
+          Annuler
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Pictogramme ajouté sélectionné : suppression (confirmation, avec le nombre de catégories concernées). */
+function DeleteIconLine({ icon, disabled, onDeleted }: { icon: CustomIconRow; disabled: boolean; onDeleted: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const usage = icon.usageCount;
+  const remove = () =>
+    startTransition(async () => {
+      try {
+        const result = await removeCustomIcon(icon.id);
+        if (result.ok) {
+          toast.success(result.message);
+          onDeleted();
+        } else toast.error(result.message);
+      } catch {
+        toast.error("Suppression impossible. Vérifiez la connexion et réessayez.");
+      } finally {
+        setConfirming(false);
+      }
+    });
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground" data-delete-icon>
+      {confirming ? (
+        <>
+          <span className="text-foreground">
+            Supprimer « {icon.label} » ?
+            {usage > 0 ? ` ${usage} catégorie${usage > 1 ? "s reviendront" : " reviendra"} au pictogramme automatique.` : ""}
+          </span>
+          <Button type="button" size="sm" variant="destructive" onClick={remove} disabled={disabled || pending}>
+            {pending && <Loader2 className="animate-spin" aria-hidden />}
+            Supprimer
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
+            Annuler
+          </Button>
+        </>
+      ) : (
+        <>
+          <span>
+            Pictogramme ajouté « {icon.label} »{usage > 0 ? ` · utilisé par ${usage} catégorie${usage > 1 ? "s" : ""}` : " · non utilisé"}
+          </span>
+          <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-destructive hover:text-destructive" onClick={() => setConfirming(true)} disabled={disabled}>
+            <Trash2 aria-hidden />
+            Supprimer ce pictogramme
+          </Button>
+        </>
+      )}
+    </div>
   );
 }

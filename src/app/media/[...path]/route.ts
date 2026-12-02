@@ -1,4 +1,6 @@
 // GET /media/<clé>-<taille>.webp — sert les images enregistrées (dossier UPLOAD_DIR).
+// GET /media/icons/<hex>.svg — pictogrammes ajoutés par l'admin (SVG reconstruit à l'envoi, src/lib/svg-icon.ts) ;
+// servis avec une politique de sécurité qui interdit tout script, même si le fichier est ouvert directement.
 // En production, Caddy pourra servir ce dossier directement (plus rapide) ; cette route
 // reste le comportement de référence et fonctionne partout.
 import { connection } from "next/server";
@@ -6,14 +8,30 @@ import { localStorage } from "@/server/media/storage";
 
 // Seuls les noms produits par le serveur sont acceptés : aucun « .. », aucune autre extension.
 const ALLOWED = /^(products\/[0-9a-f-]{36}|settings\/(logo|hero)|categories)\/[0-9a-f]{32}-(\d{3,4}|orig)\.webp$/;
+const ICON = /^icons\/[0-9a-f]{32}\.svg$/;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   await connection(); // lecture disque à chaque requête (jamais pendant le build)
   const file = (await params).path.join("/");
-  if (!ALLOWED.test(file)) return new Response("Introuvable", { status: 404 });
+  const isIcon = ICON.test(file);
+  if (!ALLOWED.test(file) && !isIcon) return new Response("Introuvable", { status: 404 });
 
   const data = await localStorage.read(file);
   if (!data) return new Response("Introuvable", { status: 404 });
+
+  if (isIcon) {
+    return new Response(new Uint8Array(data), {
+      headers: {
+        "Content-Type": "image/svg+xml; charset=utf-8",
+        "Content-Length": String(data.length),
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+        // Ouvert seul dans un onglet : aucun script, aucune ressource externe, document isolé.
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Cross-Origin-Resource-Policy": "same-origin",
+      },
+    });
+  }
 
   return new Response(new Uint8Array(data), {
     headers: {

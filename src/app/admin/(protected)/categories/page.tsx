@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/server/auth/dal";
+import { listCustomIcons } from "@/server/categories/custom-icons";
 import { listCategories, listWhatsappOptions } from "@/server/categories/service";
 import { PageHeader } from "../_components/page-header";
 import { CategoriesManager } from "./_components/categories-manager";
@@ -10,8 +11,8 @@ export const metadata: Metadata = { title: "Catégories" };
 
 async function CategoriesContent() {
   await requireAdmin(); // 1. vérification de la session, AVANT la lecture des données
-  const [categories, whatsappOptions] = await Promise.all([listCategories(), listWhatsappOptions()]);
-  return <CategoriesManager categories={categories} whatsappOptions={whatsappOptions} />;
+  const [categories, whatsappOptions, customIcons] = await Promise.all([listCategories(), listWhatsappOptions(), listCustomIcons()]);
+  return <CategoriesManager categories={categories} whatsappOptions={whatsappOptions} customIcons={customIcons} />;
 }
 
 function CategoriesSkeleton() {

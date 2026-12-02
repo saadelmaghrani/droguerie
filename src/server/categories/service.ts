@@ -7,7 +7,7 @@ import { cleanCategoryName, findSimilarCategory, uniqueCategorySlug } from "@/li
 import { prisma } from "@/lib/prisma";
 import { deleteImageFiles } from "@/server/media/images";
 
-export type CategoryField = "name" | "slug" | "description" | "whatsappNumberId" | "image";
+export type CategoryField = "name" | "slug" | "description" | "whatsappNumberId" | "image" | "icon";
 export type ServiceResult = { ok: true; message: string } | { ok: false; message: string; field?: CategoryField };
 
 export type CategoryRow = {

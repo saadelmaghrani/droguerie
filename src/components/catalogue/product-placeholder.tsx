@@ -1,9 +1,9 @@
 // Image par défaut d'un produit sans photo (produits publiés avant la règle « photo obligatoire ») :
 // pictogramme de sa catégorie sur un fond teinté de la couleur du site. Jamais une fausse photo.
-import { CategoryIcon, type CategoryIconKey } from "@/lib/category-icons";
+import { CategoryIcon, type IconKey } from "@/lib/category-icons";
 import { cn } from "@/lib/utils";
 
-export function ProductPlaceholder({ icon, size = "md", className }: { icon: CategoryIconKey; size?: "md" | "lg"; className?: string }) {
+export function ProductPlaceholder({ icon, size = "md", className }: { icon: IconKey; size?: "md" | "lg"; className?: string }) {
   return (
     <div
       role="img"

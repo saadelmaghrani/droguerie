@@ -2,14 +2,14 @@
 
 // Galerie de la fiche produit : grande photo + vignettes cliquables (3 photos maximum).
 import { useState } from "react";
-import type { CategoryIconKey } from "@/lib/category-icons";
+import type { IconKey } from "@/lib/category-icons";
 import { ProductPlaceholder } from "./product-placeholder";
 import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
 type GalleryImage = { id: string; storageKey: string; width: number; height: number };
 
-export function ProductGallery({ images, productName, placeholderIcon }: { images: GalleryImage[]; productName: string; placeholderIcon: CategoryIconKey }) {
+export function ProductGallery({ images, productName, placeholderIcon }: { images: GalleryImage[]; productName: string; placeholderIcon: IconKey }) {
   const [selectedId, setSelectedId] = useState(images[0]?.id);
   const selected = images.find((i) => i.id === selectedId) ?? images[0];
 

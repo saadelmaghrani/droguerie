@@ -4,12 +4,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { House, LayoutGrid, Menu } from "lucide-react";
-import { CategoryIcon, type CategoryIconKey } from "@/lib/category-icons";
+import { CategoryIcon, type IconKey } from "@/lib/category-icons";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import type { ClientAccessLink } from "@/lib/client-access";
 import { ClientAccessIcon } from "./client-access-icon";
 
-type MenuCategory = { slug: string; name: string; productCount: number; icon: CategoryIconKey };
+type MenuCategory = { slug: string; name: string; productCount: number; icon: IconKey };
 
 export function MobileMenu({ storeName, categories, clientAccess }: { storeName: string; categories: MenuCategory[]; clientAccess: ClientAccessLink | null }) {
   const [open, setOpen] = useState(false);

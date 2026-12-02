@@ -2,7 +2,7 @@
 // Sans authentification : la page d'aperçu appelle requireAdmin() AVANT.
 import "server-only";
 
-import { categoryIconKey, type CategoryIconKey } from "@/lib/category-icons";
+import { categoryIconKey, type IconKey } from "@/lib/category-icons";
 import { isDemoClientStage } from "@/lib/demo-stage";
 import { publicPrice } from "@/lib/price";
 import { prisma } from "@/lib/prisma";
@@ -18,7 +18,7 @@ export type ProductDetailData = {
   brand: string | null;
   status: ProductStatusValue;
   /** icon : pictogramme de la catégorie (image par défaut d'un produit sans photo). */
-  category: { name: string; slug: string; isActive: boolean; icon: CategoryIconKey };
+  category: { name: string; slug: string; isActive: boolean; icon: IconKey };
   images: { id: string; storageKey: string; width: number; height: number }[];
   /** Numéro WhatsApp résolu (catégorie, sinon défaut), ou null. */
   whatsappPhone: string | null;

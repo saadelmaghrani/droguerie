@@ -4,7 +4,7 @@
 import { refresh } from "next/cache";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
-import { CATEGORY_ICON_KEYS } from "@/lib/category-icons";
+import { CATEGORY_ICON_KEYS, isCustomIconKey } from "@/lib/category-icons";
 import { isValidSlug, SLUG_MAX_LENGTH } from "@/lib/slug";
 import { requireAdmin } from "@/server/auth/dal";
 import { deleteImageFiles, processImage, readUploadedFile } from "@/server/media/images";
@@ -17,6 +17,7 @@ import {
   type CategoryField,
   type ServiceResult,
 } from "./service";
+import { createCustomIcon, customIconExists, deleteCustomIcon, type CustomIconResult } from "./custom-icons";
 
 export type CategoryFormValues = {
   name: string;
@@ -51,8 +52,9 @@ const formSchema = z.object({
     .refine(isValidSlug, "Adresse invalide : minuscules, chiffres et tirets uniquement (ex. produits-entretien)."),
   description: z.string().trim().max(500, "La description ne doit pas dépasser 500 caractères."),
   whatsappNumberId: z.union([z.uuid(), z.literal(DEFAULT_WHATSAPP)], { error: "Numéro WhatsApp invalide." }),
-  // "" = pictogramme suggéré automatiquement d'après le nom.
-  icon: z.union([z.enum(CATEGORY_ICON_KEYS), z.literal("")], { error: "Pictogramme invalide." }),
+  // "" = pictogramme suggéré automatiquement d'après le nom ; « custom-<hex> » = pictogramme ajouté (existence
+  // vérifiée juste après).
+  icon: z.union([z.enum(CATEGORY_ICON_KEYS), z.literal(""), z.string().refine(isCustomIconKey)], { error: "Pictogramme invalide." }),
 });
 
 /**
@@ -80,7 +82,7 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
     slug: text("slug", 200),
     description: text("description", 2000),
     whatsappNumberId: text("whatsappNumberId", 100) || DEFAULT_WHATSAPP,
-    icon: text("icon", 40),
+    icon: text("icon", 60),
     // Interrupteur : présent dans le formulaire uniquement s'il est activé.
     isActive: formData.get("isActive") === "on",
     image: text("imageSignature", 300),
@@ -97,6 +99,11 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
       fieldErrors[field] ??= issue.message;
     }
     return { ok: false, message: "Veuillez corriger les champs indiqués.", fieldErrors, values };
+  }
+
+  // Pictogramme ajouté supprimé entre-temps (autre onglet) : message clair au lieu d'une clé orpheline.
+  if (isCustomIconKey(parsed.data.icon) && !(await customIconExists(parsed.data.icon))) {
+    return { ok: false, message: "Veuillez corriger les champs indiqués.", fieldErrors: { icon: "Ce pictogramme a été supprimé : choisissez-en un autre." }, values };
   }
 
   // Image traitée APRÈS la validation des champs (inutile de la convertir si le nom est invalide).
@@ -162,4 +169,25 @@ export async function moveCategoryDown(id: string): Promise<ServiceResult> {
 
 export async function removeCategory(id: string): Promise<ServiceResult> {
   return runRowAction(id, deleteCategory);
+}
+
+/** « + Ajouter » de la grille « Pictogramme » : `file` (SVG), `label` (nom affiché sous le pictogramme). */
+export async function addCustomIcon(formData: FormData): Promise<CustomIconResult> {
+  await requireAdmin();
+  if (!(formData instanceof FormData)) return { ok: false, message: "Requête invalide." };
+  const file = formData.get("file");
+  if (!(file instanceof File)) return { ok: false, message: "Choisissez un fichier SVG." };
+  const result = await createCustomIcon(file, formData.get("label"));
+  if (result.ok) {
+    refresh();
+    invalidateCatalogue();
+  }
+  return result;
+}
+
+export async function removeCustomIcon(id: string): Promise<ServiceResult> {
+  return runRowAction(id, async (validId) => {
+    const result = await deleteCustomIcon(validId);
+    return result.ok ? { ok: true, message: result.message } : result;
+  });
 }

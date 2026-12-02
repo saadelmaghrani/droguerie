@@ -203,7 +203,7 @@ model Category {
   slug             String          @unique // utilisé dans l'URL : /categories/peinture
   description      String?
   imageKey         String?         @map("image_key")
-  icon             String? // pictogramme (clé de src/lib/category-icons.ts) ; null = suggéré d'après le nom
+  icon             String? // pictogramme : clé intégrée (src/lib/category-icons.tsx) ou « custom-<hex> » (CustomIcon) ; null = suggéré d'après le nom
   sortOrder        Int             @default(0) @map("sort_order")
   isActive         Boolean         @default(true) @map("is_active")
   // Supprimer un numéro ne supprime pas la catégorie : elle retombe sur le numéro par défaut.
@@ -217,6 +217,19 @@ model Category {
 
   @@index([isActive, sortOrder])
   @@map("categories")
+}
+
+/// Pictogramme de catégorie AJOUTÉ PAR L'ADMIN (en plus des pictogrammes intégrés au code).
+/// Fichier : SVG reconstruit par le serveur (src/lib/svg-icon.ts), stocké dans UPLOAD_DIR/icons/<hex>.svg.
+/// La clé « custom-<hex> » est celle enregistrée dans categories.icon (jamais en conflit avec une clé intégrée).
+/// Suppression : les catégories qui l'utilisaient reviennent au pictogramme automatique (icon = null).
+model CustomIcon {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  key       String   @unique // « custom-<32 caractères hexadécimaux> »
+  label     String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("custom_icons")
 }
 
 /// Produit du catalogue. Prix FACULTATIF et MASQUÉ par défaut (« Prix sur demande via WhatsApp ») :
