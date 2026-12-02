@@ -1,10 +1,12 @@
 "use client";
 
 // Page « Nouveau produit » : 1 à 4 photos du MÊME produit + UN bouton « Générer avec l'IA ».
-// La 1re photo est traitée (fond blanc, montages, images IA) ; les autres (dos, étiquette, détail) sont des
+// La 1re photo est traitée (fond blanc, images IA) ; les autres (dos, étiquette, détail) sont des
 // références : lues par l'IA pour le texte et les détails, réduites dans le navigateur, jamais publiées.
 // Le serveur prépare en une fois : photo principale fond blanc (produit intact), photos supplémentaires,
 // nom + description + catégorie. Rien n'est enregistré avant « Créer le produit » (voir draft-photos.tsx).
+// Les montages GRATUITS avec le produit d'origine (studio, table en bois) ne sont pas ici : section « Photos » de la
+// fiche (montage-tool.tsx), utilisable avec ou sans l'IA.
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { CircleAlert, CircleCheck, Loader2, RotateCcw, Sparkles, Star, TriangleAlert, X } from "lucide-react";
@@ -22,7 +24,6 @@ import {
   MAX_AI_PHOTOS,
   TYPICAL_COST_USD,
   type ExtraCount,
-  type ExtraKind,
   type SceneBackground,
 } from "@/lib/ai-costs";
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
@@ -58,7 +59,7 @@ async function shrinkReference(file: File): Promise<File> {
   }
 }
 
-const STEPS = ["Photo principale fond blanc (produit intact)", "2 montages (studio, table) avec le produit d'origine", "Nom et description"];
+const STEPS = { studio: "Photo principale fond blanc (produit intact)", text: "Nom et description" } as const;
 
 export function NewProductAi({
   configured,
@@ -81,14 +82,14 @@ export function NewProductAi({
   const [photos, setPhotos] = useState<ChosenPhoto[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  // Photos supplémentaires : 2 montages gratuits par défaut ; les mises en scène IA (payantes) sont un choix explicite.
-  const [extraCount, setExtraCount] = useState<ExtraCount>(2);
-  const [extraKind, setExtraKind] = useState<ExtraKind>("montage");
+  // Photos générées par l'IA (payantes) : aucune par défaut, choix explicite. Sans clé OpenAI : impossible.
+  const [extraCountChoice, setExtraCount] = useState<ExtraCount>(0);
+  const extraCount: ExtraCount = configured ? extraCountChoice : 0;
   const [sceneBackground, setSceneBackground] = useState<SceneBackground>(DEFAULT_SCENE_BACKGROUND);
   const [notes, setNotes] = useState("");
-  const aiScenes = extraKind === "ai" && extraCount > 0;
+  const aiScenes = extraCount > 0;
   const photoCount = Math.max(photos.length, 1);
-  const cost = estimateGenerationUsd({ extraCount, extraKind, openAiConfigured: configured, photoCount });
+  const cost = estimateGenerationUsd({ extraCount, openAiConfigured: configured, photoCount });
   const scenePhotoCost = TYPICAL_COST_USD.aiScene + (photoCount - 1) * TYPICAL_COST_USD.aiScenePerExtraPhoto;
 
   // Aperçus locaux (blob:) libérés en quittant la page.
@@ -116,7 +117,6 @@ export function NewProductAi({
     data.set("name", hints.name);
     data.set("categoryId", hints.categoryId);
     data.set("extraCount", String(extraCount));
-    data.set("extraKind", extraKind);
     data.set("sceneBackground", sceneBackground);
     data.set("notes", notes);
     startTransition(async () => {
@@ -164,14 +164,15 @@ export function NewProductAi({
         {draft ? (
           <>
             <ul className="grid gap-1.5 text-sm">
-              <PartLine label={STEPS[0]!} part={draft.studio} />
+              <PartLine label={STEPS.studio} part={draft.studio} />
               {draft.extras.map((extra) => (
-                <PartLine key={extra.slot} label={extra.kind === "ai" ? extra.label : `Montage : ${extra.label.toLowerCase()}`} part={extra.part} />
+                <PartLine key={extra.slot} label={`Photo IA : ${extra.label.toLowerCase()}`} part={extra.part} />
               ))}
-              <PartLine label={STEPS[2]!} part={draft.text} />
+              <PartLine label={STEPS.text} part={draft.text} />
             </ul>
             <p className="text-sm text-muted-foreground">
-              Relisez le nom et la description ci-dessous, choisissez les photos à garder, puis cliquez sur « Créer le produit ».
+              Relisez le nom et la description ci-dessous, choisissez les photos à garder (montages gratuits possibles dans la
+              section « Photos »), puis cliquez sur « Créer le produit ».
             </p>
             <div>
               <Button type="button" variant="outline" size="sm" onClick={reset} disabled={disabled}>
@@ -184,9 +185,9 @@ export function NewProductAi({
           <div className="grid gap-3" aria-live="polite">
             <ul className="grid gap-1.5 text-sm">
               {[
-                STEPS[0]!,
-                ...(extraCount === 0 ? [] : [extraKind === "ai" ? `${extraCount} photo${extraCount > 1 ? "s" : ""} IA ${sceneBackground === "white" ? "sur fond blanc" : "mise" + (extraCount > 1 ? "s" : "") + " en scène"} (OpenAI)` : `${extraCount} montage${extraCount > 1 ? "s" : ""} avec le produit d'origine`]),
-                ...(configured ? [STEPS[2]!] : []),
+                STEPS.studio,
+                ...(extraCount === 0 ? [] : [`${extraCount} photo${extraCount > 1 ? "s" : ""} IA ${sceneBackground === "white" ? "sur fond blanc" : "mise" + (extraCount > 1 ? "s" : "") + " en scène"} (OpenAI)`]),
+                ...(configured ? [STEPS.text] : []),
               ].map((step) => (
                 <li key={step} className="flex items-center gap-2">
                   <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
@@ -271,25 +272,27 @@ export function NewProductAi({
                   </ol>
                 )}
                 <p className="text-xs text-muted-foreground">
-                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re est traitée (fond blanc, photos) ; les autres aident
+                  1 à {MAX_AI_PHOTOS} photos du <strong>même</strong> produit. La 1re est traitée (fond blanc, photos IA) ; les autres aident
                   l&apos;IA à lire la marque, l&apos;étiquette et les détails, sans être publiées. Une photo du dos ou d&apos;un autre côté
-                  en 2e position sert aussi à la 2e photo supplémentaire (cette autre face, au lieu d&apos;un autre angle).
+                  en 2e position sert aussi à la 2e photo IA (cette autre face, au lieu d&apos;un autre angle).
                 </p>
               </div>
               <div className="grid gap-3 text-sm">
                 <p>
                   À partir de vos photos, en un clic : photo principale sur fond blanc (<strong>produit strictement identique</strong>), photos
-                  supplémentaires au choix, nom, description (sans prix, sans caractéristique inventée) et catégorie choisie en comparant
+                  générées par l&apos;IA en option, nom, description (sans prix, sans caractéristique inventée) et catégorie choisie en comparant
                   avec les produits déjà rangés dans votre catalogue.
                 </p>
 
-                <fieldset className="grid gap-2" disabled={disabled}>
-                  <legend className="mb-1 font-medium">Photos supplémentaires</legend>
-                  <div role="radiogroup" aria-label="Nombre de photos supplémentaires" className="flex w-fit gap-1 rounded-lg bg-muted p-1">
+                <fieldset className="grid gap-2" disabled={disabled || !configured}>
+                  <legend className="mb-1 font-medium">
+                    Photos générées par l&apos;IA <span className="font-normal text-muted-foreground">(option payante)</span>
+                  </legend>
+                  <div role="radiogroup" aria-label="Nombre de photos générées par l'IA" className={`flex w-fit gap-1 rounded-lg bg-muted p-1 ${configured ? "" : "opacity-60"}`}>
                     {EXTRA_COUNTS.map((count) => (
                       <label
                         key={count}
-                        className={`cursor-pointer rounded-md px-3 py-1.5 font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
+                        className={`rounded-md px-3 py-1.5 font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${configured ? "cursor-pointer" : ""} ${
                           extraCount === count ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
@@ -298,67 +301,40 @@ export function NewProductAi({
                       </label>
                     ))}
                   </div>
-                  {extraCount > 0 && (
-                    <div className="grid gap-1.5">
-                      {([
-                        [
-                          "montage",
-                          "Montages avec le produit d'origine",
-                          `Studio, table en bois${photoCount > 1 ? " (avec la photo 2 : son autre face)" : ""}. Produit identique au pixel près. Gratuit.`,
-                        ],
-                        [
-                          "ai",
-                          "Photos générées par l'IA",
-                          `Redessinées par OpenAI (à vérifier), ${formatUsd(scenePhotoCost)} par photo${photoCount > 1 ? ` (${photoCount} photos de référence envoyées)` : ""}, environ une minute.`,
-                        ],
-                      ] as const).map(([kind, label, hint]) => (
-                        <label
-                          key={kind}
-                          className={`flex items-start gap-2 rounded-lg border p-2.5 ${kind === "ai" && !configured ? "opacity-60" : "cursor-pointer"} ${extraKind === kind ? "border-primary bg-primary/5" : ""}`}
-                        >
-                          <input
-                            type="radio"
-                            name="ai-extra-kind"
-                            value={kind}
-                            checked={extraKind === kind}
-                            disabled={kind === "ai" && !configured}
-                            onChange={() => setExtraKind(kind)}
-                            className="mt-0.5 accent-primary"
-                          />
-                          <span className="grid gap-0.5">
-                            <span className="font-medium">{label}</span>
-                            <span className="text-xs text-muted-foreground">{hint}</span>
-                          </span>
-                        </label>
-                      ))}
-                      {aiScenes && (
-                        <div className="grid gap-1 pl-6" role="radiogroup" aria-label="Fond des photos générées par l'IA">
-                          <span className="text-xs font-medium">Fond des photos IA</span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {([
-                              ["white", "Blanc pur #FFFFFF (recommandé)"],
-                              ["scene", "Mise en scène (table, studio)"],
-                            ] as const).map(([value, label]) => (
-                              <label
-                                key={value}
-                                className={`inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${sceneBackground === value ? "border-primary bg-primary/5 font-medium" : ""}`}
-                              >
-                                <input
-                                  type="radio"
-                                  name="ai-scene-background"
-                                  value={value}
-                                  checked={sceneBackground === value}
-                                  onChange={() => setSceneBackground(value)}
-                                  className="sr-only"
-                                />
-                                {label}
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      )}
+                  <p className="text-xs text-muted-foreground">
+                    Redessinées par OpenAI (à vérifier), {formatUsd(scenePhotoCost)} par photo
+                    {photoCount > 1 ? ` (${photoCount} photos de référence envoyées)` : ""}, environ une minute.
+                  </p>
+                  {aiScenes && (
+                    <div className="grid gap-1" role="radiogroup" aria-label="Fond des photos générées par l'IA">
+                      <span className="text-xs font-medium">Fond des photos IA</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {([
+                          ["white", "Blanc pur #FFFFFF (recommandé)"],
+                          ["scene", "Mise en scène (table, studio)"],
+                        ] as const).map(([value, label]) => (
+                          <label
+                            key={value}
+                            className={`inline-flex h-8 cursor-pointer items-center rounded-full border px-3 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${sceneBackground === value ? "border-primary bg-primary/5 font-medium" : ""}`}
+                          >
+                            <input
+                              type="radio"
+                              name="ai-scene-background"
+                              value={value}
+                              checked={sceneBackground === value}
+                              onChange={() => setSceneBackground(value)}
+                              className="sr-only"
+                            />
+                            {label}
+                          </label>
+                        ))}
+                      </div>
                     </div>
                   )}
+                  <p className="text-xs text-muted-foreground">
+                    Montages <strong>gratuits</strong> avec le produit d&apos;origine (studio, table en bois) : dans la section
+                    « Photos » de la fiche, sans passer par l&apos;IA.
+                  </p>
                 </fieldset>
 
                 <div className="grid gap-1.5">
@@ -389,8 +365,8 @@ export function NewProductAi({
                   <p className="flex items-start gap-1.5 text-amber-800">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                     <span>
-                      La rédaction automatique n&apos;est pas disponible : aucune clé API OpenAI valide n&apos;est configurée. Seules les photos
-                      (fond blanc et montages) seront préparées. Ajoutez la clé dans{" "}
+                      La rédaction automatique n&apos;est pas disponible : aucune clé API OpenAI valide n&apos;est configurée. Seule la photo
+                      principale fond blanc sera préparée. Ajoutez la clé dans{" "}
                       <Link href="/admin/parametres#ia" className="font-medium underline underline-offset-2">
                         Paramètres › Assistant IA
                       </Link>

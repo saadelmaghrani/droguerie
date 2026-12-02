@@ -12,9 +12,15 @@ import { Button } from "@/components/ui/button";
 import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
 import { productImageFileName } from "@/lib/media";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
+import { MontageTool, type CreatedMontage } from "./montage-tool";
 import { downloadImage, localFileExtension, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
-export type PendingImage = { id: string; file: File; previewUrl: string; rotation: QuarterTurn };
+/** `montage` : montage « produit d'origine » (montage-tool.tsx), enregistré comme le fond blanc automatique. */
+export type PendingImage = { id: string; file: File; previewUrl: string; rotation: QuarterTurn; label?: string; montage?: boolean };
+
+/** Montages obtenus → photos en attente (comme une photo ajoutée à la main). */
+export const pendingFromMontages = (montages: CreatedMontage[]): PendingImage[] =>
+  montages.map((m) => ({ id: crypto.randomUUID(), file: m.file, previewUrl: URL.createObjectURL(m.file), rotation: 0, label: m.label, montage: true }));
 
 
 const MAX = 3;
@@ -55,7 +61,7 @@ function PendingSlot({
         {/* eslint-disable-next-line @next/next/no-img-element -- aperçu local (blob:), non optimisable */}
         <img
           src={image.previewUrl}
-          alt={`Photo ${position} : ${image.file.name}`}
+          alt={`Photo ${position} : ${image.label ?? image.file.name}`}
           className="pointer-events-none absolute inset-0 size-full object-contain"
           style={rotationStyle(image.rotation)}
         />
@@ -118,12 +124,16 @@ export function PendingImages({
   onChange,
   disabled,
   productSlug,
+  productName,
 }: {
   images: PendingImage[];
-  onChange: (images: PendingImage[]) => void;
+  /** Setter d'état React : accepte aussi une fonction (montage terminé pendant une autre modification). */
+  onChange: (images: PendingImage[] | ((current: PendingImage[]) => PendingImage[])) => void;
   disabled: boolean;
   /** Slug en cours de saisie : nom des fichiers téléchargés. */
   productSlug: string;
+  /** Nom en cours de saisie : un seul exemplaire gardé dans les montages, sauf lot / pack. */
+  productName: string;
 }) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   // Libère les aperçus (URL locales) quand on quitte la page.
@@ -186,6 +196,13 @@ export function PendingImages({
         catalogue) : utilisez « Définir comme principale » pour en choisir une autre. Les rotations sont montrées tout de
         suite et appliquées aux photos à la création du produit.
       </p>
+      <MontageTool
+        sources={images.map((i) => ({ id: i.id, label: i.label ?? i.file.name, thumb: i.previewUrl, rotation: i.rotation, load: async () => i.file }))}
+        room={MAX - images.length}
+        productName={productName}
+        disabled={disabled}
+        onCreated={(montages) => onChange((current) => [...current, ...pendingFromMontages(montages)].slice(0, MAX))}
+      />
       <PhotoPreviewDialog
         photo={
           previewImage && {
@@ -193,9 +210,9 @@ export function PendingImages({
             rotation: previewImage.rotation,
             title: `${previewIndex === 0 ? "Photo principale" : `Photo ${previewIndex + 1}`} (pas encore enregistrée)`,
             description: previewImage.rotation
-              ? `${previewImage.file.name} · rotation de ${previewImage.rotation}° appliquée à la création du produit.`
-              : previewImage.file.name,
-            alt: `Photo ${previewIndex + 1} : ${previewImage.file.name}`,
+              ? `${previewImage.label ?? previewImage.file.name} · rotation de ${previewImage.rotation}° appliquée à la création du produit.`
+              : (previewImage.label ?? previewImage.file.name),
+            alt: `Photo ${previewIndex + 1} : ${previewImage.label ?? previewImage.file.name}`,
             fileName: fileNameOf(previewImage, previewIndex),
           }
         }

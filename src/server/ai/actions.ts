@@ -18,12 +18,11 @@ import { cleanNotes } from "./product-text-prompt";
 const uuid = z.uuid();
 const draftOptionsSchema = z.object({
   extraCount: z.union([z.literal(0), z.literal(1), z.literal(2)]),
-  extraKind: z.enum(["montage", "ai"]),
   sceneBackground: z.enum(["white", "scene"]),
 });
 
 /**
- * Un seul clic : fond blanc + 2 montages locaux + nom/description (+ 2 mises en scène IA si demandées). Rien n'est
+ * Un seul clic : fond blanc + nom/description (+ 1 ou 2 photos IA si demandées). Rien n'est
  * enregistré sur un produit. `file` : photo principale (traitée) ; `references` : jusqu'à 3 autres photos du même
  * produit (dos, étiquette, détail), lues par l'IA en mémoire seulement.
  */
@@ -54,8 +53,8 @@ export async function generateProductDraftAction(formData: FormData): Promise<Dr
     ? await prisma.category.findUnique({ where: { id: categoryId }, select: { name: true } })
     : null;
   const options = draftOptionsSchema.safeParse({
-    extraCount: Number(formData.get("extraCount") ?? 2),
-    extraKind: formData.get("extraKind") ?? "montage",
+    // Photos IA (payantes) : seulement si demandées explicitement.
+    extraCount: Number(formData.get("extraCount") ?? 0),
     // Fond blanc pur sauf choix explicite « Mise en scène ».
     sceneBackground: formData.get("sceneBackground") === "scene" ? "scene" : "white",
   });

@@ -1,8 +1,8 @@
 // Photos d'un brouillon IA (page « Nouveau produit ») : emplacements et ordre choisi par l'admin.
 // Logique pure (navigateur + serveur), testée par draft-order.test.ts.
 
-/** Photos supplémentaires générées : montages locaux (fidèles) et images IA. */
-export const EXTRA_SLOTS = ["montage-studio", "montage-table", "ai-0", "ai-1"] as const;
+/** Photos supplémentaires générées par l'IA (les montages « produit d'origine » sont dans la section Photos). */
+export const EXTRA_SLOTS = ["ai-0", "ai-1"] as const;
 export type ExtraSlot = (typeof EXTRA_SLOTS)[number];
 /** Toutes les photos d'un brouillon : photo d'origine, fond blanc (détourage local), suppléments. */
 export const DRAFT_SLOTS = ["original", "studio", ...EXTRA_SLOTS] as const;
@@ -48,11 +48,11 @@ export function normalizeOrder(order: readonly DraftOrderItem[], available: Read
 /**
  * Ordre initial après génération :
  *  - au moins une image IA réussie → UNIQUEMENT les images IA (la 1re = principale), sans le fond blanc ;
- *  - sinon (pas d'option IA, ou échec) → fond blanc (sinon photo d'origine) en principale, puis les montages.
- * 3 au maximum. L'admin réordonne, retire ou ajoute ses propres photos dans « Photos du produit ».
+ *  - sinon (pas d'option IA, ou échec) → fond blanc (sinon photo d'origine) en principale.
+ * 3 au maximum. L'admin réordonne, retire ou ajoute ses propres photos (ou des montages) dans « Photos ».
  */
-export function initialDraftOrder(main: "studio" | "original", ai: readonly DraftSlot[], montages: readonly DraftSlot[]): DraftSlot[] {
-  return ai.length > 0 ? appendToOrder([], ai) : appendToOrder([main], montages);
+export function initialDraftOrder(main: "studio" | "original", ai: readonly DraftSlot[]): DraftSlot[] {
+  return ai.length > 0 ? appendToOrder([], ai) : [main];
 }
 
 /** Ajoute des photos en fin de liste, dans l'ordre donné, sans doublon ni dépasser 3. */
@@ -91,10 +91,3 @@ export function aiSceneLabel(background: "white" | "scene", index: 0 | 1, second
   if (index === 0) return background === "white" ? "Fond blanc · produit entier" : "Mise en scène · table en bois";
   return `${background === "white" ? "Fond blanc" : "Mise en scène"} · ${secondView === "reference" ? "autre face (photo 2)" : "autre angle"}`;
 }
-
-/**
- * Montages locaux (pixels réels) : le 2e utilise la 1re photo de RÉFÉRENCE détourée quand il y en a une (autre face
- * réelle du produit) plutôt que la même face sur un autre décor.
- */
-export const montageSource = (montageIndex: number, referenceCount: number): "main" | "reference" =>
-  montageIndex === 1 && referenceCount > 0 ? "reference" : "main";

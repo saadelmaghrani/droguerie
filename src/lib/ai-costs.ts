@@ -32,7 +32,6 @@ export function aiUploadSizeError(sizes: readonly number[]): string | null {
   return null;
 }
 
-export type ExtraKind = "montage" | "ai";
 /** Fond des photos « Générées par l'IA » : blanc pur par défaut ; mise en scène seulement si choisie. */
 export type SceneBackground = "white" | "scene";
 export const DEFAULT_SCENE_BACKGROUND: SceneBackground = "white";
@@ -40,12 +39,12 @@ export const EXTRA_COUNTS = [0, 1, 2] as const;
 export type ExtraCount = (typeof EXTRA_COUNTS)[number];
 
 /**
- * Coût estimé d'une génération : texte (si OpenAI est configuré) + mises en scène IA éventuelles. Chaque photo de
+ * Coût estimé d'une génération : texte (si OpenAI est configuré) + photos IA éventuelles (`extraCount`). Chaque photo de
  * référence en plus (`photoCount` > 1) est lue par le modèle texte ET envoyée avec chaque mise en scène.
  */
-export function estimateGenerationUsd(options: { extraCount: ExtraCount; extraKind: ExtraKind; openAiConfigured: boolean; photoCount?: number }): number {
+export function estimateGenerationUsd(options: { extraCount: ExtraCount; openAiConfigured: boolean; photoCount?: number }): number {
   if (!options.openAiConfigured) return 0;
-  const scenes = options.extraKind === "ai" ? options.extraCount : 0;
+  const scenes = options.extraCount;
   const extraPhotos = Math.max(0, Math.min(options.photoCount ?? 1, MAX_AI_PHOTOS) - 1);
   return (
     TYPICAL_COST_USD.text +

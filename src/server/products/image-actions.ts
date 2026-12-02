@@ -9,6 +9,8 @@ import { prisma } from "@/lib/prisma";
 import { requireAdmin } from "@/server/auth/dal";
 import { processImage, readUploadedFile } from "@/server/media/images";
 import { parseRotation } from "@/lib/image-rotation";
+import { parseMontageStyles, type MontageStyle } from "@/lib/montages";
+import { createMontages } from "./montage";
 import {
   addProductImage,
   compactImagePositions,
@@ -44,7 +46,9 @@ export async function uploadProductImage(productId: string, formData: FormData):
   const processed = await processImage(upload.file, "product", productId, parseRotation(formData.get("rotation")) ?? 0);
   if (!processed.ok) return { ok: false, message: processed.error };
 
-  const result = await addProductImage(productId, processed.image);
+  // Montage (produit d'origine détouré sur un décor) : même origine que le fond blanc automatique.
+  const source = formData.get("montage") === "1" ? ("AI_STUDIO" as const) : undefined;
+  const result = await addProductImage(productId, { ...processed.image, source });
   if (result.ok) {
     refresh();
     invalidateCatalogue();
@@ -114,3 +118,25 @@ export async function restoreOriginalProductImage(imageId: string): Promise<Imag
   return result;
 }
 
+
+export type MontagesActionResult =
+  | { ok: true; montages: { style: MontageStyle; label: string; base64: string }[] }
+  | { ok: false; message: string };
+
+/**
+ * Montages « produit d'origine » (studio, table en bois) à partir d'une photo choisie dans la section Photos.
+ * Gratuit, local, sans IA générative. Rien n'est enregistré : les images (WebP) reviennent au navigateur et
+ * rejoignent les photos du formulaire. `file` : photo source ; `rotation` : sa rotation en attente ;
+ * `styles` : décors ; `name` : nom du produit saisi (lot / pack ou exemplaire unique).
+ */
+export async function createProductMontages(formData: FormData): Promise<MontagesActionResult> {
+  await requireAdmin();
+  if (!(formData instanceof FormData)) return { ok: false, message: "Requête invalide." };
+  const upload = readUploadedFile(formData.get("file"));
+  if (!upload.ok) return { ok: false, message: upload.error };
+  const styles = parseMontageStyles(formData.getAll("styles"));
+  const name = String(formData.get("name") ?? "").slice(0, 120);
+  const result = await createMontages(Buffer.from(await upload.file.arrayBuffer()), styles, parseRotation(formData.get("rotation")) ?? 0, name);
+  if (!result.ok) return result;
+  return { ok: true, montages: result.montages.map((m) => ({ style: m.style, label: m.label, base64: m.webp.toString("base64") })) };
+}

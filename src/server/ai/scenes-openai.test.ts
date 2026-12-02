@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { ANGLE_RULE, enforceWhiteBackground, PACK_RULE, PAIR_RULE, REFERENCE_RULE, REFERENCE_VIEW, sceneInputOrder, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
-import { aiSceneLabel, montageSource, secondViewFor } from "./draft-order";
+import { aiSceneLabel, secondViewFor } from "./draft-order";
 import { cutoutModelPath } from "./studio-cutout";
 
 describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
@@ -55,14 +55,13 @@ describe("photos « Générées par l'IA » : fond blanc par défaut", () => {
     expect(sceneInputOrder(1, 3)).toEqual([1, 0, 2, 3]);
   });
 
-  it("libellés et montages : l'autre face (photo 2) est annoncée et utilisée telle quelle", () => {
+  it("libellés : l'autre face (photo 2) est annoncée et utilisée telle quelle", () => {
     expect(secondViewFor(0)).toBe("angle");
     expect(secondViewFor(2)).toBe("reference");
     expect(aiSceneLabel("white", 0, "reference")).toBe("Fond blanc · produit entier");
     expect(aiSceneLabel("white", 1, "reference")).toBe("Fond blanc · autre face (photo 2)");
     expect(aiSceneLabel("white", 1, "angle")).toBe("Fond blanc · autre angle");
     expect(aiSceneLabel("scene", 1, "angle")).toBe("Mise en scène · autre angle");
-    expect([montageSource(0, 1), montageSource(1, 1), montageSource(1, 0)]).toEqual(["main", "reference", "main"]);
   });
 
   it("un seul exemplaire par défaut ; tous les articles si lot / pack", () => {

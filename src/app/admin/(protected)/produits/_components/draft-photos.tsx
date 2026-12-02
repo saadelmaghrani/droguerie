@@ -3,7 +3,7 @@
 // Photos d'un brouillon IA (page « Nouveau produit ») : « Photos du produit », celles qui seront enregistrées,
 // DANS CET ORDRE (la 1re = principale), 3 au maximum.
 //  - Par défaut : uniquement l'image (ou les images) générée(s) par l'IA ; sans image IA réussie, le fond blanc
-//    (sinon la photo d'origine) puis les montages.
+//    (sinon la photo d'origine). Montages « produit d'origine » : outil sous les photos (montage-tool.tsx).
 //  - L'admin peut ajouter ses propres photos (emplacement « Ajouter une photo »), réordonner, définir la
 //    principale et retirer chaque photo.
 //  - Par photo : rotation 90° EN ATTENTE (aperçu immédiat), aperçu en grand, téléchargement.
@@ -28,7 +28,8 @@ import {
 } from "@/server/ai/draft-order";
 import { ImageDropzone } from "../../_components/image-dropzone";
 import type { ProductDraft } from "./new-product-ai";
-import type { PendingImage } from "./pending-images";
+import { loadUrl, MontageTool } from "./montage-tool";
+import { pendingFromMontages, type PendingImage } from "./pending-images";
 import { downloadImage, localFileExtension, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
 /**
@@ -50,7 +51,7 @@ function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
   const photos: Photo[] = [
     ...draft.extras.flatMap((e) =>
       e.part.ok
-        ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), full: mediaUrl(e.part.value.key, "orig"), ai: e.kind === "ai", generated: true }]
+        ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), full: mediaUrl(e.part.value.key, "orig"), ai: true, generated: true }]
         : [],
     ),
     ...(draft.studio.ok
@@ -61,17 +62,17 @@ function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
   return new Map(photos.map((p) => [p.id, p]));
 }
 
-/** Choix initial : uniquement les images IA générées (sinon fond blanc + montages). */
+/** Choix initial : uniquement les images IA générées (sinon fond blanc, sinon photo d'origine). */
 export function defaultDraftSelection(draft: ProductDraft): DraftSelection {
-  const generated = (kind: "ai" | "montage") => draft.extras.filter((e) => e.kind === kind && e.part.ok).map((e) => e.slot);
-  return { order: initialDraftOrder(draft.studio.ok ? "studio" : "original", generated("ai"), generated("montage")), uploads: [], rotations: {} };
+  const ai = draft.extras.filter((e) => e.part.ok).map((e) => e.slot);
+  return { order: initialDraftOrder(draft.studio.ok ? "studio" : "original", ai), uploads: [], rotations: {} };
 }
 
 /**
  * Pour le serveur : emplacements générés tels quels (avec leur rotation en attente), photos manuelles remplacées
  * par « upload » (fichiers envoyés ensuite, avec leur rotation).
  */
-export function draftChoiceOf(selection: DraftSelection): { choice: DraftChoice; files: { file: File; rotation: QuarterTurn }[] } {
+export function draftChoiceOf(selection: DraftSelection): { choice: DraftChoice; files: { file: File; rotation: QuarterTurn; montage?: boolean }[] } {
   const uploads = new Map(selection.uploads.map((u) => [u.id, u]));
   const rotations: NonNullable<DraftChoice["rotations"]> = {};
   for (const id of selection.order) {
@@ -80,7 +81,10 @@ export function draftChoiceOf(selection: DraftSelection): { choice: DraftChoice;
   }
   return {
     choice: { order: selection.order.map((id) => (uploads.has(id) ? UPLOAD_ITEM : (id as DraftSlot))), rotations },
-    files: selection.order.flatMap((id) => (uploads.has(id) ? [{ file: uploads.get(id)!.file, rotation: uploads.get(id)!.rotation }] : [])),
+    files: selection.order.flatMap((id) => {
+      const upload = uploads.get(id);
+      return upload ? [{ file: upload.file, rotation: upload.rotation, montage: upload.montage }] : [];
+    }),
   };
 }
 
@@ -90,13 +94,17 @@ export function DraftPhotos({
   onChange,
   disabled,
   productSlug,
+  productName,
 }: {
   draft: ProductDraft;
   selection: DraftSelection;
-  onChange: (selection: DraftSelection) => void;
+  /** Setter d'état React : accepte aussi une fonction (montage terminé pendant une autre modification). */
+  onChange: (selection: DraftSelection | ((current: DraftSelection) => DraftSelection)) => void;
   disabled: boolean;
   /** Slug en cours de saisie : nom des fichiers téléchargés. */
   productSlug: string;
+  /** Nom en cours de saisie : un seul exemplaire gardé dans les montages, sauf lot / pack. */
+  productName: string;
 }) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const generated = generatedPhotos(draft);
@@ -104,7 +112,7 @@ export function DraftPhotos({
     ...generated,
     ...selection.uploads.map((u): [string, Photo] => [
       u.id,
-      { id: u.id, label: u.file.name, src: u.previewUrl, full: u.previewUrl, ai: false, generated: false, file: u.file },
+      { id: u.id, label: u.label ?? u.file.name, src: u.previewUrl, full: u.previewUrl, ai: false, generated: false, file: u.file },
     ]),
   ]);
   const uploadById = new Map(selection.uploads.map((u) => [u.id, u]));
@@ -277,6 +285,21 @@ export function DraftPhotos({
         principale. Cliquez sur une photo pour la voir en grand ; une rotation est montrée tout de suite et appliquée à la
         création du produit.
       </p>
+      <MontageTool
+        sources={order.map((id) => {
+          const photo = photos.get(id)!;
+          return { id, label: photo.label, thumb: photo.src, rotation: rotationOf(id), load: photo.file ? async () => photo.file! : loadUrl(photo.full) };
+        })}
+        room={room}
+        productName={productName}
+        disabled={disabled}
+        onCreated={(montages) =>
+          onChange((current) => {
+            const added = pendingFromMontages(montages).slice(0, Math.max(0, MAX_PRODUCT_PHOTOS - current.order.length));
+            return { ...current, order: [...current.order, ...added.map((u) => u.id)], uploads: [...current.uploads, ...added] };
+          })
+        }
+      />
       <PhotoPreviewDialog
         photo={(() => {
           const index = previewId ? order.indexOf(previewId) : -1;

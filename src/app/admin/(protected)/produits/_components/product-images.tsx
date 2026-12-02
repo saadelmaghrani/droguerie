@@ -30,6 +30,7 @@ import {
   uploadProductImage,
 } from "@/server/products/image-actions";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
+import { loadUrl, MontageTool, type CreatedMontage } from "./montage-tool";
 import { downloadImage, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
 export type ProductImage = {
@@ -95,6 +96,29 @@ export function ProductImages({
     return data;
   };
 
+  // Montages « produit d'origine » : ajoutés tout de suite, comme « Ajouter une photo » (1er emplacement libre).
+  async function addMontages(montages: CreatedMontage[]) {
+    setBusy("upload");
+    let added = 0;
+    try {
+      for (const montage of montages) {
+        const data = withFile(montage.file);
+        data.set("montage", "1");
+        const result = await uploadProductImage(productId, data);
+        if (!result.ok) {
+          toast.error(result.message);
+          break;
+        }
+        added++;
+      }
+      if (added > 0) toast.success(added > 1 ? `${added} montages ajoutés aux photos.` : "Montage ajouté aux photos.");
+    } catch {
+      toast.error("Envoi impossible. Vérifiez la connexion et réessayez.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <div className="grid gap-3">
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Photos du produit">
@@ -145,6 +169,22 @@ export function ProductImages({
         photo. Cliquez sur une photo pour la voir en grand. Une rotation est d&apos;abord montrée en aperçu, puis appliquée
         à la photo quand vous cliquez sur « Enregistrer ». Les métadonnées (dont la position GPS) sont retirées à l&apos;envoi.
       </p>
+
+      <MontageTool
+        sources={[...images]
+          .sort((a, b) => a.position - b.position)
+          .map((image) => ({
+            id: image.id,
+            label: image.position === 0 ? "Photo principale" : `Photo ${image.position + 1}`,
+            thumb: mediaUrl(image.storageKey, 320),
+            rotation: rotations[image.storageKey] ?? 0,
+            load: loadUrl(mediaUrl(image.storageKey, "orig")),
+          }))}
+        room={SLOTS.length - images.length}
+        productName={productName}
+        disabled={isPending || busy !== null}
+        onCreated={addMontages}
+      />
 
       {/* Photo à jour (mêmes id, contenu éventuellement déplacé / remplacé) avec sa rotation en attente. */}
       <PhotoPreviewDialog

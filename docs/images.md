@@ -66,8 +66,26 @@ Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 Les photos ajoutées ou remplacées dans la section « Photos » (création et fiche produit) sont enregistrées
 **telles qu'envoyées** : redressées selon l'EXIF, métadonnées (GPS) retirées, déclinées en WebP — aucun
 détourage, aucun fond blanc, aucune IA (`image-actions.ts` → `processImage`). 3 photos maximum ; la 1re est la
-principale (« Définir comme principale », flèches, remplacer, supprimer). Le fond blanc et l'IA restent
+principale (« Définir comme principale », flèches, remplacer, supprimer). Le fond blanc et les photos IA restent
 disponibles uniquement via la carte « Générer avec l'IA » de la page « Nouveau produit ».
+
+### Montages avec le produit d'origine (gratuits)
+
+Outil sous les photos (`montage-tool.tsx`), dans les 3 cas : création manuelle, proposition « Générer avec l'IA »,
+fiche d'un produit existant. Séparé de l'IA : rien n'est redessiné, aucun appel OpenAI, aucun coût.
+
+- L'admin choisit la **photo de départ** (n'importe quelle photo du formulaire, rotation en attente comprise) et les
+  **décors** : « Studio dégradé avec reflet », « Sur une table en bois clair » (`src/lib/montages.ts`, testé).
+- Le serveur (`createProductMontages` → `src/server/products/montage.ts`, testé) vérifie le vrai format, détoure le
+  produit (ISNet, local) et le pose à l'échelle 1:1 sur un décor **dessiné par le code** (`composeMontage`,
+  `studio-cutout.ts` : pixels du produit identiques). Un seul exemplaire gardé, sauf lot / pack (nom saisi).
+  **Rien n'est écrit sur le disque** : les montages (WebP 2400 px max) reviennent au navigateur.
+- Les montages rejoignent les photos comme une photo ajoutée à la main : aperçu en grand, rotation en attente,
+  téléchargement `<slug>-<n>.webp`, ordre, retrait. **Création** : envoyés après « Créer le produit » (avec leur
+  rotation). **Modification** : ajoutés tout de suite au 1er emplacement libre, comme « Ajouter une photo ».
+  Jamais plus de montages que d'emplacements libres (3 photos par produit). En base : `source = AI_STUDIO` (produit
+  d'origine, fond remplacé), comme le fond blanc automatique.
+- Détourage absent (`npm run ai:model`) ou aucun produit net : message clair, aucune photo ajoutée.
 
 ### Rotation, aperçu en grand, téléchargement
 

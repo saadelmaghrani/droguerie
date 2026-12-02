@@ -2,10 +2,11 @@
 // Sans authentification : appelé par draft-actions.ts, qui vérifie l'admin AVANT.
 //
 // 1. createProductDraft : la photo envoyée est enregistrée, puis EN PARALLÈLE :
-//      - détourage local UNE fois → photo principale fond blanc + 2 montages (studio, table),
-//        produit intact au pixel près, gratuit ;
+//      - détourage local → photo principale fond blanc, produit intact au pixel près, gratuit ;
 //      - nom + description (petit modèle OpenAI « vision », ≈ 0,001 $) ;
-//      - en option (case cochée) : 2 mises en scène redessinées par OpenAI (≈ 0,05 $ chacune).
+//      - en option : 1 ou 2 photos redessinées par OpenAI (≈ 0,05 $ chacune).
+//    Les montages gratuits « produit d'origine » (studio, table) ne sont plus ici : section Photos de la fiche
+//    (src/server/products/montage.ts).
 //    Chaque partie peut échouer seule : les autres restent utilisables.
 //    Plafond mensuel du site vérifié AVANT tout appel payant (budget.ts).
 // 2. attachDraftToProduct : après « Créer le produit », SEULES les photos choisies par l'admin
@@ -18,15 +19,15 @@ import { deleteImageFiles, processImage, type ProcessedImage } from "@/server/me
 import { localStorage } from "@/server/media/storage";
 import type { AiGenerationType } from "@/generated/prisma/client";
 import { isMultiPack } from "@/lib/multi-pack";
-import { DEFAULT_SCENE_BACKGROUND, type ExtraCount, type ExtraKind, type SceneBackground } from "@/lib/ai-costs";
+import { DEFAULT_SCENE_BACKGROUND, type ExtraCount, type SceneBackground } from "@/lib/ai-costs";
 import { currentKeyHint } from "./client";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, KEY_ERROR_KINDS, logAiError } from "./errors";
 import { generateProductText } from "./product-text";
 import { estimateCostUsd, withCategoryExamples, type CategorySuggestion, type ProductTextHints } from "./product-text-prompt";
 import { budgetError, plannedCostUsd } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
-import { composeMontage, composeWhite, cutoutProduct, MONTAGE_LABELS, type CutoutProduct, type MontageStyle } from "./studio-cutout";
-import { aiSceneLabel, montageSource, normalizeOrder, secondViewFor, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
+import { composeWhite, cutoutProduct } from "./studio-cutout";
+import { aiSceneLabel, normalizeOrder, secondViewFor, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 import { rotateImage } from "@/server/products/images-service";
 
 export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
@@ -34,7 +35,8 @@ export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from ".
 export type DraftImage = { key: string; width: number; height: number };
 export type DraftPart<T> = { ok: true; value: T } | { ok: false; message: string; accountAction: boolean };
 export type DraftText = { name: string; description: string; category: CategorySuggestion | null };
-export type DraftExtra = { slot: ExtraSlot; kind: "montage" | "ai"; label: string; part: DraftPart<DraftImage> };
+/** Photo supplémentaire générée par l'IA (redessinée). */
+export type DraftExtra = { slot: ExtraSlot; label: string; part: DraftPart<DraftImage> };
 export type DraftResult =
   | {
       ok: true;
@@ -47,10 +49,6 @@ export type DraftResult =
   | { ok: false; message: string };
 
 const DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
-const MONTAGES: { slot: ExtraSlot; style: MontageStyle }[] = [
-  { slot: "montage-studio", style: "studio" },
-  { slot: "montage-table", style: "table" },
-];
 
 type PartOutcome = { value: unknown; output: object; model: string; inputTokens?: number; outputTokens?: number; costUsd: number };
 
@@ -139,8 +137,8 @@ export async function createProductDraft(
   references: readonly ReferencePhoto[],
   hints: ProductTextHints,
   adminUserId: string,
-  /** extraCount : 0 à 2 photos supplémentaires ; extraKind : montages locaux (gratuits) ou mises en scène IA. */
-  options: { extraCount: ExtraCount; extraKind: ExtraKind; sceneBackground?: SceneBackground },
+  /** extraCount : 0 à 2 photos supplémentaires générées par l'IA (payantes). */
+  options: { extraCount: ExtraCount; sceneBackground?: SceneBackground },
 ): Promise<DraftResult> {
   await cleanupStaleDrafts();
   const draftId = crypto.randomUUID();
@@ -159,8 +157,7 @@ export async function createProductDraft(
   const ctx = { draftId, adminUserId, inputImageKey: original.key };
 
   // Plafond du site : vérifié une fois pour toutes les parties payantes demandées.
-  const aiSceneCount = options.extraKind === "ai" ? options.extraCount : 0;
-  const montageCount = options.extraKind === "montage" ? options.extraCount : 0;
+  const aiSceneCount = options.extraCount;
   const overBudget = await budgetError(plannedCostUsd(aiSceneCount, references.length));
   const guard = () => {
     if (overBudget) throw overBudget;
@@ -168,35 +165,9 @@ export async function createProductDraft(
 
   // Un seul exemplaire mis en avant, sauf lot / pack (d'après le nom saisi et les notes pour l'IA).
   const singleItem = !isMultiPack(hints.name, hints.notes);
-  // Détourage UNE fois, réutilisé pour la photo principale et les montages.
-  const cutout: Promise<CutoutProduct> = cutoutProduct(full, { singleItem });
-  cutout.catch(() => {}); // l'erreur est traitée par chaque partie qui l'attend
-
   const studio = runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
-    const image = toDraftImage(await storePng(await composeWhite(await cutout), draftId, "studio.png"));
+    const image = toDraftImage(await storePng(await composeWhite(await cutoutProduct(full, { singleItem })), draftId, "studio.png"));
     return { value: image, output: { ...image, role: "studio" }, model: "isnet-general-use", costUsd: 0 };
-  });
-  const montages = MONTAGES.slice(0, montageCount).map(({ slot, style }, montageIndex) => {
-    let fromReference = false;
-    return runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
-      // Autre face réelle (photo de référence détourée) ; si son détourage échoue, la photo principale.
-      let source = await cutout;
-      if (montageSource(montageIndex, references.length) === "reference") {
-        try {
-          source = await cutoutProduct(references[0]!.png, { singleItem });
-          fromReference = true;
-        } catch {
-          // sans gravité : montage de la face principale
-        }
-      }
-      const image = toDraftImage(await storePng(await composeMontage(source, style), draftId, `${slot}.png`));
-      return { value: image, output: { ...image, role: "extra", slot }, model: "isnet-general-use", costUsd: 0 };
-    }).then((part): DraftExtra => ({
-      slot,
-      kind: "montage",
-      label: fromReference ? `${MONTAGE_LABELS[style]} · autre face (photo 2)` : MONTAGE_LABELS[style],
-      part,
-    }));
   });
   const background = options.sceneBackground ?? DEFAULT_SCENE_BACKGROUND;
   const aiScenes = aiSceneCount > 0
@@ -214,7 +185,7 @@ export async function createProductDraft(
             outputTokens: result.outputTokens,
             costUsd: estimateImageCostUsd(result.model, result.inputTokens, result.outputTokens),
           };
-        }).then((part): DraftExtra => ({ slot, kind: "ai", label: aiSceneLabel(background, index, secondViewFor(references.length)), part }));
+        }).then((part): DraftExtra => ({ slot, label: aiSceneLabel(background, index, secondViewFor(references.length)), part }));
       })
     : [];
   const text = runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {
@@ -232,7 +203,7 @@ export async function createProductDraft(
     };
   });
 
-  const [studioResult, textResult, extras] = await Promise.all([studio, text, Promise.all([...montages, ...aiScenes])]);
+  const [studioResult, textResult, extras] = await Promise.all([studio, text, Promise.all(aiScenes)]);
   return { ok: true, draftId, original, studio: studioResult, extras, text: textResult };
 }
 
@@ -271,7 +242,7 @@ export async function attachDraftToProduct(productId: string, draftId: string, c
       storageKey: outputOf(g).key,
       width: outputOf(g).width,
       height: outputOf(g).height,
-      // Image IA : redessinée. Fond blanc / montage local : produit d'origine, fond remplacé.
+      // Image IA : redessinée. Fond blanc : produit d'origine, fond remplacé.
       source: g.type === "IMAGE_SCENE" ? ("AI_GENERATED" as const) : ("AI_STUDIO" as const),
       originalStorageKey: index === 0 && backupOriginal ? draft.originalKey : null,
     };

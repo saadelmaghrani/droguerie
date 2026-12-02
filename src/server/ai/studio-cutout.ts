@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import * as ort from "onnxruntime-node";
 import sharp, { type OverlayOptions } from "sharp";
+import type { MontageStyle } from "@/lib/montages";
 import { AiError } from "./errors";
 
 const SIZE = 1024;
@@ -425,11 +426,6 @@ export async function composeWhite(input: CutoutProduct): Promise<Buffer> {
     .toBuffer();
 }
 
-export type MontageStyle = "studio" | "table";
-export const MONTAGE_LABELS: Record<MontageStyle, string> = {
-  studio: "Studio dégradé avec reflet",
-  table: "Sur une table en bois clair",
-};
 
 /**
  * Photo supplémentaire « mise en scène » SANS IA générative : le produit détouré (pixels d'origine,

@@ -11,13 +11,14 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 ## Parcours (option B « hybride économique »)
 
 1. L'admin choisit **1 à 4 photos du même produit** (`MAX_AI_PHOTOS`) : la **1re** (« Principale », changeable
-   avec ★) est celle qui est traitée (fond blanc, montages, images IA) et enregistrée ; les **suivantes**
+   avec ★) est celle qui est traitée (fond blanc, images IA) et enregistrée ; les **suivantes**
    (« Référence » : dos, étiquette, détail) servent seulement à l'IA pour lire la marque, les inscriptions et les
    détails. Elles sont réduites dans le navigateur (1536 px, JPEG), revérifiées par le serveur
    (`readReferenceImage` : vrai format, pixels, EXIF) et **jamais écrites sur le disque ni publiées**. Puis il règle
    avant de cliquer sur **Générer avec l'IA** :
-   - **Photos supplémentaires** : Aucune / 1 / 2 (défaut : 2) ;
-   - **type** : montages avec le produit d'origine (gratuits, défaut) ou mises en scène IA réalistes (payantes) ;
+   - **Photos générées par l'IA** (option payante) : Aucune / 1 / 2 (défaut : Aucune ; indisponible sans clé OpenAI).
+     Les **montages gratuits avec le produit d'origine** (studio, table en bois) ne sont plus proposés ici : ils
+     sont dans la section « Photos » de la fiche (voir `docs/images.md`, « Montages avec le produit d'origine ») ;
    - **Notes pour l'IA** (facultatif, 500 caractères) : matière, marque, taille, usage, argument clé… Elles sont
      ajoutées à la consigne du texte, entre délimiteurs, comme **faits fiables à utiliser en priorité** ; l'IA a
      pour consigne de les traiter comme des informations, jamais comme des ordres (pas de prix, etc.).
@@ -29,16 +30,16 @@ L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`),
 | Résultat | Technique | Fidélité | Coût |
 |---|---|---|---|
 | Photo principale **fond blanc** | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
-| **2 montages** : « studio dégradé avec reflet », « table en bois clair » | Produit détouré (le 2e montage : la **1re photo de référence** détourée s'il y en a une — autre face réelle, `montageSource`) posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
+| ~~2 montages~~ (déplacés le 02/12/2026 dans la section « Photos », `montage-tool.tsx`) | Produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
 | **Nom + description + catégorie** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs ; **toutes les photos** jointes, annoncées comme le MÊME produit (combinées, rien d'inventé) | Texte à relire | ≈ 0,001 $ |
 | *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium » ; image 1 = **packshot de face**, produit entier ; image 2 = **une autre vue, jamais un zoom** : l'**autre face réelle** de la 1re photo de référence (dos, côté, profil, bornes, étiquette — `REFERENCE_VIEW`, référence envoyée en 1re position), sinon le même produit **sous un autre angle** (trois-quarts, `ANGLE_RULE` : surface latérale sans aucun détail ajouté). Références : `REFERENCE_RULE` (copier les détails exacts, ne rien fusionner ni inventer) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
-   Sans clé OpenAI : photos (fond blanc + montages) seulement.
+   Sans clé OpenAI : photo principale fond blanc seulement.
 3. **Aperçu complet avant enregistrement** (`draft-photos.tsx`) :
    - **Photos du produit** (3 au maximum, la 1re = principale) : **uniquement l'image IA** (ou les 2) en
      principale, badge « IA » — le fond blanc n'est pas gardé en parallèle. Sans image IA réussie : fond blanc
-     (sinon photo d'origine) puis montages. Emplacement **« Ajouter une photo »** tant qu'il reste de la place
+     (sinon photo d'origine). Montages gratuits : outil sous les photos (ajoutés comme des photos de l'admin). Emplacement **« Ajouter une photo »** tant qu'il reste de la place
      (photos de l'admin, enregistrées telles quelles). Flèches ← →, « Définir comme principale », ✕ (la dernière
      photo ne peut pas être retirée), « Remettre la photo générée retirée ». Aucune zone intermédiaire ;
    - nom et description recopiés dans le formulaire, **modifiables**.
@@ -68,12 +69,12 @@ faces jamais photographiées. Les montages et images IA gardent la face visible 
 
 - `product_drafts` : la photo envoyée, en attente. `consumed_at` renseigné à la création du produit.
   Brouillon abandonné (page quittée, « Recommencer ») : fichiers supprimés ; automatiquement après 24 h.
-- `ai_generations` : une ligne par partie (`IMAGE_STUDIO` : fond blanc et montages, `IMAGE_SCENE` : mises en scène IA, `TEXT`), liée au brouillon
+- `ai_generations` : une ligne par partie (`IMAGE_STUDIO` : fond blanc, `IMAGE_SCENE` : mises en scène IA, `TEXT`), liée au brouillon
   (`draft_id`) puis au produit. Statut PENDING → ACCEPTED / REJECTED, ou FAILED avec la cause.
   Jetons et coût estimé conservés.
 - `product_images.source` : `AI_STUDIO` (fond blanc ou montage : produit d'origine), `AI_GENERATED` (mise en scène IA, badge « Générée par l'IA »).
 - Le serveur ne fait jamais confiance aux clés de fichiers envoyées par le navigateur : il ne reçoit que
-  l'identifiant du brouillon et la **liste ordonnée** des emplacements retenus (`original`, `studio`, `montage-*`,
+  l'identifiant du brouillon et la **liste ordonnée** des emplacements retenus (`original`, `studio`,
   `ai-0`, `ai-1` ; 3 au maximum), nettoyée par `normalizeOrder()` (`draft-order.ts`, testé).
 
 ## Compte OpenAI et facturation (à expliquer au client)
@@ -254,8 +255,8 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
 - **Indication contraire** : choix « Fond des photos IA → Mise en scène (table, studio) » dans la carte
   « Générer avec l'IA » (`sceneBackground = "scene"`) : anciennes consignes `SCENE_PROMPTS`, image non retouchée.
 - Libellés (`aiSceneLabel`, `draft-order.ts`) : « Fond blanc · produit entier » / « Fond blanc · autre face (photo 2) »
-  ou « Fond blanc · autre angle » ; idem « Mise en scène · … ». Montage tiré d'une référence : « Sur une table en bois
-  clair · autre face (photo 2) ».
+  ou « Fond blanc · autre angle » ; idem « Mise en scène · … ». Les montages (section Photos) partent de la photo
+  choisie par l'admin : pour l'autre face, choisir la photo du dos comme photo de départ.
 - **Deux vues différentes, jamais un zoom** (depuis le 01/12/2026, remplace le gros plan + `detailCrop`) : la 2e image
   montre l'autre face réelle fournie, ou un autre angle de prise de vue. Les deux images sont recentrées sur blanc pur
   (`enforceWhiteBackground`). Conseil : pour une vue du dos (bornes, étiquette arrière…), ajoutez cette photo en
@@ -266,7 +267,7 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
 ## Photo principale après génération
 
 - **Par défaut** (`defaultDraftChoice`, `draft-photos.tsx`) : fond blanc (détourage), sinon la photo d'origine,
-  — remplacé par : **uniquement les images IA** si au moins une a réussi, sinon fond blanc + montages
+  — remplacé par : **uniquement les images IA** si au moins une a réussi, sinon fond blanc (sinon photo d'origine)
   (`initialDraftOrder`, testé).
 - **Photos ajoutées à la main avant la création** : envoyées comme `"upload"` dans l'ordre choisi.
   `attachDraftToProduct` place les photos générées à leur position finale et laisse ces emplacements libres ;

@@ -133,7 +133,9 @@ export function ProductForm({
     // Avec l'IA : photos générées retenues + photos ajoutées à la main (emplacements réservés, remplis par l'envoi).
     const { choice, files: draftFiles } = draft ? draftChoiceOf(draftSelection) : { choice: null, files: [] };
     // Photos à envoyer, avec la rotation choisie dans l'aperçu (appliquée par le serveur à l'envoi).
-    const files: { file: File; rotation: QuarterTurn }[] = draft ? draftFiles : pendingImages.map((i) => ({ file: i.file, rotation: i.rotation }));
+    const files: { file: File; rotation: QuarterTurn; montage?: boolean }[] = draft
+      ? draftFiles
+      : pendingImages.map((i) => ({ file: i.file, rotation: i.rotation, montage: i.montage }));
     let cancelled = false;
     (async () => {
       if (draft && choice) {
@@ -152,12 +154,13 @@ export function ProductForm({
           toast.error("Photos non ajoutées. Vous pourrez les ajouter depuis la fiche.");
         }
       }
-      for (const [index, { file, rotation }] of files.entries()) {
+      for (const [index, { file, rotation, montage }] of files.entries()) {
         if (cancelled) return;
         setUploadProgress(`Envoi des photos (${index + 1}/${files.length})…`);
         const data = new FormData();
         data.set("file", file);
         if (rotation) data.set("rotation", String(rotation));
+        if (montage) data.set("montage", "1");
         try {
           const result = await uploadProductImage(productId, data);
           if (!result.ok) toast.error(`Photo ${index + 1} : ${result.message}`);
@@ -398,6 +401,7 @@ export function ProductForm({
                     onChange={setDraftSelection}
                     disabled={pending || uploadProgress !== null}
                     productSlug={values.slug || slugify(values.name)}
+                    productName={values.name}
                   />
                 ) : (
                   <PendingImages
@@ -405,6 +409,7 @@ export function ProductForm({
                     onChange={setPendingImages}
                     disabled={pending || uploadProgress !== null || generating}
                     productSlug={values.slug || slugify(values.name)}
+                    productName={values.name}
                   />
                 )
               )}
