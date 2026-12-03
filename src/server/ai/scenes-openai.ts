@@ -8,6 +8,8 @@
 //   - image 2, sans référence : même produit vu sous un AUTRE ANGLE (trois-quarts, légèrement en hauteur) ; la
 //     surface latérale qui apparaît reste un simple prolongement des matières et couleurs visibles (ANGLE_RULE),
 //     sans texte, étiquette, bouton ni détail ajouté.
+// Produit SEUL (PRODUCT_ONLY_RULE) : carton, blister, notice, étiquettes volantes, sol d'atelier et objets secondaires
+// retirés ; contenant gardé s'il est le produit vendu (pot, tube, sac…) ; boîte fermée seule → boîte présentée proprement.
 // Les deux images sont ensuite recentrées sur fond blanc pur comme la photo principale.
 // L'interface les présente comme « générées par l'IA », à vérifier.
 import "server-only";
@@ -28,12 +30,29 @@ export function aiImageModel(): string {
 
 const STRICT_RULES = `STRICT RULES — the product must remain exactly as in the input photo(s):
 - Never show a side, back or top that is not visible in the input photos, and never invent what an unseen side looks like.
-- Do not change its shape, proportions, colours, materials, brand, logo, label, printed text, numbers, or packaging.
+- Do not change its shape, proportions, colours, materials, brand, logo, label, printed text or numbers (on the product or on its own
+  container when the container is the product as sold — see PRODUCT ONLY).
 - Do not add, remove, translate, retype or "correct" any text or detail. Do not add other products, hands, people or brand names.
 - If something on the product is blurry or unreadable, leave it as it is; never invent it.
 - No text overlay, no watermark.`;
 /** Image 1 : la face visible sur la photo principale, produit entier. */
 const FULL_PRODUCT = "- Show the SAME visible side as in the FIRST input image. The whole product stays visible and uncropped.";
+
+/**
+ * PRODUIT SEUL : la photo d'origine montre souvent le produit avec son carton, son blister, sa notice, des étiquettes
+ * volantes, le sol de l'atelier… On ne garde que le produit physique. Exceptions : le contenant EST le produit vendu
+ * (pot, bidon, tube, sac, cartouche… avec son étiquette d'origine) ; photo de la boîte fermée seule → la boîte devient
+ * le sujet, présentée proprement, sans rien autour.
+ */
+export const PRODUCT_ONLY_RULE = `PRODUCT ONLY: isolate and keep ONLY the main physical product itself, shown cleanly as a commercial product photo.
+Remove completely everything else from the original photo: the cardboard box or carton it came in, plastic wrap, blister, bag or
+foam packing around it, loose or hanging tags, instruction leaflets, manuals, papers, receipts, price stickers, cables or accessories
+that are not attached to the product, tools, hands, the floor, table, shelf or workshop background, and any other secondary object.
+Never show the product inside, on top of or next to its box.
+Exception: when the product is a packaged consumable whose container IS the product as sold (paint can, bucket, bottle, jar, tube,
+sachet, bag of powder, cartridge, spray can…), keep that container with its original label exactly as it is.
+If the photo shows only a closed box or packaging and the product itself is not visible, keep that box as the subject, clean, upright
+and centered, with nothing around it — never invent the product that is inside.`;
 
 /**
  * UN SEUL ARTICLE (par défaut) : en magasin, le produit est souvent photographié en présentoir (plusieurs
@@ -55,7 +74,9 @@ packshot.`;
 export const REFERENCE_VIEW = `VIEW: reproduce exactly the view of the product shown in the FIRST input image (for example its back, a side,
 its profile, its terminals or connectors, or a label) — this is a real photo of another side of the same product. Keep that viewpoint,
 straight-on, the whole product visible and uncropped. If the first image only shows a close-up of one part, keep that same real part
-as the subject.`;
+as the subject. If the first image shows only the packaging, box, label or leaflet rather than the product itself, do NOT draw the
+packaging: read it only for details, and show instead the product itself (as seen in the other input images) from a different camera
+angle (three-quarter view), without inventing any detail.`;
 
 /** Image 2 sans référence : même produit, autre angle de prise de vue, sans rien inventer. */
 export const ANGLE_RULE = `VIEW: show the product from a DIFFERENT CAMERA ANGLE than the straight-on photo: the camera is moved about 30° to
@@ -115,11 +136,13 @@ export function sceneInputOrder(index: 0 | 1, referenceCount: number): number[] 
 export const REFERENCE_RULE = `REFERENCE PHOTOS: all input images are real photos of the SAME product. The FIRST input image gives the view to
 reproduce. The other input images are given ONLY so you can copy its real details exactly (brand, logo, printed text, colours,
 materials, shape). Never merge several views into one, never show a side that is not the one in the FIRST image, never add anything
-that does not appear on the product in these photos.`;
+that does not appear on the product in these photos. A photo of the box, label or leaflet is only a source of exact details: never
+draw that box, label or leaflet next to the product.`;
 
 export function scenePrompt(index: 0 | 1, background: SceneBackground, singleItem = true, referenceCount = 0): string {
   return [
     (background === "scene" ? SCENE_PROMPTS : WHITE_PROMPTS)[index],
+    PRODUCT_ONLY_RULE,
     ...(index === 1 ? [secondViewFor(referenceCount) === "reference" ? REFERENCE_VIEW : ANGLE_RULE] : []),
     singleItem ? SINGLE_ITEM_RULE : PACK_RULE,
     ...(referenceCount > 0 ? [REFERENCE_RULE] : []),

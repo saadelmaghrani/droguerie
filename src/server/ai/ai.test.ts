@@ -239,7 +239,7 @@ describe("catégorie : réutiliser la catégorie des produits semblables déjà 
     expect(productNameTokens("Cadenas laiton 40 mm")).toEqual(["cadenas", "laiton"]);
     expect(productNameTokens("2 x 5 L")).toEqual([]);
     expect(productNameTokens("Tuyaux d'arrosage")).toEqual(["tuyau", "arrosage"]);
-    expect(productNameTokens("Débroussailleuse Worksite XBC01 essence")).toEqual(["debroussailleuse", "worksite", "essence"]);
+    expect(productNameTokens("Débroussailleuse Worksite XBC01-328 essence deux temps")).toEqual(["debroussailleuse", "worksite", "essence", "temps"]);
   });
 
   it("l'IA propose une nouvelle catégorie alors qu'un produit semblable est rangé dans « meroni » → « meroni »", () => {
@@ -287,5 +287,22 @@ describe("catégorie : réutiliser la catégorie des produits semblables déjà 
     const many = withCategoryExamples(categories, words.map((w) => ({ name: `${w} famille`, categoryId: "c-peint" })));
     expect(many[0]!.keywords).toHaveLength(CATEGORY_KEYWORDS_MAX);
     expect(many[0]!.keywords![0]).toBe("famille"); // le plus fréquent en premier
+  });
+});
+
+describe("texte : informations lues sur l'emballage, l'étiquette ou la notice", () => {
+  it("toutes les informations utiles imprimées sont exploitées pour le nom, la catégorie et la description", () => {
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/Emballage, boîte, carton, étiquette, plaque signalétique, code-barres ou notice/);
+    for (const info of ["marque", "référence ou modèle", "dimensions", "contenance", "matière", "puissance", "caractéristiques techniques"]) {
+      expect(PRODUCT_TEXT_INSTRUCTIONS).toContain(info);
+    }
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/pour le\s+nom, la catégorie et la description/);
+  });
+  it("le produit décrit est l'objet, pas son carton ; pas de code-barres ni de numéro de lot ; modèle dans le nom si utile", () => {
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/Le produit vendu est l'objet lui-même, pas son carton/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/N'écris ni le code-barres\s+\(EAN\), ni les numéros de lot/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/référence modèle si elle\s+aide à l'identifier/);
+    // Règle anti-invention conservée.
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/N'invente AUCUNE caractéristique/);
   });
 });

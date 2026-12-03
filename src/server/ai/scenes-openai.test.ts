@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { ANGLE_RULE, enforceWhiteBackground, PACK_RULE, PAIR_RULE, REFERENCE_RULE, REFERENCE_VIEW, sceneInputOrder, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
+import { ANGLE_RULE, enforceWhiteBackground, PACK_RULE, PAIR_RULE, PRODUCT_ONLY_RULE, REFERENCE_RULE, REFERENCE_VIEW, sceneInputOrder, scenePrompt, SINGLE_ITEM_RULE, whitenNearWhite } from "./scenes-openai";
 import { aiSceneLabel, secondViewFor } from "./draft-order";
 import { cutoutModelPath } from "./studio-cutout";
 
@@ -129,5 +129,35 @@ describe.skipIf(!existsSync(cutoutModelPath()))("garantie après génération (d
     let last = side - 1;
     while (last > 0 && !blue(last)) last--;
     expect(Math.abs(first - (side - 1 - last))).toBeLessThan(side * 0.02);
+  });
+});
+
+describe("photos IA : produit seul, sans emballage ni décor", () => {
+  it("chaque consigne (fond blanc ou mise en scène, image 1 ou 2, avec ou sans référence) impose le produit seul", () => {
+    for (const background of ["white", "scene"] as const) {
+      for (const index of [0, 1] as const) {
+        for (const refs of [0, 2]) expect(scenePrompt(index, background, true, refs), `${background} ${index} ${refs}`).toContain(PRODUCT_ONLY_RULE);
+      }
+    }
+  });
+  it("carton, emballage plastique, étiquettes volantes, notices, sol d'atelier et objets secondaires supprimés", () => {
+    expect(PRODUCT_ONLY_RULE).toMatch(/keep ONLY the main physical product itself/);
+    for (const removed of ["cardboard box or carton", "plastic wrap, blister", "loose or hanging tags", "instruction leaflets", "manuals", "workshop background", "any other secondary object"]) {
+      expect(PRODUCT_ONLY_RULE).toContain(removed);
+    }
+    expect(PRODUCT_ONLY_RULE).toMatch(/Never show the product inside, on top of or next to its box/);
+  });
+  it("contenant = produit vendu (pot, tube, sac…) gardé ; boîte fermée seule → présentée proprement, rien d'inventé", () => {
+    expect(PRODUCT_ONLY_RULE).toMatch(/container IS the product as sold[\s\S]*keep that container with its original label/);
+    expect(PRODUCT_ONLY_RULE).toMatch(/only a closed box or packaging[\s\S]*clean, upright\s+and centered, with nothing around it/);
+    expect(PRODUCT_ONLY_RULE).toMatch(/never invent the product that is inside/);
+  });
+  it("plus de contradiction : « ne change pas l'emballage » ne vise que le contenant qui est le produit vendu", () => {
+    expect(scenePrompt(0, "white")).not.toMatch(/printed text, numbers, or packaging/);
+    expect(scenePrompt(0, "white")).toMatch(/own\s+container when the container is the product as sold/);
+  });
+  it("une photo de référence montrant la boîte ou la notice sert seulement à lire les détails, jamais dessinée", () => {
+    expect(REFERENCE_RULE).toMatch(/never\s+draw that box, label or leaflet next to the product/);
+    expect(REFERENCE_VIEW).toMatch(/shows only the packaging, box, label or leaflet[\s\S]*do NOT draw the\s+packaging/);
   });
 });

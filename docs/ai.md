@@ -294,3 +294,17 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
   1er mot significatif — le type ou la marque — ou 2 mots significatifs en commun), leur catégorie est retenue (celle
   qui en contient le plus ; à égalité, rien n'est imposé). Un choix de catégorie existante par l'IA n'est jamais
   modifié. Testé par `ai.test.ts`.
+
+## Photo avec emballage, carton ou notice (03/12/2026)
+
+- **Texte** (`PRODUCT_TEXT_INSTRUCTIONS`) : emballage, boîte, étiquette, plaque signalétique, code-barres et notice sont
+  lus en entier ; marque, référence modèle, dimensions, contenance, matière, puissance, tension, normes… servent au nom
+  (modèle inclus s'il aide à identifier), à la catégorie et à la description. Le produit décrit est l'objet, pas son
+  carton (sauf contenant = produit vendu). Ni code-barres (EAN), ni numéros de lot, ni mentions légales.
+- **Photos IA** (`PRODUCT_ONLY_RULE`, `scenes-openai.ts`, ajoutée à chaque consigne) : seul le produit physique est
+  gardé ; carton, blister, emballage plastique, étiquettes volantes, notices, papiers, sol / fond d'atelier, outils,
+  mains et objets secondaires sont supprimés. Exceptions : contenant qui EST le produit vendu (pot, bidon, tube, sac,
+  cartouche…) gardé avec son étiquette ; boîte fermée seule → la boîte, propre et centrée, rien d'inventé. Une photo de
+  référence montrant la boîte ou la notice sert seulement à lire les détails (jamais dessinée).
+- **Limite** : la photo principale « fond blanc » (détourage local ISNet, gratuit, sans consigne) garde l'objet le plus
+  visible ; si le carton est au premier plan, préférer une photo du produit seul ou les photos IA.
