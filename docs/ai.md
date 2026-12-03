@@ -279,3 +279,18 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
   PAS publiée ; elle est gardée dans `original_storage_key` de la principale → « Revenir à la photo d'origine ».
   Si l'admin l'ajoute à la liste, elle est publiée et aucune sauvegarde n'est faite (un même fichier ne doit pas
   être référencé deux fois : sa suppression effacerait l'autre).
+
+
+## Catégorie proposée : réutiliser les catégories existantes (02/12/2026)
+
+- **Contexte envoyé** (`withCategoryExamples`, `product-text-prompt.ts`) : pour chaque catégorie, le nombre de produits,
+  les **mots-clés** les plus fréquents des noms de TOUS ses produits (8 au plus ; sans mesures, couleurs, codes
+  modèles ni conditionnement) et jusqu'à 6 exemples de noms (publiés et récents d'abord).
+- **Consigne** : règle 1 « produit semblable déjà rangé » → la catégorie existante est OBLIGATOIRE, même si son nom est
+  large ou inhabituel (ex. « meroni ») ; puis catégorie dédiée ou synonyme ; puis catégorie large existante (plus de
+  famille « plus précise » créée à côté) ; nouvelle catégorie SEULEMENT si aucune ne convient réellement.
+- **Garde-fou serveur** (`categoryFromSimilarProducts`, appelé par `resolveCategory` avec le nom proposé) : si l'IA
+  propose malgré tout une nouvelle catégorie (ou aucune) alors que des produits semblables sont déjà rangés (même
+  1er mot significatif — le type ou la marque — ou 2 mots significatifs en commun), leur catégorie est retenue (celle
+  qui en contient le plus ; à égalité, rien n'est imposé). Un choix de catégorie existante par l'IA n'est jamais
+  modifié. Testé par `ai.test.ts`.

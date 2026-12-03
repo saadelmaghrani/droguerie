@@ -51,7 +51,7 @@ export async function generateProductText(
   });
   const output = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
   const suggestion: ProductTextSuggestion | null = output
-    ? { name: output.name, description: output.description, category: resolveCategory(output, categories) }
+    ? { name: output.name, description: output.description, category: resolveCategory(output, categories, output.name) }
     : null;
   if (!suggestion) {
     throw new AiError("bad_response", `status=${response.status} ${response.incomplete_details?.reason ?? ""} ${response.output_text.slice(0, 200)}`);
