@@ -283,7 +283,8 @@ describe("catégorie : réutiliser la catégorie des produits semblables déjà 
     const prompt = buildProductTextPrompt({ name: "", description: "", brand: "", reference: "", categoryName: "" }, 1, options);
     expect(prompt).toContain("- C2 : meroni (2 produits) — mots-clés : meroni, laque, glycero, vernis, bois — ex. : « Meroni laque glycéro 1 L », « Meroni vernis bois 0,5 L »");
     expect(prompt).toContain("- C3 : Quincaillerie (3 produits) — mots-clés : vis, bois, inox, agglo, cheville, nylon");
-    const many = withCategoryExamples(categories, Array.from({ length: 12 }, (_, i) => ({ name: `Article${i} famille`, categoryId: "c-peint" })));
+    const words = ["alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliett", "kilo", "lima"];
+    const many = withCategoryExamples(categories, words.map((w) => ({ name: `${w} famille`, categoryId: "c-peint" })));
     expect(many[0]!.keywords).toHaveLength(CATEGORY_KEYWORDS_MAX);
     expect(many[0]!.keywords![0]).toBe("famille"); // le plus fréquent en premier
   });
