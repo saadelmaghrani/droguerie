@@ -9,6 +9,8 @@ import "server-only";
 
 import { cacheLife, cacheTag } from "next/cache";
 import { Prisma } from "@/generated/prisma/client";
+import { cardPrice, variantPublicPrice } from "@/lib/product-variants";
+import { publicVariants } from "@/server/products/preview";
 import { categoryIconKey, type IconKey } from "@/lib/category-icons";
 import { DEFAULT_PRIMARY_COLOR } from "@/lib/color";
 import { isDemoClientStage } from "@/lib/demo-stage";
@@ -162,8 +164,13 @@ export type ProductCardData = {
   /** Pictogramme de la catégorie : image par défaut si le produit n'a pas de photo. */
   categoryIcon: IconKey;
   image: { key: string; width: number; height: number } | null;
-  /** Prix à afficher (DH), ou null : masqué ou non renseigné → « Prix sur demande ». */
+  /** Prix à afficher (DH), ou null : masqué ou non renseigné → « Prix sur demande ». Avec variantes : le plus bas. */
   price: number | null;
+  /** « À partir de » : les variantes n'ont pas toutes le même prix. */
+  priceFrom: boolean;
+  /** Nombre de variantes (0 = produit simple) et nom de l'option (« Taille » par défaut). */
+  variantCount: number;
+  variantLabel: string | null;
 };
 
 const visibleWhere = { status: "PUBLISHED" as const, category: { isActive: true } };
@@ -174,8 +181,10 @@ const cardSelect = {
   brand: true,
   price: true,
   showPrice: true,
+  variantLabel: true,
   category: { select: { name: true, icon: true } },
   images: { where: { position: 0 }, select: { storageKey: true, width: true, height: true } },
+  variants: { select: { price: true } },
 } satisfies Prisma.ProductSelect;
 
 type CardRow = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
@@ -189,8 +198,18 @@ function toCard(p: CardRow): ProductCardData {
     categoryName: p.category.name,
     categoryIcon: categoryIconKey(p.category.icon, p.category.name),
     image: image ? { key: image.storageKey, width: image.width, height: image.height } : null,
-    price: publicPrice(p.price, p.showPrice),
+    ...cardPriceOf(p),
+    variantCount: p.variants.length,
+    variantLabel: p.variantLabel,
   };
+}
+
+function cardPriceOf(p: CardRow): { price: number | null; priceFrom: boolean } {
+  const { price, from } = cardPrice(
+    publicPrice(p.price, p.showPrice),
+    p.variants.map((v) => variantPublicPrice(v.price, p)),
+  );
+  return { price, priceFrom: from };
 }
 
 export async function getFeaturedProducts(limit = 8): Promise<ProductCardData[]> {
@@ -287,9 +306,10 @@ export async function getPublicProduct(slug: string): Promise<PublicProduct | nu
       where: { slug, ...visibleWhere },
       select: {
         id: true, name: true, slug: true, description: true, reference: true, brand: true, status: true,
-        price: true, showPrice: true, directOrderEnabled: true, updatedAt: true,
+        price: true, showPrice: true, directOrderEnabled: true, updatedAt: true, variantLabel: true,
         category: { select: { id: true, name: true, slug: true, isActive: true, icon: true, whatsappNumber: { select: { phone: true, isActive: true } } } },
         images: { orderBy: { position: "asc" }, select: { id: true, storageKey: true, width: true, height: true } },
+        variants: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true, price: true, inStock: true } },
       },
     }),
     prisma.whatsappNumber.findFirst({ where: { isDefault: true }, select: { phone: true, isActive: true } }),
@@ -312,6 +332,8 @@ export async function getPublicProduct(slug: string): Promise<PublicProduct | nu
     price: publicPrice(product.price, product.showPrice),
     // Mode présentation client : bouton « Acheter » masqué et /commander introuvable (réglage du produit conservé).
     directOrderEnabled: product.directOrderEnabled && !isDemoClientStage(),
+    variantLabel: product.variantLabel,
+    variants: publicVariants(product),
     updatedAt: product.updatedAt,
   };
 }

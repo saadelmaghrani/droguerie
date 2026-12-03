@@ -1,9 +1,11 @@
 // Carte produit du catalogue (accueil, catalogue, catégories). Prix seulement s'il est à afficher
 // (product.price non null) ; sinon rien (ni « 0 DH », ni mention), comme avant.
+// Produit à variantes : « À partir de » si les prix diffèrent, et « 3 tailles » en discret.
 import Link from "next/link";
 import { ProductPlaceholder } from "@/components/catalogue/product-placeholder";
 import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import { formatPrice } from "@/lib/price";
+import { variantCountLabel } from "@/lib/product-variants";
 import type { ProductCardData } from "@/server/catalogue/queries";
 
 export function ProductCard({ product, priority = false }: { product: ProductCardData; priority?: boolean }) {
@@ -35,7 +37,15 @@ export function ProductCard({ product, priority = false }: { product: ProductCar
         {product.brand && <span className="truncate text-xs font-medium uppercase tracking-wide text-slate-500">{product.brand}</span>}
         <h3 className="line-clamp-2 text-sm font-medium leading-snug text-slate-900">{product.name}</h3>
         {product.price !== null && (
-          <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">{formatPrice(product.price)}</p>
+          <p className="mt-0.5 text-sm font-semibold tabular-nums text-slate-900">
+            {product.priceFrom && <span className="font-normal text-slate-500">À partir de </span>}
+            {formatPrice(product.price)}
+          </p>
+        )}
+        {product.variantCount > 1 && (
+          <p className="text-xs text-slate-500" data-variant-count>
+            {variantCountLabel(product.variantCount, product.variantLabel)}
+          </p>
         )}
       </div>
     </Link>

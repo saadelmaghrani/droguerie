@@ -34,6 +34,7 @@ import type { CategorySuggestion } from "@/server/ai/product-text-prompt";
 import { defaultDraftSelection, draftChoiceOf, DraftPhotos, type DraftSelection } from "./draft-photos";
 import { NewProductAi, type ProductDraft } from "./new-product-ai";
 import { PendingImages, type PendingImage } from "./pending-images";
+import { parseVariantRows, sameVariantContent, VariantsEditor } from "./variants-editor";
 import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
 import { ProductImages, type ProductImage } from "./product-images";
 
@@ -76,6 +77,7 @@ export function ProductForm({
     name: product.name, slug: product.slug, description: product.description, reference: product.reference,
     brand: product.brand, categoryId: product.categoryId, status: product.status, isFeatured: product.isFeatured,
     price: product.price, showPrice: product.showPrice, directOrderEnabled: product.directOrderEnabled,
+    variantLabel: product.variantLabel, variants: product.variants,
   } : {
     name: "",
     slug: "",
@@ -88,8 +90,18 @@ export function ProductForm({
     price: "",
     showPrice: false, // prix masqué par défaut : « Prix sur demande via WhatsApp »
     directOrderEnabled: false, // commande directe désactivée par défaut : WhatsApp seul
+    variantLabel: "",
+    variants: "[]", // aucune variante : produit simple, comme avant
   };
   const [values, setValues] = useState<ProductFormValues>(initial);
+  // Après « Enregistrer », la fiche est relue : les nouvelles variantes ont maintenant un identifiant. Si le
+  // formulaire contient exactement ce qui a été enregistré, il reprend cette version (sinon : faux « Modifications
+  // non enregistrées », et les variantes seraient recréées au prochain enregistrement).
+  const [savedVariants, setSavedVariants] = useState(product?.variants);
+  if (product && product.variants !== savedVariants) {
+    setSavedVariants(product.variants);
+    if (sameVariantContent(values.variants, product.variants)) setValues((v) => ({ ...v, variants: product.variants }));
+  }
   // Création : photos choisies avant l'enregistrement, envoyées juste après la création du produit.
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   // Modification : rotations de photos EN ATTENTE (clé de stockage → quart de tour), appliquées à l'enregistrement.
@@ -241,6 +253,8 @@ export function ProductForm({
       <input type="hidden" name="isFeatured" value={values.isFeatured ? "on" : ""} />
       <input type="hidden" name="showPrice" value={values.showPrice ? "on" : ""} />
       <input type="hidden" name="directOrderEnabled" value={values.directOrderEnabled ? "on" : ""} />
+      <input type="hidden" name="variantLabel" value={values.variantLabel} />
+      <input type="hidden" name="variants" value={values.variants} />
       <input type="hidden" name="imageRotations" value={pendingRotations ? JSON.stringify(rotations) : ""} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -413,6 +427,23 @@ export function ProductForm({
                   />
                 )
               )}
+            </CardContent>
+          </Card>
+
+          <Card id="variantes">
+            <CardHeader>
+              <CardTitle>Tailles et variantes</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <VariantsEditor
+                option={values.variantLabel}
+                rows={parseVariantRows(values.variants)}
+                onOptionChange={(v) => set("variantLabel", v)}
+                onRowsChange={(rows) => set("variants", JSON.stringify(rows))}
+                productPrice={values.price}
+                disabled={pending}
+                error={errorOf("variants")}
+              />
             </CardContent>
           </Card>
         </div>

@@ -47,6 +47,10 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
           price: priceToInput(product.price === null ? null : Number(product.price)),
           showPrice: product.showPrice,
           directOrderEnabled: product.directOrderEnabled,
+          variantLabel: product.variantLabel ?? "",
+          variants: JSON.stringify(
+            product.variants.map((v) => ({ key: v.id, id: v.id, label: v.label, price: priceToInput(v.price === null ? null : Number(v.price)), inStock: v.inStock })),
+          ),
           imageCount: product._count.images,
           images: product.images,
         }}

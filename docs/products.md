@@ -119,3 +119,25 @@ Champs, catégorie, photos choisies, proposition IA, erreurs et résultat d'enre
 Une saisie non enregistrée reste retrouvée par « Précédent » du navigateur. Dans `ProductForm`, le traitement
 « après enregistrement » (envoi des photos, publication, redirection, messages) ne s'exécute qu'une fois par
 enregistrement, même si la page est ré-affichée. La fiche d'édition n'est pas concernée.
+
+## Tailles et variantes (facultatives)
+
+Bloc « Tailles et variantes » de la fiche produit : nom de l'option (« Taille » par défaut, ou « Dimensions »,
+« Contenance »…) puis une ligne par variante — taille (40 caractères), prix facultatif, disponible / épuisée, ordre
+(↑ ↓), suppression. 30 variantes au maximum, tailles uniques. Enregistrées avec le produit (`saveProduct` →
+`syncVariants` : ajout, mise à jour, suppression, ordre dans la même transaction). Un produit sans variante
+fonctionne exactement comme avant.
+
+- **Données** : table `product_variants` (supprimée avec le produit) et `products.variant_label`. Migration additive.
+- **Prix** (`src/lib/product-variants.ts`, testé) : celui de la variante, sinon celui du produit ; affiché seulement si
+  « Afficher le prix » est coché (jamais de prix masqué envoyé au navigateur). « Afficher le prix » est accepté sans prix
+  produit si chaque variante a le sien.
+- **Catalogue** : « 3 tailles » sous le nom ; « À partir de … » si les prix diffèrent.
+- **Fiche** : pastilles cliquables (1re variante disponible choisie par défaut) ; le prix, la disponibilité, le lien
+  WhatsApp et « Acheter » suivent la variante (barre fixe mobile comprise). Variante épuisée : visible, « Acheter »
+  désactivé, WhatsApp « Demander un délai ». Liens calculés par le serveur.
+- **WhatsApp** : variable `{variant}` (« Taille : 4×40 mm ») ; un modèle personnalisé sans `{variant}` reçoit la ligne
+  automatiquement sous le nom du produit. Sans variante : message identique à avant.
+- **Commande directe** : `/produits/<slug>/commander?taille=<id>` ; la commande enregistre « Nom — Taille : … » et le
+  prix de la variante (variante épuisée ou supprimée : commande refusée).
+- Non concernés : import CSV (ne modifie pas les variantes), liste admin des produits.

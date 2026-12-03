@@ -3,6 +3,7 @@
 import "server-only";
 
 import { publicPrice } from "@/lib/price";
+import { variantMessage, variantPublicPrice } from "@/lib/product-variants";
 import { createRateWindow } from "@/lib/rate-window";
 import type { OrderFormValues, OrderStatus, OrderUpdateData } from "@/lib/order-form";
 import { prisma } from "@/lib/prisma";
@@ -18,21 +19,30 @@ const orderableWhere = (slug: string) => ({
 export async function getOrderableProduct(slug: string) {
   return prisma.product.findFirst({
     where: orderableWhere(slug),
-    select: { id: true, name: true, slug: true, reference: true, price: true, showPrice: true },
+    select: {
+      id: true, name: true, slug: true, reference: true, price: true, showPrice: true, variantLabel: true,
+      variants: { select: { id: true, label: true, price: true, inStock: true } },
+    },
   });
 }
 
-/** Enregistre la demande ; null si le produit n'est plus commandable (masqué, option coupée entre-temps…). */
-export async function createOrder(slug: string, data: OrderFormValues): Promise<{ number: number } | null> {
+/**
+ * Enregistre la demande ; null si le produit n'est plus commandable (masqué, option coupée entre-temps…) ou si la
+ * taille choisie n'existe plus / est épuisée. Taille : inscrite dans le nom enregistré (« Vis — Taille : 4×40 mm »),
+ * prix de la taille.
+ */
+export async function createOrder(slug: string, data: OrderFormValues, variantId: string | null = null): Promise<{ number: number } | null> {
   const product = await getOrderableProduct(slug);
   if (!product) return null;
+  const variant = variantId ? product.variants.find((v) => v.id === variantId) : undefined;
+  if (variantId && (!variant || !variant.inStock)) return null;
   const order = await prisma.order.create({
     data: {
       productId: product.id,
-      productName: product.name,
+      productName: variant ? `${product.name} — ${variantMessage(product.variantLabel, variant.label)}` : product.name,
       productReference: product.reference,
       // Prix seulement s'il était affiché au client (jamais un prix masqué).
-      unitPrice: publicPrice(product.price, product.showPrice),
+      unitPrice: variant ? variantPublicPrice(variant.price, product) : publicPrice(product.price, product.showPrice),
       customerName: data.customerName,
       city: data.city,
       address: data.address,

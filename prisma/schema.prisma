@@ -219,6 +219,24 @@ model Category {
   @@map("categories")
 }
 
+/// Variante / taille d'un produit (ex. « 4×40 mm », « 5 L »). Facultative : sans variante, le produit fonctionne
+/// comme avant. Prix : celui de la variante, sinon celui du produit ; affiché seulement si le produit a « Afficher le
+/// prix » (src/lib/product-variants.ts). Supprimée avec son produit.
+model ProductVariant {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  label     String
+  price     Decimal? @db.Decimal(10, 2)
+  inStock   Boolean  @default(true) @map("in_stock")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([productId, sortOrder])
+  @@map("product_variants")
+}
+
 /// Pictogramme de catégorie AJOUTÉ PAR L'ADMIN (en plus des pictogrammes intégrés au code).
 /// Fichier : SVG reconstruit par le serveur (src/lib/svg-icon.ts), stocké dans UPLOAD_DIR/icons/<hex>.svg.
 /// La clé « custom-<hex> » est celle enregistrée dans categories.icon (jamais en conflit avec une clé intégrée).
@@ -250,6 +268,8 @@ model Product {
   // Commande directe : bouton « Acheter » + formulaire de livraison sur la fiche publique.
   // Désactivé par défaut : le produit garde le contact WhatsApp seul.
   directOrderEnabled Boolean   @default(false) @map("direct_order_enabled")
+  // Variantes / tailles (facultatives) : libellé commun de l'option (« Taille », « Dimensions »… ; null = « Taille »).
+  variantLabel  String?       @map("variant_label")
   // RESTRICT : impossible de supprimer une catégorie qui contient encore des produits.
   categoryId    String        @map("category_id") @db.Uuid
   category      Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
@@ -261,6 +281,7 @@ model Product {
   aiGenerations   AiGeneration[]
   analyticsEvents AnalyticsEvent[]
   orders          Order[]
+  variants        ProductVariant[]
 
   @@index([status, categoryId]) // catalogue filtré par catégorie
   @@index([status, publishedAt(sort: Desc)]) // « Nouveautés »

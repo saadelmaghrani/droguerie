@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { formatPrice } from "@/lib/price";
+import { cardPrice } from "@/lib/product-variants";
 import { ArrowRight } from "lucide-react";
 import { ProductDetail } from "@/components/catalogue/product-detail";
 import { PixelViewContent } from "@/components/site/meta-pixel";
@@ -27,10 +28,12 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   await connection();
   const product = await getPublicProduct((await params).slug);
   if (!product) return { title: "Produit introuvable", robots: { index: false } };
+  // Produit à variantes : prix le plus bas (« À partir de ») s'ils diffèrent.
+  const shown = cardPrice(product.price, product.variants.map((v) => v.price));
   const description = excerpt(
     product.description,
-    product.price !== null
-      ? `${product.name} — ${product.category.name}. ${formatPrice(product.price)}. Disponibilité et commande via WhatsApp.`
+    shown.price !== null
+      ? `${product.name} — ${product.category.name}. ${shown.from ? "À partir de " : ""}${formatPrice(shown.price)}. Disponibilité et commande via WhatsApp.`
       : `${product.name} — ${product.category.name}. Prix et disponibilité sur demande via WhatsApp.`,
   );
   const image = product.images[0];

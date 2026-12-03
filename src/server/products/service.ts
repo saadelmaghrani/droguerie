@@ -4,6 +4,7 @@ import "server-only";
 
 import { Prisma, type ProductStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
+import type { VariantInput } from "@/lib/product-variants";
 import { publishBlockedReason } from "@/lib/product-visibility";
 import { slugify } from "@/lib/slug";
 import { findOrCreateCategory } from "@/server/categories/service";
@@ -12,7 +13,7 @@ import { productImageKeys } from "./images-service";
 
 export const PRODUCTS_PAGE_SIZE = 20;
 
-export type ProductField = "name" | "slug" | "description" | "reference" | "brand" | "categoryId" | "status" | "price";
+export type ProductField = "name" | "slug" | "description" | "reference" | "brand" | "categoryId" | "status" | "price" | "variants";
 export type ServiceResult =
   | { ok: true; message: string; id?: string; pendingPublish?: boolean; /** Catégorie créée automatiquement pour ce produit. */ createdCategory?: string }
   | { ok: false; message: string; field?: ProductField };
@@ -65,6 +66,9 @@ export type ProductInput = {
   showPrice: boolean;
   /** Bouton « Acheter » (formulaire de livraison) en plus de WhatsApp. */
   directOrderEnabled: boolean;
+  /** Variantes / tailles (facultatives), dans l'ordre affiché ; libellé commun de l'option (null = « Taille »). */
+  variantLabel: string | null;
+  variants: VariantInput[];
 };
 
 const NOT_FOUND: ServiceResult = { ok: false, message: "Ce produit n'existe plus (il a peut-être été supprimé)." };
@@ -186,6 +190,7 @@ export async function getProduct(id: string) {
         orderBy: { position: "asc" },
         select: { id: true, position: true, storageKey: true, width: true, height: true, source: true, originalStorageKey: true },
       },
+      variants: { orderBy: { sortOrder: "asc" }, select: { id: true, label: true, price: true, inStock: true } },
     },
   });
 }
@@ -224,6 +229,21 @@ async function validate(data: ProductInput, excludeId?: string, newCategory?: st
   return null;
 }
 
+/**
+ * Variantes enregistrées = liste du formulaire : les absentes sont supprimées, les existantes (même id, même produit)
+ * mises à jour, les nouvelles créées ; ordre = position dans la liste.
+ */
+async function syncVariants(tx: Prisma.TransactionClient, productId: string, variants: VariantInput[]): Promise<void> {
+  const existing = new Set((await tx.productVariant.findMany({ where: { productId }, select: { id: true } })).map((v) => v.id));
+  const kept = variants.filter((v) => v.id && existing.has(v.id)).map((v) => v.id!);
+  await tx.productVariant.deleteMany({ where: { productId, id: { notIn: kept } } });
+  for (const [sortOrder, v] of variants.entries()) {
+    const data = { label: v.label, price: v.price, inStock: v.inStock, sortOrder };
+    if (v.id && existing.has(v.id)) await tx.productVariant.update({ where: { id: v.id }, data });
+    else await tx.productVariant.create({ data: { ...data, productId } });
+  }
+}
+
 function uniqueViolation(error: unknown): ServiceResult | null {
   if (prismaCode(error) !== "P2002") return null;
   return { ok: false, message: "Cette adresse ou cette référence vient d'être utilisée par un autre produit. Réessayez." };
@@ -245,8 +265,16 @@ export async function createProduct(data: ProductInput, newCategory?: string): P
     const { product, category } = await prisma.$transaction(async (tx) => {
       const category = newCategory ? await findOrCreateCategory(tx, newCategory) : null;
       if (newCategory && !category) return { product: null, category: null };
+      const { variants, ...fields } = data;
       const product = await tx.product.create({
-        data: { ...data, categoryId: category?.id ?? data.categoryId, slug, status: pendingPublish ? "DRAFT" : data.status, publishedAt: null },
+        data: {
+          ...fields,
+          categoryId: category?.id ?? data.categoryId,
+          slug,
+          status: pendingPublish ? "DRAFT" : data.status,
+          publishedAt: null,
+          variants: { create: variants.map((v, sortOrder) => ({ label: v.label, price: v.price, inStock: v.inStock, sortOrder })) },
+        },
       });
       return { product, category };
     });
@@ -279,13 +307,17 @@ export async function updateProduct(id: string, data: ProductInput): Promise<Ser
   const slugOwner = await prisma.product.findFirst({ where: { slug: data.slug, id: { not: id } }, select: { name: true } });
   if (slugOwner) return { ok: false, message: `Cette adresse est déjà utilisée par « ${slugOwner.name} ».`, field: "slug" };
   try {
-    await prisma.product.update({
-      where: { id },
-      data: {
-        ...data,
-        // Date de première publication : conservée ensuite (ordre des « Nouveautés »).
-        publishedAt: current.publishedAt ?? (data.status === "PUBLISHED" ? new Date() : null),
-      },
+    const { variants, ...fields } = data;
+    await prisma.$transaction(async (tx) => {
+      await tx.product.update({
+        where: { id },
+        data: {
+          ...fields,
+          // Date de première publication : conservée ensuite (ordre des « Nouveautés »).
+          publishedAt: current.publishedAt ?? (data.status === "PUBLISHED" ? new Date() : null),
+        },
+      });
+      await syncVariants(tx, id, variants);
     });
     return { ok: true, message: `Produit « ${data.name} » enregistré.`, id };
   } catch (error) {

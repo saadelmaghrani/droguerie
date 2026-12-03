@@ -6,6 +6,7 @@ import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { z } from "zod";
 import { cleanCategoryName } from "@/lib/category-match";
 import { parsePriceInput } from "@/lib/price";
+import { cleanVariantOption, parseVariantsField } from "@/lib/product-variants";
 import { parsePendingRotations } from "@/lib/image-rotation";
 import { applyPendingRotations } from "./images-service";
 import { isValidSlug, SLUG_MAX_LENGTH, slugify } from "@/lib/slug";
@@ -40,6 +41,10 @@ export type ProductFormValues = {
   showPrice: boolean;
   /** Commande directe : bouton « Acheter » + formulaire de livraison (désactivé par défaut = WhatsApp seul). */
   directOrderEnabled: boolean;
+  /** Libellé de l'option des variantes (« Taille »…), tel que saisi. */
+  variantLabel: string;
+  /** Variantes telles qu'éditées (JSON de VariantDraft[]) : renvoyées au formulaire en cas d'erreur. */
+  variants: string;
 };
 
 export type ProductFormState =
@@ -77,6 +82,8 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     price: text("price", 40),
     showPrice: formData.get("showPrice") === "on",
     directOrderEnabled: formData.get("directOrderEnabled") === "on",
+    variantLabel: text("variantLabel", 200),
+    variants: text("variants", 20000),
   };
 
   // Nouvelle catégorie proposée par l'IA : seulement à la création, et seulement si aucune catégorie n'est choisie.
@@ -93,8 +100,14 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
   }
   if (!values.categoryId && !newCategory) fieldErrors.categoryId ??= "Choisissez une catégorie.";
   const price = parsePriceInput(values.price);
+  const variants = parseVariantsField(values.variants);
+  const variantLabel = cleanVariantOption(values.variantLabel);
+  if (!variants.ok) fieldErrors.variants = variants.error;
+  else if (!variantLabel.ok) fieldErrors.variants = variantLabel.error;
+  // Prix affiché : celui du produit, ou celui de CHAQUE variante (une variante sans prix reprend celui du produit).
+  const everyVariantPriced = variants.ok && variants.variants.length > 0 && variants.variants.every((v) => v.price !== null);
   if (!price.ok) fieldErrors.price = price.error;
-  else if (values.showPrice && price.value === null) fieldErrors.price = "Saisissez le prix à afficher, ou décochez « Afficher le prix sur le site ».";
+  else if (values.showPrice && price.value === null && !everyVariantPriced) fieldErrors.price = "Saisissez le prix à afficher, ou décochez « Afficher le prix sur le site ».";
   // Adresse : vide → générée depuis le nom ; sinon elle doit être valide.
   const slug = parsed.success ? parsed.data.slug || slugify(parsed.data.name) : "";
   if (parsed.success && !isValidSlug(slug)) {
@@ -109,8 +122,10 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     name, slug, description, reference, brand, categoryId, status, isFeatured: values.isFeatured,
     price: price.ok ? price.value : null,
     // Sans prix, rien à afficher : l'option reste désactivée.
-    showPrice: values.showPrice && price.ok && price.value !== null,
+    showPrice: values.showPrice && price.ok && (price.value !== null || everyVariantPriced),
     directOrderEnabled: values.directOrderEnabled,
+    variantLabel: variantLabel.ok ? variantLabel.value : null,
+    variants: variants.ok ? variants.variants : [],
   };
   const result = id ? await updateProduct(id, data) : await createProduct(data, newCategory || undefined);
 

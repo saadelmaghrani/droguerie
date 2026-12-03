@@ -13,19 +13,26 @@ import { WhatsappIcon } from "@/components/site/whatsapp-icon";
 import { mediaUrl } from "@/lib/media";
 import { whatsappUrl } from "@/lib/phone";
 import { formatPrice } from "@/lib/price";
+import { defaultVariantId, variantMessage } from "@/lib/product-variants";
 import { productWhatsappValues, renderWhatsappTemplate } from "@/lib/whatsapp-template";
 import { absoluteUrl } from "@/lib/site-url";
 import { getPublicProduct, getPublicSettings } from "@/server/catalogue/queries";
 import { placeOrder } from "@/server/orders/actions";
 
 type Params = Promise<{ slug: string }>;
+type Search = Promise<{ taille?: string | string[] }>;
 
 export const metadata: Metadata = { title: "Commander", robots: { index: false, follow: false } };
 
-async function Content({ params }: { params: Params }) {
+async function Content({ params, searchParams }: { params: Params; searchParams: Search }) {
   await connection();
-  const [product, settings] = await Promise.all([getPublicProduct((await params).slug), getPublicSettings()]);
+  const [product, settings, search] = await Promise.all([getPublicProduct((await params).slug), getPublicSettings(), searchParams]);
   if (!product || !product.directOrderEnabled) notFound();
+  // Taille choisie sur la fiche (?taille=<id>) ; inconnue → première taille disponible (produit à variantes).
+  const wanted = typeof search.taille === "string" ? search.taille : null;
+  const variant = product.variants.find((v) => v.id === wanted) ?? product.variants.find((v) => v.id === defaultVariantId(product.variants));
+  const price = variant ? variant.price : product.price;
+  const soldOut = variant !== undefined && !variant.inStock;
   const image = product.images[0];
   const waHref = product.whatsappPhone
     ? whatsappUrl(
@@ -33,9 +40,10 @@ async function Content({ params }: { params: Params }) {
         renderWhatsappTemplate(
           settings.whatsappMessageTemplate,
           productWhatsappValues(
-            { name: product.name, reference: product.reference, price: product.price, categoryName: product.category.name },
+            { name: product.name, reference: product.reference, price, categoryName: product.category.name },
             absoluteUrl(`/produits/${product.slug}`),
             settings.storeName,
+            variant ? variantMessage(product.variantLabel, variant.label) : "",
           ),
         ),
       )
@@ -62,7 +70,12 @@ async function Content({ params }: { params: Params }) {
         <div className="grid min-w-0 gap-0.5">
           {product.brand && <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">{product.brand}</p>}
           <p className="font-medium text-slate-900">{product.name}</p>
-          <p className="text-sm text-slate-600">{product.price !== null ? formatPrice(product.price) : "Prix confirmé par téléphone"}</p>
+          {variant && (
+            <p className="text-sm text-slate-700" data-order-variant>
+              {variantMessage(product.variantLabel, variant.label)}
+            </p>
+          )}
+          <p className="text-sm text-slate-600">{price !== null ? formatPrice(price) : "Prix confirmé par téléphone"}</p>
         </div>
       </section>
 
@@ -71,7 +84,14 @@ async function Content({ params }: { params: Params }) {
           <h2 id="livraison" className="text-lg font-semibold text-slate-900">Vos coordonnées de livraison</h2>
           <p className="text-sm text-slate-600">Tous les champs sont obligatoires.</p>
         </div>
-        <OrderForm action={placeOrder.bind(null, product.slug)} />
+        {soldOut ? (
+          <p className="text-sm font-medium text-amber-800">
+            Cette taille est épuisée pour le moment.{" "}
+            <Link href={`/produits/${product.slug}`} className="underline">Choisir une autre taille</Link> ou écrivez-nous sur WhatsApp.
+          </p>
+        ) : (
+          <OrderForm action={placeOrder.bind(null, product.slug, variant?.id ?? null)} />
+        )}
       </section>
 
       {waHref && (
@@ -97,10 +117,10 @@ function OrderSkeleton() {
   );
 }
 
-export default function OrderPage({ params }: { params: Params }) {
+export default function OrderPage({ params, searchParams }: { params: Params; searchParams: Search }) {
   return (
     <Suspense fallback={<OrderSkeleton />}>
-      <Content params={params} />
+      <Content params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
