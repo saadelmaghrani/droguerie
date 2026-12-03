@@ -437,7 +437,7 @@ export function ProductForm({
             <CardContent>
               <VariantsEditor
                 option={values.variantLabel}
-                rows={parseVariantRows(values.variants)}
+                rows={parseVariantRows(values.variants ?? "[]")}
                 onOptionChange={(v) => set("variantLabel", v)}
                 onRowsChange={(rows) => set("variants", JSON.stringify(rows))}
                 productPrice={values.price}

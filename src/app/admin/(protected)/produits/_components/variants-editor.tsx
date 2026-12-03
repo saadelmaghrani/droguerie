@@ -17,7 +17,7 @@ export type VariantRow = VariantDraft & { key: string };
 export function parseVariantRows(json: string): VariantRow[] {
   try {
     const rows = JSON.parse(json || "[]") as VariantRow[];
-    return Array.isArray(rows) ? rows : [];
+    return Array.isArray(rows) ? rows.filter((r) => r && typeof r === "object" && typeof r.key === "string") : [];
   } catch {
     return [];
   }
@@ -28,10 +28,10 @@ export function sameVariantContent(a: string, b: string): boolean {
   const norm = (json: string) =>
     JSON.stringify(
       parseVariantRows(json)
-        .filter((r) => r.label.trim() || r.price.trim())
+        .filter((r) => (r.label ?? "").trim() || (r.price ?? "").trim())
         .map((r) => {
-          const price = parsePriceInput(r.price);
-          return [r.label.replace(/\s+/g, " ").trim(), price.ok ? price.value : r.price, r.inStock !== false];
+          const price = parsePriceInput(r.price ?? "");
+          return [(r.label ?? "").replace(/\s+/g, " ").trim(), price.ok ? price.value : r.price, r.inStock !== false];
         }),
     );
   return norm(a) === norm(b);
@@ -55,7 +55,8 @@ export function VariantsEditor({
   disabled: boolean;
   error?: string;
 }) {
-  const optionName = option.trim() || DEFAULT_VARIANT_OPTION;
+  // Valeurs absentes (ancien état du formulaire, JSON incomplet) : traitées comme vides, jamais d'erreur.
+  const optionName = (option ?? "").trim() || DEFAULT_VARIANT_OPTION;
   const update = (key: string, patch: Partial<VariantDraft>) => onRowsChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const move = (index: number, step: -1 | 1) => {
     const next = [...rows];
@@ -84,7 +85,7 @@ export function VariantsEditor({
         <Label htmlFor="p-variant-option">Nom de l&apos;option</Label>
         <Input
           id="p-variant-option"
-          value={option}
+          value={option ?? ""}
           onChange={(e) => onOptionChange(e.target.value.slice(0, VARIANT_OPTION_MAX))}
           maxLength={VARIANT_OPTION_MAX}
           placeholder={`${DEFAULT_VARIANT_OPTION} (par défaut), Dimensions, Contenance…`}
@@ -98,7 +99,7 @@ export function VariantsEditor({
           return (
             <li key={row.key} className="grid gap-2 rounded-lg border p-2.5 sm:grid-cols-[minmax(0,1fr)_8.5rem_auto_auto] sm:items-center" data-variant-row>
               <Input
-                value={row.label}
+                value={row.label ?? ""}
                 onChange={(e) => update(row.key, { label: e.target.value.slice(0, VARIANT_LABEL_MAX) })}
                 maxLength={VARIANT_LABEL_MAX}
                 placeholder={`${optionName} (ex. 4×40 mm)`}
@@ -107,11 +108,11 @@ export function VariantsEditor({
               />
               <div className="flex items-center rounded-lg border border-input focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50">
                 <input
-                  value={row.price}
+                  value={row.price ?? ""}
                   onChange={(e) => update(row.key, { price: e.target.value.slice(0, 20) })}
                   inputMode="decimal"
                   autoComplete="off"
-                  placeholder={productPrice.trim() || "Prix"}
+                  placeholder={(productPrice ?? "").trim() || "Prix"}
                   aria-label={`Prix de la variante ${n} (facultatif)`}
                   title="Vide : prix du produit"
                   disabled={disabled}
@@ -120,8 +121,8 @@ export function VariantsEditor({
                 <span className="select-none pr-2.5 text-sm text-muted-foreground">DH</span>
               </div>
               <label className="flex items-center gap-2 text-sm">
-                <Switch checked={row.inStock} onCheckedChange={(c) => update(row.key, { inStock: c })} disabled={disabled} aria-label={`Variante ${n} disponible`} />
-                <span className={row.inStock ? "" : "text-muted-foreground"}>{row.inStock ? "Disponible" : "Épuisée"}</span>
+                <Switch checked={row.inStock !== false} onCheckedChange={(c) => update(row.key, { inStock: c })} disabled={disabled} aria-label={`Variante ${n} disponible`} />
+                <span className={row.inStock !== false ? "" : "text-muted-foreground"}>{row.inStock !== false ? "Disponible" : "Épuisée"}</span>
               </label>
               <div className="flex items-center gap-0.5 justify-self-end">
                 <Button type="button" variant="ghost" size="icon-sm" disabled={disabled || index === 0} onClick={() => move(index, -1)} aria-label={`Monter la variante ${n}`} title="Monter">
