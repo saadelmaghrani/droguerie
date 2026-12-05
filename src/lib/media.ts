@@ -20,6 +20,10 @@ export type ImagePreset = keyof typeof IMAGE_PRESETS;
 /** Taille maximale d'un fichier envoyé (voir aussi next.config.ts : bodySizeLimit). */
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 export const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,image/gif,image/tiff";
+/** Logo : mêmes formats + SVG (converti en image par le serveur, jamais servi tel quel). */
+export const ACCEPTED_LOGO_TYPES = `${ACCEPTED_IMAGE_TYPES},image/svg+xml,.svg`;
+/** Côté minimal accepté (pixels) : un logo est souvent petit et allongé (ex. 300 × 80). */
+export const MIN_IMAGE_SIDE: Record<ImagePreset, number> = { product: 200, logo: 32, hero: 200, category: 200 };
 
 export function mediaUrl(key: string, width: number | "orig"): string {
   return `/media/${key}-${width}.webp`;

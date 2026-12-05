@@ -5,11 +5,18 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ImagePlus, Loader2 } from "lucide-react";
-import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES } from "@/lib/media";
+import { ACCEPTED_IMAGE_TYPES, ACCEPTED_LOGO_TYPES, MAX_UPLOAD_BYTES } from "@/lib/media";
 import { cn } from "@/lib/utils";
 
-export function checkImageFile(file: File): string | null {
-  if (!file.type.startsWith("image/") || file.type === "image/svg+xml") return "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).";
+const IMAGE_EXTENSION = /\.(jpe?g|png|webp|avif|gif|tiff?|hei[cf])$/i;
+
+/** `svg` : logo seulement (le serveur le convertit en image). Type vide (certains systèmes) : reconnu par l'extension. */
+export function checkImageFile(file: File, { svg = false }: { svg?: boolean } = {}): string | null {
+  const isSvg = file.type === "image/svg+xml" || (!file.type && /\.svg$/i.test(file.name));
+  const isImage = file.type ? file.type.startsWith("image/") && !isSvg : IMAGE_EXTENSION.test(file.name);
+  if (!(isImage || (svg && isSvg))) {
+    return svg ? "Format non accepté. Utilisez un logo PNG, JPEG, WebP ou SVG." : "Ce fichier n'est pas une photo (JPEG, PNG ou WebP).";
+  }
   if (file.size > MAX_UPLOAD_BYTES) {
     return `Fichier trop lourd (${(file.size / 1024 / 1024).toFixed(1)} Mo). Maximum : ${MAX_UPLOAD_BYTES / 1024 / 1024} Mo.`;
   }
@@ -17,11 +24,11 @@ export function checkImageFile(file: File): string | null {
 }
 
 /** Ouvre le sélecteur de fichiers et appelle onFile avec une image valide. */
-export function useImagePicker(onFile: (file: File) => void) {
+export function useImagePicker(onFile: (file: File) => void, { svg = false }: { svg?: boolean } = {}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const handle = (file: File | undefined) => {
     if (!file) return;
-    const error = checkImageFile(file);
+    const error = checkImageFile(file, { svg });
     if (error) toast.error(error);
     else onFile(file);
   };
@@ -29,7 +36,7 @@ export function useImagePicker(onFile: (file: File) => void) {
     <input
       ref={inputRef}
       type="file"
-      accept={ACCEPTED_IMAGE_TYPES}
+      accept={svg ? ACCEPTED_LOGO_TYPES : ACCEPTED_IMAGE_TYPES}
       className="sr-only"
       tabIndex={-1}
       aria-hidden
@@ -49,6 +56,7 @@ export function ImageDropzone({
   disabled,
   onFile,
   className,
+  allowSvg = false,
 }: {
   label: string;
   hint?: string;
@@ -56,9 +64,11 @@ export function ImageDropzone({
   disabled?: boolean;
   onFile: (file: File) => void;
   className?: string;
+  /** Logo : SVG accepté en plus des photos. */
+  allowSvg?: boolean;
 }) {
   const [dragging, setDragging] = useState(false);
-  const picker = useImagePicker(onFile);
+  const picker = useImagePicker(onFile, { svg: allowSvg });
   const inactive = pending || disabled;
 
   return (

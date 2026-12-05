@@ -347,7 +347,7 @@ export function SettingsForm({
                   )}
                 </div>
               </Field>
-              <StoreImageField kind="logo" label="Logo" imageKey={logoKey} hint="PNG à fond transparent conseillé. Enregistré immédiatement." />
+              <StoreImageField kind="logo" label="Logo" imageKey={logoKey} hint="PNG, JPEG, WebP ou SVG (8 Mo max). PNG ou SVG à fond transparent conseillé. Enregistré immédiatement." />
           </>
         ))}
         {panel("banniere", "Bannière d'accueil", "Le grand bloc en haut de la page d'accueil.", (

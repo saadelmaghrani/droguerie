@@ -27,11 +27,18 @@ export async function uploadStoreImage(kind: Kind, formData: FormData): Promise<
   const processed = await processImage(upload.file, kind);
   if (!processed.ok) return { ok: false, message: processed.error };
 
-  await getStoreSettings(); // garantit l'existence de la ligne de paramètres
-  const previous = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, heroImageKey: true } });
-  await prisma.storeSettings.update({ where: { id: 1 }, data: { [FIELD[kind]]: processed.image.key } });
-  const oldKey = previous?.[FIELD[kind]];
-  if (oldKey) await deleteImageFiles(oldKey, kind);
+  try {
+    await getStoreSettings(); // garantit l'existence de la ligne de paramètres
+    const previous = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, heroImageKey: true } });
+    await prisma.storeSettings.update({ where: { id: 1 }, data: { [FIELD[kind]]: processed.image.key } });
+    // Ancien fichier : suppression au mieux (l'enregistrement du nouveau ne doit pas échouer pour ça).
+    const oldKey = previous?.[FIELD[kind]];
+    if (oldKey) await deleteImageFiles(oldKey, kind).catch((error) => console.error("[paramètres] ancienne image non supprimée :", error));
+  } catch (error) {
+    console.error("[paramètres] enregistrement de l'image impossible :", error);
+    await deleteImageFiles(processed.image.key, kind).catch(() => {});
+    return { ok: false, message: "Enregistrement impossible pour le moment. Réessayez." };
+  }
 
   refresh();
 
@@ -47,7 +54,7 @@ export async function removeStoreImage(kind: Kind): Promise<Result> {
   const key = settings?.[FIELD[kind]];
   if (!key) return { ok: true, message: "Aucune image à retirer." };
   await prisma.storeSettings.update({ where: { id: 1 }, data: { [FIELD[kind]]: null } });
-  await deleteImageFiles(key, kind);
+  await deleteImageFiles(key, kind).catch((error) => console.error("[paramètres] fichier non supprimé :", error));
 
   refresh();
 

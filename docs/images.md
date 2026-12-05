@@ -7,7 +7,7 @@ Navigateur ── vérifie taille (8 Mo) et type ──► action serveur (requi
                                                   │
                     src/server/media/images.ts ◄──┘
                     1. lit l'EN-TÊTE : vrai format (pas l'extension), dimensions
-                    2. refuse : SVG, non-image, < 200 px, > 50 millions de pixels
+                    2. refuse : SVG (sauf logo), non-image, < 200 px (logo : < 32 px), > 50 millions de pixels
                     3. redresse selon l'orientation EXIF (photos de téléphone)
                     4. génère les tailles en WebP, SANS aucune métadonnée (ni EXIF, ni GPS)
                                                   │
@@ -19,11 +19,21 @@ Navigateur ◄── GET /media/<clé>-<taille>.webp ────┘  cache 1 an
 | Usage | Tailles générées | Fichiers |
 |---|---|---|
 | Photo produit | 320 (vignette), 800 (catalogue), 1600 (fiche) + original ≤ 2400 (pour l'IA) | `products/<id-produit>/<clé>-<taille>.webp` |
-| Logo | 128, 256, 512 (transparence conservée) | `settings/logo/<clé>-<taille>.webp` |
+| Logo (PNG, JPEG, WebP ou SVG ; 32 px minimum) | 128, 256, 512 (transparence conservée) | `settings/logo/<clé>-<taille>.webp` |
 | Bannière | 800, 1600, 2400 | `settings/hero/<clé>-<taille>.webp` |
 
 La clé est aléatoire (128 bits) et **jamais réutilisée** : un fichier ne change jamais, d'où le cache d'un an.
 Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
+
+## Logo
+
+- Formats : PNG, JPEG, WebP ou **SVG**. Le SVG est contrôlé (`src/lib/svg-logo.ts` : script, entités, liens et
+  `url(…)` externes, `@import` refusés), puis **converti en image** (rendu à 1024 px, transparence conservée) :
+  aucun SVG n'est jamais enregistré ni servi.
+- 32 px minimum par côté (un logo est souvent petit et allongé, ex. 180 × 60).
+- Marges transparentes ou blanches retirées automatiquement ; un logo sur aplat de couleur est gardé entier.
+- Erreurs toujours affichées (message) : format, taille, fichier illisible, dossier d'images non accessible
+  en écriture (`UPLOAD_DIR`), disque plein.
 
 ## Photos produit
 
@@ -42,7 +52,7 @@ Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 | Risque | Protection |
 |---|---|
 | Fichier déguisé (HTML renommé en .jpg) | Format détecté sur le contenu, pas sur l'extension |
-| SVG avec script | Refusé |
+| SVG | Refusé, sauf logo : contrôlé puis converti en WebP (jamais servi en SVG) |
 | « Bombe » de décompression | Plus de 50 millions de pixels refusés avant décodage |
 | Fuite de la position GPS du téléphone | Aucune métadonnée écrite en sortie |
 | Lecture de fichiers hors du dossier (`../../.env`) | Route `/media` : liste blanche stricte des noms + vérification du chemin dans `storage.ts` |

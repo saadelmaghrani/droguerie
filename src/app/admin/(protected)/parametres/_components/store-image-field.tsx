@@ -37,7 +37,7 @@ export function StoreImageField({
     data.set("file", file);
     run(() => uploadStoreImage(kind, data));
   };
-  const picker = useImagePicker(upload);
+  const picker = useImagePicker(upload, { svg: kind === "logo" });
   const previewWidth = kind === "logo" ? 256 : 800;
 
   return (
@@ -75,6 +75,7 @@ export function StoreImageField({
           hint={hint}
           pending={isPending}
           onFile={upload}
+          allowSvg={kind === "logo"}
           className={kind === "logo" ? "h-28 max-w-xs" : "aspect-[16/6] max-w-md"}
         />
       )}

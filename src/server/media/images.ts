@@ -3,18 +3,55 @@
 import "server-only";
 
 import { randomBytes } from "node:crypto";
-import sharp, { type Metadata } from "sharp";
-import { IMAGE_PRESETS, MAX_UPLOAD_BYTES, type ImagePreset } from "@/lib/media";
+import sharp, { type Metadata, type Sharp } from "sharp";
+import { IMAGE_PRESETS, MAX_UPLOAD_BYTES, MIN_IMAGE_SIDE, type ImagePreset } from "@/lib/media";
+import { checkSvgLogo } from "@/lib/svg-logo";
 import { rotatedSize, sharpAngle, type QuarterTurn } from "@/lib/image-rotation";
 import { localStorage } from "./storage";
 
-/** Formats acceptés, d'après le contenu réel du fichier (pas son extension). SVG refusé (peut contenir du script). */
+/** Formats acceptés, d'après le contenu réel du fichier (pas son extension). SVG : logo seulement (voir svgToPng). */
 const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp", "heif", "gif", "tiff"]);
 /** Protection contre les « bombes » d'images (fichier léger mais immense une fois décodé). */
 const MAX_INPUT_PIXELS = 50_000_000; // ~ 8 000 × 6 000
 
 export type ProcessedImage = { key: string; width: number; height: number };
 export type ImageResult = { ok: true; image: ProcessedImage } | { ok: false; error: string };
+
+/** Logo SVG : rendu à cette largeur/hauteur (plus grand côté), au-dessus de la plus grande taille générée (512). */
+const SVG_RENDER_SIZE = 1024;
+
+/** Erreur d'écriture sur le disque (droits, disque plein, volume en lecture seule) : message dédié, pas « image illisible ». */
+function storageErrorMessage(error: unknown): string | null {
+  const code = (error as NodeJS.ErrnoException | null)?.code;
+  if (code === "EACCES" || code === "EPERM" || code === "EROFS") {
+    return "Enregistrement impossible : le dossier des images n'est pas accessible en écriture sur le serveur (UPLOAD_DIR).";
+  }
+  if (code === "ENOSPC" || code === "EDQUOT") return "Enregistrement impossible : le disque du serveur est plein.";
+  return null;
+}
+
+/**
+ * Logo SVG → PNG (transparence conservée), après le contrôle de sécurité (checkSvgLogo). Le rendu est fait à
+ * 1024 px sur le plus grand côté pour rester net, quelle que soit la taille déclarée dans le fichier.
+ */
+async function svgToPng(input: Buffer, metadata: Metadata): Promise<{ ok: true; png: Buffer } | { ok: false; error: string }> {
+  const check = checkSvgLogo(input.toString("utf8"));
+  if (!check.ok) return check;
+  const side = Math.max(metadata.width || 0, metadata.height || 0) || 100;
+  const density = Math.min(2400, Math.max(72, Math.round((72 * SVG_RENDER_SIZE) / side)));
+  try {
+    const png = await sharp(input, { density, limitInputPixels: MAX_INPUT_PIXELS }).png().toBuffer();
+    return { ok: true, png };
+  } catch {
+    return { ok: false, error: "Ce SVG n'a pas pu être lu. Exportez-le à nouveau ou envoyez un PNG." };
+  }
+}
+
+/** Coin haut-gauche (après redressement) transparent ou presque blanc : marge « vide » qu'on peut retirer. */
+async function hasPlainMargin(image: Sharp): Promise<boolean> {
+  const [r, g, b, alpha] = await image.clone().autoOrient().extract({ left: 0, top: 0, width: 1, height: 1 }).ensureAlpha().raw().toBuffer();
+  return alpha! < 16 || Math.min(r!, g!, b!) > 235;
+}
 
 const MB = (bytes: number) => `${Math.round(bytes / 1024 / 1024)} Mo`;
 
@@ -40,7 +77,7 @@ export function variantSuffixes(preset: ImagePreset): string[] {
 
 /** `rotation` : quart de tour choisi dans le formulaire avant l'enregistrement (appliqué après le redressement EXIF). */
 export async function processImage(file: File, preset: ImagePreset, subfolder?: string, rotation: QuarterTurn = 0): Promise<ImageResult> {
-  const input = Buffer.from(await file.arrayBuffer());
+  let input: Buffer = Buffer.from(await file.arrayBuffer());
 
   let metadata: Metadata;
   try {
@@ -50,14 +87,21 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
   } catch {
     return { ok: false, error: "Ce fichier n'est pas une image lisible." };
   }
+  if (metadata.format === "svg" && preset === "logo") {
+    const rendered = await svgToPng(input, metadata);
+    if (!rendered.ok) return rendered;
+    input = rendered.png;
+    metadata = await sharp(input).metadata();
+  }
   if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) {
-    return { ok: false, error: "Format non accepté. Utilisez une photo JPEG, PNG ou WebP." };
+    return { ok: false, error: preset === "logo" ? "Format non accepté. Utilisez un logo PNG, JPEG, WebP ou SVG." : "Format non accepté. Utilisez une photo JPEG, PNG ou WebP." };
   }
   if (metadata.width * metadata.height > MAX_INPUT_PIXELS) {
     return { ok: false, error: "Image trop grande (plus de 50 millions de pixels). Réduisez sa taille avant de l'envoyer." };
   }
-  if (!metadata.width || !metadata.height || metadata.width < 200 || metadata.height < 200) {
-    return { ok: false, error: "Image trop petite (200 × 200 pixels minimum)." };
+  const minSide = MIN_IMAGE_SIDE[preset];
+  if (!metadata.width || !metadata.height || metadata.width < minSide || metadata.height < minSide) {
+    return { ok: false, error: `Image trop petite (${minSide} × ${minSide} pixels minimum).` };
   }
 
   const key = newKey(preset, subfolder);
@@ -72,6 +116,10 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     // Dimensions APRÈS redressement (une photo portrait prise en paysage inverse largeur/hauteur).
     const { width, height } = rotatedSize(metadata.autoOrient.width, metadata.autoOrient.height, rotation);
 
+    // Logo : marges retirées seulement si elles sont transparentes ou blanches (coin haut-gauche). Un logo sur
+    // aplat de couleur (badge rouge, texte blanc) est gardé entier : sinon seul le texte resterait.
+    const trimLogo = preset === "logo" && (await hasPlainMargin(base));
+
     const targets: { suffix: string; width: number; quality: number }[] = [
       ...widths.map((w) => ({ suffix: String(w), width: w, quality: 80 })),
       ...(keepOriginal ? [{ suffix: "orig", width: 2400, quality: 90 }] : []),
@@ -79,8 +127,8 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     for (const target of targets) {
       const oriented = base.clone().autoOrient();
       if (rotation) oriented.rotate(sharpAngle(rotation));
-      // Logo : marges unies retirées (sinon il paraît minuscule dans l'en-tête).
-      if (preset === "logo") oriented.trim({ threshold: 20 });
+      // Logo : marges vides retirées (sinon il paraît minuscule dans l'en-tête).
+      if (trimLogo) oriented.trim({ threshold: 20 });
       const data = await oriented
         .resize({ width: target.width, height: target.width, fit: "inside", withoutEnlargement: true })
         .webp({ quality: target.quality, effort: 4 })
@@ -91,15 +139,16 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
     }
     return { ok: true, image: { key, width, height } };
   } catch (error) {
-    // Échec en cours de route (ex. HEIC iPhone non décodable) : on ne laisse aucun fichier orphelin.
-    await localStorage.removeVariants(key, written);
+    // Échec en cours de route (ex. HEIC iPhone non décodable) : on ne laisse aucun fichier orphelin
+    // (nettoyage au mieux : un dossier non accessible en écriture ne doit pas masquer l'erreur d'origine).
+    await localStorage.removeVariants(key, written).catch(() => {});
     console.error("[images] traitement impossible :", error);
     const isHeic = metadata.format === "heif" && metadata.compression === "hevc";
     return {
       ok: false,
-      error: isHeic
+      error: storageErrorMessage(error) ?? (isHeic
         ? "Format HEIC (iPhone) non pris en charge. Envoyez la photo en JPEG (iPhone : Réglages → Appareil photo → Formats → « Le plus compatible »)."
-        : "Impossible de traiter cette image. Essayez avec une autre photo.",
+        : "Impossible de traiter cette image. Essayez avec une autre photo."),
     };
   }
 }

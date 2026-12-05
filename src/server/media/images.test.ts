@@ -101,3 +101,74 @@ describe("photo de référence pour l'IA (lue en mémoire)", () => {
     expect(await readReferenceImage(new File([new Uint8Array([1, 2, 3])], "x.jpg"))).toMatchObject({ ok: false });
   });
 });
+
+describe("logo du magasin", () => {
+  const file = (data: Buffer | string, name: string, type: string) =>
+    new File([typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data)], name, { type });
+  const files = (key: string) => (IMAGE_SIZES_LOGO as readonly number[]).map((w) => path.join(UPLOADS, `${key}-${w}.webp`));
+  const IMAGE_SIZES_LOGO = [128, 256, 512] as const;
+
+  it("accepte un petit logo allongé (180 × 60 PNG, transparence intérieure conservée)", async () => {
+    const png = await sharp({ create: { width: 180, height: 60, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+      .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="180" height="60"><rect x="10" y="10" width="60" height="40" fill="#c00"/><rect x="110" y="10" width="60" height="40" fill="#c00"/></svg>`) }])
+      .png()
+      .toBuffer();
+    const result = await processImage(file(png, "logo.png", "image/png"), "logo");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const meta = await sharp(readFileSync(files(result.image.key)[0]!)).metadata();
+    expect([meta.format, meta.hasAlpha]).toEqual(["webp", true]);
+  });
+  it("accepte un logo JPEG", async () => {
+    const jpeg = await sharp({ create: { width: 400, height: 120, channels: 3, background: "#0a6" } }).jpeg().toBuffer();
+    expect(await processImage(file(jpeg, "logo.jpg", "image/jpeg"), "logo")).toMatchObject({ ok: true });
+  });
+  it("SVG : converti en WebP net (512 px), aucun SVG enregistré", async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="120" height="40"><rect width="120" height="40" fill="#c00"/></svg>`;
+    const result = await processImage(file(svg, "logo.svg", "image/svg+xml"), "logo");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const largest = await sharp(readFileSync(files(result.image.key)[2]!)).metadata();
+    expect([largest.format, largest.width]).toEqual(["webp", 512]);
+  });
+  it("marges : blanches retirées ; logo sur aplat de couleur gardé entier (pas rogné au texte)", async () => {
+    const badge = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100"><rect width="300" height="100" fill="#c00"/><rect x="100" y="40" width="100" height="20" fill="#fff"/></svg>`;
+    const kept = await processImage(file(badge, "badge.svg", "image/svg+xml"), "logo");
+    expect(kept.ok && (await sharp(readFileSync(files(kept.image.key)[2]!)).metadata()).width).toBe(512);
+    expect(kept.ok && isRed(await pixel(readFileSync(files(kept.image.key)[2]!), 5, 5))).toBe(true);
+    const margins = await sharp({ create: { width: 600, height: 300, channels: 3, background: "#fff" } })
+      .composite([{ input: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="200" height="100" fill="#c00"/></svg>`), left: 200, top: 100 }])
+      .png()
+      .toBuffer();
+    const trimmed = await processImage(file(margins, "m.png", "image/png"), "logo");
+    const meta = trimmed.ok ? await sharp(readFileSync(files(trimmed.image.key)[2]!)).metadata() : null;
+    expect([meta?.width, meta?.height]).toEqual([200, 100]); // marges blanches retirées, pas d'agrandissement
+  });
+  it("SVG dangereux refusé ; SVG refusé hors logo", async () => {
+    const evil = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><image href="file:///etc/passwd"/></svg>`;
+    expect(await processImage(file(evil, "x.svg", "image/svg+xml"), "logo")).toMatchObject({ ok: false, error: expect.stringMatching(/non autorisés/) });
+    const plain = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400"/></svg>`;
+    expect(await processImage(file(plain, "x.svg", "image/svg+xml"), "product")).toMatchObject({ ok: false, error: expect.stringMatching(/Format non accepté/) });
+  });
+  it("trop petit (moins de 32 px) : message explicite ; photo produit : 200 px minimum maintenu", async () => {
+    const tiny = await sharp({ create: { width: 20, height: 20, channels: 3, background: "#fff" } }).png().toBuffer();
+    expect(await processImage(file(tiny, "t.png", "image/png"), "logo")).toMatchObject({ ok: false, error: "Image trop petite (32 × 32 pixels minimum)." });
+    const small = await sharp({ create: { width: 180, height: 60, channels: 3, background: "#fff" } }).png().toBuffer();
+    expect(await processImage(file(small, "s.png", "image/png"), "product")).toMatchObject({ ok: false, error: expect.stringMatching(/200 × 200/) });
+  });
+  it.skipIf(process.getuid?.() === 0)("dossier d'images non accessible en écriture : message explicite, pas d'exception", async () => {
+    const { chmodSync, mkdirSync } = await import("node:fs");
+    const dir = path.join(UPLOADS, "settings", "logo");
+    mkdirSync(dir, { recursive: true });
+    chmodSync(dir, 0o500);
+    try {
+      const png = await sharp({ create: { width: 300, height: 80, channels: 3, background: "#c00" } }).png().toBuffer();
+      expect(await processImage(file(png, "logo.png", "image/png"), "logo")).toMatchObject({ ok: false, error: expect.stringMatching(/accessible en écriture/) });
+    } finally {
+      chmodSync(dir, 0o755);
+    }
+  });
+  it("fichier illisible : erreur claire, pas d'exception", async () => {
+    expect(await processImage(file(Buffer.from([1, 2, 3]), "x.png", "image/png"), "logo")).toMatchObject({ ok: false, error: expect.stringMatching(/lisible/) });
+  });
+});
