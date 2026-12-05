@@ -63,15 +63,26 @@ async function HomeContent() {
             sizes="100vw"
             alt=""
             fetchPriority="high"
-            className="absolute inset-0 -z-10 size-full object-cover opacity-45"
+            className="absolute inset-0 -z-20 size-full object-cover"
+          />
+        )}
+        {/* Image à pleine opacité, couleurs d'origine (aucun filtre) ; seul un dégradé sombre LOCALISÉ sous la colonne
+            de texte (gauche, alignée sur le contenu : 43rem = marge + largeur du titre) assure la lisibilité du
+            texte blanc (contraste mesuré ≥ 4,5:1 même sur une photo à fond blanc), puis s'efface vers la droite.
+            Mobile : le texte occupe toute la largeur, le voile (léger) aussi. */}
+        {settings.heroImageKey && (
+          <div
+            className="absolute inset-y-0 left-0 -z-10 w-full bg-[linear-gradient(180deg,rgb(2_6_23/0.55),rgb(2_6_23/0.62))] sm:w-[calc(max(0px,(100vw-72rem)/2)+43rem+14rem)] sm:bg-[linear-gradient(90deg,rgb(2_6_23/0.6)_calc(100%-14rem),rgb(2_6_23/0.3)_calc(100%-7rem),transparent)]"
+            aria-hidden
+            data-hero-scrim
           />
         )}
         {!settings.heroImageKey && <div className="absolute inset-0 -z-10 bg-[var(--brand)] opacity-90" aria-hidden />}
         <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:py-20">
-          <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-5xl">
+          <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance [text-shadow:0_1px_3px_rgb(0_0_0/0.35)] sm:text-5xl">
             {settings.heroTitle ?? settings.storeName}
           </h1>
-          {settings.heroSubtitle && <p className="max-w-xl text-base text-white/85 sm:text-lg">{settings.heroSubtitle}</p>}
+          {settings.heroSubtitle && <p className="max-w-xl text-base text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.4)] sm:text-lg">{settings.heroSubtitle}</p>}
           <div className="grid max-w-xl gap-3 text-slate-900">
             <SearchBox size="lg" placeholder="Que recherchez-vous ? (ex. peinture, éponge…)" />
           </div>
