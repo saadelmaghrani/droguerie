@@ -126,10 +126,11 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
   };
 }
 
-export async function updateStoreSettings(data: StoreSettingsData): Promise<void> {
+/** `images` : clés du logo / de l'image de bannière à changer dans la même écriture (absentes : inchangées). */
+export async function updateStoreSettings(data: StoreSettingsData, images: { logoKey?: string | null; heroImageKey?: string | null } = {}): Promise<void> {
   // Réseaux non renseignés : retirés de l'objet JSON.
   const socialLinks = Object.fromEntries(Object.entries(data.socialLinks).filter(([, url]) => Boolean(url)));
-  const values = { ...data, socialLinks };
+  const values = { ...data, socialLinks, ...images };
   await prisma.storeSettings.upsert({
     where: { id: SINGLETON_ID },
     update: values,

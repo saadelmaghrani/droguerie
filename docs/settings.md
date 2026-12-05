@@ -15,6 +15,18 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 - Composants : `_components/settings-row.tsx` (carte + fenêtre), `settings-form.tsx` (sections du magasin),
   `ai-settings-card.tsx` (Assistant IA, composant serveur).
 
+## Enregistrement : uniquement avec « Enregistrer »
+
+Rien n'est appliqué au changement ou à la sélection : chaque fenêtre garde un **brouillon** (champs, logo ou image
+de bannière choisis ou retirés) ; « Enregistrer » s'active dès qu'il diffère de la configuration enregistrée.
+- Logo / image : aperçu local du fichier choisi et mention « appliquée au clic sur « Enregistrer » » ; le fichier
+  part avec les autres champs (`src/lib/store-image-draft.ts`) et est traité par `saveStoreSettings`
+  (`src/server/settings/store-images.ts`) : champs validés d'abord, puis images ; une erreur → **rien** n'est
+  enregistré (message sous le champ ou sous l'image), aucun fichier orphelin ; anciens fichiers supprimés après
+  l'écriture en base.
+- « Annuler », la croix ou Échap : brouillon abandonné, rien n'est envoyé.
+- Exception : la fenêtre Assistant IA (interrupteur, clé API) a ses propres actions, hors de ce formulaire.
+
 ## Champs et validation
 
 | Section | Champ | Règle |
@@ -22,9 +34,9 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 | Assistant IA | Activer l'assistant, clé API OpenAI | Voir [ai.md](ai.md) — enregistrés immédiatement, hors du formulaire |
 | Identité | Nom du magasin | Obligatoire, 2 à 60 caractères |
 | | Couleur principale | `#RRGGBB` ; texte des boutons blanc ou foncé calculé automatiquement (contraste WCAG, `src/lib/color.ts`) |
-| | Logo | Envoi d'image, **enregistré immédiatement** (voir [images.md](images.md)) |
+| | Logo | PNG, JPEG, WebP ou SVG ; **appliqué au clic sur « Enregistrer »** comme les autres champs (voir ci-dessous et [images.md](images.md)) |
 | Bannière | Titre / sous-titre / texte du bouton | 80 / 200 / 30 caractères |
-| | Image de la bannière | Envoi d'image, **enregistrée immédiatement** |
+| | Image de la bannière | **Appliquée au clic sur « Enregistrer »** |
 | Informations pratiques | Téléphone | Même conversion que WhatsApp (`src/lib/phone.ts`) ; affiché dans le pied de page |
 | | Email | Format email ; affiché dans le pied de page |
 | | Adresse du magasin | Texte libre, 4 lignes et 200 caractères au plus (lignes vides retirées) ; affichée dans le pied de page avec une icône 📍 (`src/lib/store-address.ts`, testé) |

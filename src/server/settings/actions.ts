@@ -1,5 +1,6 @@
 "use server";
 // Action serveur des paramètres du magasin. Point d'entrée public : requireAdmin() en premier.
+// Tout est appliqué ici, au clic sur « Enregistrer » : champs, logo et image de bannière (store-images.ts).
 
 import { DEFAULT_WHATSAPP_TEMPLATE, unknownVariables, WHATSAPP_TEMPLATE_MAX } from "@/lib/whatsapp-template";
 import { normalizeHomeOrder } from "@/lib/home-sections";
@@ -13,9 +14,13 @@ import { ADDRESS_MAX, addressLines, validateAddress } from "@/lib/store-address"
 import { normalizePhone } from "@/lib/phone";
 import { OPENING_HOURS_MAX, openingHoursLines, validateOpeningHours } from "@/lib/opening-hours";
 import { requireAdmin } from "@/server/auth/dal";
+import { prisma } from "@/lib/prisma";
+import type { StoreImageKind } from "@/lib/store-image-draft";
 import { updateStoreSettings, type StoreSettingsFormValues } from "./service";
+import { discardStoreImages, prepareStoreImages, removeReplacedImages } from "./store-images";
 
-type Field = keyof StoreSettingsFormValues;
+/** Champs du formulaire + logo / image de bannière (erreur affichée sous l'image). */
+type Field = keyof StoreSettingsFormValues | StoreImageKind;
 
 export type SettingsFormState =
   | { ok: true; message: string; submissionId: number }
@@ -105,32 +110,44 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
     return { ok: false, message: "Certains champs sont à corriger.", fieldErrors, submissionId };
   }
 
+  // Images : traitées seulement une fois les champs valides ; une image refusée → rien n'est enregistré.
+  const images = await prepareStoreImages(formData);
+  if (!images.ok) return { ok: false, message: images.error, fieldErrors: { [images.kind]: images.error }, submissionId };
+  const previous = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, heroImageKey: true } });
+
   const d = parsed.data;
-  await updateStoreSettings({
-    storeName: d.storeName,
-    primaryColor: d.primaryColor.toLowerCase(),
-    heroTitle: d.heroTitle,
-    heroSubtitle: d.heroSubtitle,
-    heroCtaLabel: d.heroCtaLabel,
-    phone: phone?.ok ? phone.value : null,
-    email: d.email || null,
-    // Lignes vides et espaces superflus retirés ; vide → null (bloc masqué).
-    address: d.address ? addressLines(d.address).join("\n") || null : null,
-    mapsUrl: maps?.ok ? maps.value : null,
-    openingHours: d.openingHours ? openingHoursLines(d.openingHours).join("\n") || null : null,
-    socialLinks,
-    seoTitle: d.seoTitle,
-    seoDescription: d.seoDescription,
-    // Identique au message par défaut → null (le défaut suivra d'éventuelles évolutions du site).
-    whatsappMessageTemplate: d.whatsappMessageTemplate && d.whatsappMessageTemplate.replace(/\r\n?/g, "\n") !== DEFAULT_WHATSAPP_TEMPLATE ? d.whatsappMessageTemplate.replace(/\r\n?/g, "\n") : null,
-    showFeatured: formData.get("showFeatured") === "on",
-    showNewArrivals: formData.get("showNewArrivals") === "on",
-    showCategories: formData.get("showCategories") === "on",
-    // « categories,featured,newArrivals » : nettoyé et complété (jamais de section perdue).
-    homeSectionsOrder: normalizeHomeOrder(String(formData.get("homeSectionsOrder") ?? "").slice(0, 200)),
-    metaPixelEnabled: pixelEnabled,
-    metaPixels: pixels.ok ? pixels.value : [],
-  });
+  try {
+    await updateStoreSettings({
+      storeName: d.storeName,
+      primaryColor: d.primaryColor.toLowerCase(),
+      heroTitle: d.heroTitle,
+      heroSubtitle: d.heroSubtitle,
+      heroCtaLabel: d.heroCtaLabel,
+      phone: phone?.ok ? phone.value : null,
+      email: d.email || null,
+      // Lignes vides et espaces superflus retirés ; vide → null (bloc masqué).
+      address: d.address ? addressLines(d.address).join("\n") || null : null,
+      mapsUrl: maps?.ok ? maps.value : null,
+      openingHours: d.openingHours ? openingHoursLines(d.openingHours).join("\n") || null : null,
+      socialLinks,
+      seoTitle: d.seoTitle,
+      seoDescription: d.seoDescription,
+      // Identique au message par défaut → null (le défaut suivra d'éventuelles évolutions du site).
+      whatsappMessageTemplate: d.whatsappMessageTemplate && d.whatsappMessageTemplate.replace(/\r\n?/g, "\n") !== DEFAULT_WHATSAPP_TEMPLATE ? d.whatsappMessageTemplate.replace(/\r\n?/g, "\n") : null,
+      showFeatured: formData.get("showFeatured") === "on",
+      showNewArrivals: formData.get("showNewArrivals") === "on",
+      showCategories: formData.get("showCategories") === "on",
+      // « categories,featured,newArrivals » : nettoyé et complété (jamais de section perdue).
+      homeSectionsOrder: normalizeHomeOrder(String(formData.get("homeSectionsOrder") ?? "").slice(0, 200)),
+      metaPixelEnabled: pixelEnabled,
+      metaPixels: pixels.ok ? pixels.value : [],
+    }, images.changes);
+  } catch (error) {
+    console.error("[paramètres] enregistrement impossible :", error);
+    await discardStoreImages(images.created);
+    return { ok: false, message: "Enregistrement impossible pour le moment. Réessayez.", fieldErrors: {}, submissionId };
+  }
+  await removeReplacedImages(previous, images.changes);
   refresh();
   invalidateCatalogue();
   return { ok: true, message: "Paramètres enregistrés.", submissionId };

@@ -4,7 +4,8 @@
 // d'action qui ouvre une fenêtre centrée avec ses seuls champs (SettingsRow). Toutes les fenêtres sont fermées par défaut.
 // Un seul formulaire / une seule action (saveStoreSettings) : à l’enregistrement d’une fenêtre, TOUTES les
 // valeurs actuelles sont envoyées (les autres modèles sont inchangés). « Annuler » ou fermer : modifications
-// de la fenêtre abandonnées. Le logo et l'image de bannière s'enregistrent immédiatement (comme avant).
+// de la fenêtre abandonnées. Le logo et l'image de bannière aussi : choisis ou retirés en BROUILLON, ils ne sont
+// envoyés et appliqués qu'avec « Enregistrer » (src/lib/store-image-draft.ts) ; rien ne change avant.
 
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -39,6 +40,7 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 import { OPENING_HOURS_MAX, OPENING_HOURS_MAX_LINES, validateOpeningHours } from "@/lib/opening-hours";
 import { parseMapsUrl, SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
 import { ADDRESS_MAX, ADDRESS_MAX_LINES, validateAddress } from "@/lib/store-address";
+import { appendImageDraft, isImageDraftDirty, KEEP_IMAGE, removeDraft, STORE_IMAGE_KINDS, type ImageDraft, type StoreImageKind } from "@/lib/store-image-draft";
 import { saveStoreSettings, type SettingsFormState } from "@/server/settings/actions";
 import type { StoreSettingsFormValues } from "@/server/settings/service";
 import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
@@ -155,6 +157,24 @@ export function SettingsForm({
   const [state, formAction, pending] = useActionState<SettingsFormState, FormData>(saveStoreSettings, undefined);
   const [values, setValues] = useState(initial);
   const [open, setOpen] = useState<SectionId | null>(null);
+  // Brouillon du logo et de l'image de bannière (rien n'est envoyé avant « Enregistrer »).
+  const [images, setImages] = useState<Record<StoreImageKind, ImageDraft>>({ logo: KEEP_IMAGE, hero: KEEP_IMAGE });
+  const savedImage: Record<StoreImageKind, string | null> = { logo: logoKey, hero: heroImageKey };
+  const setImage = (kind: StoreImageKind, next: ImageDraft) => {
+    const previous = images[kind];
+    if (previous.action === "replace" && previous !== next) URL.revokeObjectURL(previous.previewUrl);
+    setImages((all) => ({ ...all, [kind]: next }));
+  };
+  const imageProps = (kind: StoreImageKind) => ({
+    kind,
+    savedKey: savedImage[kind],
+    draft: images[kind],
+    onPick: (file: File) => setImage(kind, { action: "replace", file, previewUrl: URL.createObjectURL(file) }),
+    onRemove: () => setImage(kind, removeDraft(savedImage[kind])),
+    onRestore: () => setImage(kind, KEEP_IMAGE),
+    disabled: pending,
+    error: errorOf(kind),
+  });
 
   // Après enregistrement, le serveur renvoie les valeurs normalisées (téléphone formaté…) :
   // on resynchronise le formulaire (ajustement pendant le rendu, sans effet).
@@ -170,7 +190,10 @@ export function SettingsForm({
   const [handledSubmission, setHandledSubmission] = useState(submissionId);
   if (submissionId !== handledSubmission) {
     setHandledSubmission(submissionId);
-    if (state?.ok) setOpen(null);
+    if (state?.ok) {
+      setOpen(null);
+      setImages({ logo: KEEP_IMAGE, hero: KEEP_IMAGE }); // appliqués : l'image enregistrée est désormais celle-ci
+    }
   }
   useEffect(() => {
     if (!state) return;
@@ -180,9 +203,9 @@ export function SettingsForm({
   }, [submissionId]);
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
-  const dirty = JSON.stringify(values) !== initialKey;
+  const dirty = JSON.stringify(values) !== initialKey || STORE_IMAGE_KINDS.some((kind) => isImageDraftDirty(images[kind]));
   const failure = state && !state.ok ? state : null;
-  const errorOf = (field: keyof Values) => failure?.fieldErrors[field];
+  const errorOf = (field: keyof Values | StoreImageKind) => failure?.fieldErrors[field];
   const inputProps = (field: TextField) => ({
     id: `s-${field}`,
     name: field,
@@ -250,6 +273,7 @@ export function SettingsForm({
 
   // Enregistrement d’une fenêtre : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
   const submit = submitWithoutReset(formAction, (data) => {
+    for (const kind of STORE_IMAGE_KINDS) appendImageDraft(data, kind, images[kind]);
     for (const [key, value] of Object.entries(values)) {
       // Pixels Meta : liste d'objets → JSON ; autres listes (ordre des sections) → « a,b,c ».
       data.set(
@@ -262,7 +286,8 @@ export function SettingsForm({
     if (next) setOpen(id);
     else {
       setOpen(null);
-      setValues(initial); // fermeture / Annuler : modifications abandonnées
+      setValues(initial); // fermeture / Annuler : modifications abandonnées (images comprises)
+      for (const kind of STORE_IMAGE_KINDS) setImage(kind, KEEP_IMAGE);
     }
   };
 
@@ -347,7 +372,7 @@ export function SettingsForm({
                   )}
                 </div>
               </Field>
-              <StoreImageField kind="logo" label="Logo" imageKey={logoKey} hint="PNG, JPEG, WebP ou SVG (8 Mo max). PNG ou SVG à fond transparent conseillé. Enregistré immédiatement." />
+              <StoreImageField {...imageProps("logo")} label="Logo" hint="PNG, JPEG, WebP ou SVG (8 Mo max). Fond transparent conseillé." />
           </>
         ))}
         {panel("banniere", "Bannière d'accueil", "Le grand bloc en haut de la page d'accueil.", (
@@ -361,7 +386,7 @@ export function SettingsForm({
               <Field id="s-heroCtaLabel" label="Texte du bouton" error={errorOf("heroCtaLabel")} hint="Le bouton mène au catalogue. Laissez vide pour le masquer.">
                 <Input {...inputProps("heroCtaLabel")} maxLength={30} placeholder="Voir le catalogue" />
               </Field>
-              <StoreImageField kind="hero" label="Image de la bannière" imageKey={heroImageKey} hint="Format paysage, 1600 px de large au moins. Enregistrée immédiatement." />
+              <StoreImageField {...imageProps("hero")} label="Image de la bannière" hint="Format paysage, 1600 px de large au moins (8 Mo max)." />
           </>
         ))}
         {panel("infos", "Informations pratiques", "Chaque information laissée vide est automatiquement masquée sur le site.", (
