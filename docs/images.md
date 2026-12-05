@@ -20,7 +20,7 @@ Navigateur ◄── GET /media/<clé>-<taille>.webp ────┘  cache 1 an
 |---|---|---|
 | Photo produit | 320 (vignette), 800 (catalogue), 1600 (fiche) + original ≤ 2400 (pour l'IA) | `products/<id-produit>/<clé>-<taille>.webp` |
 | Logo (PNG, JPEG, WebP ou SVG ; 32 px minimum) | 128, 256, 512 (transparence conservée) | `settings/logo/<clé>-<taille>.webp` |
-| Bannière | 800, 1600, 2400 | `settings/hero/<clé>-<taille>.webp` |
+| Bannière (1 à 3 images) | 800, 1600, 2400 | `settings/hero/<clé>-<taille>.webp` |
 
 La clé est aléatoire (128 bits) et **jamais réutilisée** : un fichier ne change jamais, d'où le cache d'un an.
 Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.

@@ -19,6 +19,8 @@ export type ImagePreset = keyof typeof IMAGE_PRESETS;
 
 /** Taille maximale d'un fichier envoyé (voir aussi next.config.ts : bodySizeLimit). */
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+/** Fichiers envoyés en UNE requête (« Enregistrer » des Paramètres) : sous bodySizeLimit (12 Mo) avec une marge. */
+export const MAX_REQUEST_FILES_BYTES = 11 * 1024 * 1024;
 export const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,image/gif,image/tiff";
 /** Logo : mêmes formats + SVG (converti en image par le serveur, jamais servi tel quel). */
 export const ACCEPTED_LOGO_TYPES = `${ACCEPTED_IMAGE_TYPES},image/svg+xml,.svg`;

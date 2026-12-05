@@ -19,6 +19,13 @@ Page d'administration : `/admin/parametres`. Une seule ligne en base (`store_set
 
 Rien n'est appliqué au changement ou à la sélection : chaque fenêtre garde un **brouillon** (champs, logo ou image
 de bannière choisis ou retirés) ; « Enregistrer » s'active dès qu'il diffère de la configuration enregistrée.
+- Bannière : `src/lib/hero-images.ts` (brouillon, vérification, rotation) ; images réduites à 2400 px dans le
+  navigateur avant l'envoi (3 images tiennent dans une requête ; au-delà de 11 Mo de fichiers : message, rien n'est
+  envoyé). Colonne `hero_image_keys` (tableau ordonné ; contrainte `CHECK` en base : 3 au plus).
+- **Transaction** (`updateStoreSettings`) : ligne verrouillée (`SELECT … FOR UPDATE`), images réutilisées encore
+  présentes (sinon : « modifiée entre-temps, rechargez »), puis écriture de tous les champs. Toute erreur annule
+  l'ensemble ; les fichiers créés pour cet enregistrement sont alors supprimés. Les fichiers devenus inutiles ne
+  sont supprimés qu'**après** la validation.
 - Logo / image : aperçu local du fichier choisi et mention « appliquée au clic sur « Enregistrer » » ; le fichier
   part avec les autres champs (`src/lib/store-image-draft.ts`) et est traité par `saveStoreSettings`
   (`src/server/settings/store-images.ts`) : champs validés d'abord, puis images ; une erreur → **rien** n'est
@@ -36,7 +43,7 @@ de bannière choisis ou retirés) ; « Enregistrer » s'active dès qu'il diffè
 | | Couleur principale | `#RRGGBB` ; texte des boutons blanc ou foncé calculé automatiquement (contraste WCAG, `src/lib/color.ts`) |
 | | Logo | PNG, JPEG, WebP ou SVG ; **appliqué au clic sur « Enregistrer »** comme les autres champs (voir ci-dessous et [images.md](images.md)) |
 | Bannière | Titre / sous-titre / texte du bouton | 80 / 200 / 30 caractères |
-| | Image de la bannière | **Appliquée au clic sur « Enregistrer »** |
+| | Images de la bannière | **1 à 3 images ordonnées** (ajout, retrait, ordre) ; affichées à tour de rôle en fondu (CSS, 6 s chacune ; une seule : fixe ; « réduire les animations » : la 1re seulement). Appliquées au clic sur « Enregistrer » |
 | Informations pratiques | Téléphone | Même conversion que WhatsApp (`src/lib/phone.ts`) ; affiché dans le pied de page |
 | | Email | Format email ; affiché dans le pied de page |
 | | Adresse du magasin | Texte libre, 4 lignes et 200 caractères au plus (lignes vides retirées) ; affichée dans le pied de page avec une icône 📍 (`src/lib/store-address.ts`, testé) |

@@ -1,6 +1,8 @@
-// Paramètres : le logo / l'image de bannière ne sont appliqués qu'avec « Enregistrer » (saveStoreSettings),
-// en même temps que les autres champs ; une erreur → rien n'est enregistré, aucun fichier orphelin.
-// Base simulée en mémoire ; stockage dans un dossier temporaire (jamais storage/).
+// Paramètres : le logo / les images de la bannière ne sont appliqués qu'avec « Enregistrer » (saveStoreSettings),
+// en même temps que les autres champs, en UNE transaction ; une erreur → rien n'est enregistré, aucun fichier
+// orphelin, les fichiers existants ne sont supprimés qu'après validation.
+// Base simulée en mémoire, avec une VRAIE annulation de transaction (instantané restauré en cas d'erreur) ;
+// stockage dans un dossier temporaire (jamais storage/).
 import { existsSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
@@ -13,20 +15,45 @@ const UPLOADS = await vi.hoisted(async () => {
   return dir;
 });
 
-type Row = Record<string, unknown> & { logoKey: string | null; heroImageKey: string | null };
-const db = vi.hoisted(() => ({ row: null as Row | null, failUpdate: false, writes: 0 }));
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
-    storeSettings: {
-      findUnique: async () => (db.row ? { ...db.row } : null),
-      upsert: async ({ update }: { update: Record<string, unknown> }) => {
-        if (db.failUpdate) throw new Error("base indisponible");
-        db.writes++;
-        db.row = { ...(db.row as Row), ...update };
+const db = vi.hoisted(() => ({
+  row: null as (Record<string, unknown> & { logoKey: string | null; heroImageKeys: string[] }) | null,
+  failUpdate: false,
+  failCommit: false,
+  /** Simule un autre onglet qui modifie la bannière entre la lecture et la transaction. */
+  concurrentHero: null as string[] | null,
+  writes: 0,
+}));
+vi.mock("@/lib/prisma", () => {
+  const storeSettings = {
+    findUnique: async () => (db.row ? { ...db.row, heroImageKeys: [...db.row.heroImageKeys] } : null),
+    upsert: async ({ update }: { update: Record<string, unknown> }) => {
+      if (db.failUpdate) throw new Error("base indisponible");
+      db.writes++;
+      db.row = { ...db.row!, ...update } as typeof db.row;
+    },
+  };
+  return {
+    prisma: {
+      storeSettings,
+      $transaction: async <T,>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
+        const snapshot = structuredClone(db.row);
+        if (db.concurrentHero) db.row = { ...db.row!, heroImageKeys: db.concurrentHero };
+        const tx = {
+          storeSettings,
+          $queryRaw: async () => (db.row ? [{ logo_key: db.row.logoKey, hero_image_keys: [...db.row.heroImageKeys] }] : []),
+        };
+        try {
+          const result = await fn(tx);
+          if (db.failCommit) throw new Error("échec de la validation (COMMIT)");
+          return result;
+        } catch (error) {
+          db.row = db.concurrentHero ? { ...snapshot!, heroImageKeys: db.concurrentHero } : snapshot; // ROLLBACK
+          throw error;
+        }
       },
     },
-  },
-}));
+  };
+});
 vi.mock("@/server/auth/dal", () => ({ requireAdmin: async () => ({ id: "admin" }) }));
 vi.mock("next/cache", () => ({ refresh: () => {} }));
 vi.mock("@/server/catalogue/cache", () => ({ invalidateCatalogue: () => {} }));
@@ -34,13 +61,16 @@ vi.mock("@/server/catalogue/cache", () => ({ invalidateCatalogue: () => {} }));
 import { saveStoreSettings } from "./actions";
 afterAll(() => rmSync(UPLOADS, { recursive: true, force: true }));
 
-const logoFiles = () => {
+const filesIn = (folder: string) => {
   try {
-    return readdirSync(path.join(UPLOADS, "settings", "logo")).sort();
+    return readdirSync(path.join(UPLOADS, "settings", folder)).sort();
   } catch {
     return [];
   }
 };
+const logoFiles = () => filesIn("logo");
+const heroExists = (key: string) => [800, 1600, 2400].every((w) => existsSync(path.join(UPLOADS, `${key}-${w}.webp`)));
+const heroGone = (key: string) => [800, 1600, 2400].every((w) => !existsSync(path.join(UPLOADS, `${key}-${w}.webp`)));
 const png = async (width = 300, height = 100) =>
   new File([new Uint8Array(await sharp({ create: { width, height, channels: 3, background: "#c00" } }).png().toBuffer())], "logo.png", { type: "image/png" });
 function form(fields: Record<string, string | File> = {}) {
@@ -51,8 +81,10 @@ function form(fields: Record<string, string | File> = {}) {
 }
 
 beforeEach(() => {
-  db.row = { storeName: "Ancien nom", logoKey: null, heroImageKey: null };
+  db.row = { storeName: "Ancien nom", logoKey: null, heroImageKeys: [] };
   db.failUpdate = false;
+  db.failCommit = false;
+  db.concurrentHero = null;
   db.writes = 0;
 });
 
@@ -112,10 +144,97 @@ describe("logo appliqué seulement au clic sur « Enregistrer »", () => {
     expect(logoFiles()).toEqual(before);
   });
 
-  it("image de bannière : même règle", async () => {
-    const hero = await png(1600, 600);
-    expect(await saveStoreSettings(undefined, form({ heroAction: "replace", heroFile: hero }))).toMatchObject({ ok: true });
-    expect(db.row?.heroImageKey).toMatch(/^settings\/hero\//);
-    expect(db.row?.logoKey).toBeNull();
+});
+
+// Bannière : liste finale envoyée comme le fait le navigateur (appendHeroDraft).
+const heroForm = (items: ({ saved: string } | File)[], fields: Record<string, string | File> = {}) => {
+  const data = form(fields);
+  let n = 0;
+  const plan = items.map((item) => {
+    if (!(item instanceof File)) return item;
+    data.set(`heroFile${n}`, item);
+    return { file: `heroFile${n++}` };
+  });
+  data.set("heroImages", JSON.stringify(plan));
+  return data;
+};
+const wide = () => png(1600, 600);
+/** Bannière enregistrée de 2 images (via l'action, fichiers réels). */
+async function twoSaved(): Promise<string[]> {
+  expect(await saveStoreSettings(undefined, heroForm([await wide(), await wide()]))).toMatchObject({ ok: true });
+  return [...db.row!.heroImageKeys];
+}
+
+describe("bannière : jusqu'à 3 images ordonnées, en une transaction", () => {
+  it("ajout de 3 images : enregistrées dans l'ordre, fichiers créés", async () => {
+    expect(await saveStoreSettings(undefined, heroForm([await wide(), await wide(), await wide()]))).toMatchObject({ ok: true });
+    expect(db.row?.heroImageKeys).toHaveLength(3);
+    for (const key of db.row!.heroImageKeys) expect(heroExists(key)).toBe(true);
+  });
+
+  it("4 images : refusé AVANT tout traitement, rien en base, aucun fichier créé", async () => {
+    const before = filesIn("hero");
+    const result = await saveStoreSettings(undefined, heroForm([await wide(), await wide(), await wide(), await wide()]));
+    expect(result).toMatchObject({ ok: false, fieldErrors: { hero: "Bannière : 3 images au maximum." } });
+    expect(db.writes).toBe(0);
+    expect(filesIn("hero")).toEqual(before);
+  });
+
+  it("réordonner + retirer + ajouter : nouvel ordre ; fichier retiré supprimé APRÈS validation", async () => {
+    const [a, b] = await twoSaved();
+    const result = await saveStoreSettings(undefined, heroForm([{ saved: b! }, await wide()]));
+    expect(result).toMatchObject({ ok: true });
+    expect(db.row?.heroImageKeys[0]).toBe(b);
+    expect(db.row?.heroImageKeys).toHaveLength(2);
+    expect(db.row?.heroImageKeys).not.toContain(a);
+    expect(heroGone(a!)).toBe(true);
+    expect(heroExists(b!)).toBe(true);
+  });
+
+  it("échec PENDANT la transaction : rollback complet (champs + images), nouveaux fichiers supprimés, anciens intacts", async () => {
+    const [a, b] = await twoSaved();
+    const before = filesIn("hero");
+    db.failUpdate = true;
+    const result = await saveStoreSettings(undefined, heroForm([await wide()], { storeName: "Nouveau nom" }));
+    expect(result).toMatchObject({ ok: false, message: expect.stringMatching(/Enregistrement impossible/) });
+    expect(db.row?.heroImageKeys).toEqual([a, b]);
+    expect(db.row?.storeName).toBe("Droguerie Test");
+    expect(filesIn("hero")).toEqual(before);
+    expect(heroExists(a!) && heroExists(b!)).toBe(true);
+  });
+
+  it("échec à la VALIDATION (COMMIT) : rollback, aucun ancien fichier supprimé, aucun nouveau conservé", async () => {
+    const [a, b] = await twoSaved();
+    const before = filesIn("hero");
+    db.failCommit = true;
+    const result = await saveStoreSettings(undefined, heroForm([await wide()]));
+    expect(result).toMatchObject({ ok: false });
+    expect(db.row?.heroImageKeys).toEqual([a, b]);
+    expect(filesIn("hero")).toEqual(before);
+  });
+
+  it("bannière modifiée entre-temps (autre onglet) : transaction annulée, message clair, rien de supprimé", async () => {
+    const [a, b] = await twoSaved();
+    db.concurrentHero = [b!]; // l'autre onglet a retiré « a » juste avant notre transaction
+    const before = filesIn("hero");
+    const result = await saveStoreSettings(undefined, heroForm([{ saved: a! }, await wide()]));
+    expect(result).toMatchObject({ ok: false, fieldErrors: { hero: expect.stringMatching(/modifiée entre-temps/) } });
+    expect(db.row?.heroImageKeys).toEqual([b]);
+    expect(filesIn("hero")).toEqual(before);
+  });
+
+  it("image refusée (illisible) : erreur nommant l'image, aucune image ni champ enregistré", async () => {
+    const before = filesIn("hero");
+    const bad = new File([new Uint8Array([1, 2, 3])], "x.jpg", { type: "image/jpeg" });
+    const result = await saveStoreSettings(undefined, heroForm([await wide(), bad], { storeName: "Nouveau nom" }));
+    expect(result).toMatchObject({ ok: false, fieldErrors: { hero: expect.stringMatching(/^Image 2 de la bannière : /) } });
+    expect(db.writes).toBe(0);
+    expect(filesIn("hero")).toEqual(before); // la 1re, déjà traitée, a été supprimée
+  });
+
+  it("bannière non envoyée (pas modifiée) : images conservées", async () => {
+    const keys = await twoSaved();
+    expect(await saveStoreSettings(undefined, form({ storeName: "Autre nom" }))).toMatchObject({ ok: true });
+    expect(db.row?.heroImageKeys).toEqual(keys);
   });
 });

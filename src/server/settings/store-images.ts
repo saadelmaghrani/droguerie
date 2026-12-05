@@ -1,15 +1,16 @@
-// Logo et image de bannière : appliqués avec les autres paramètres, au clic sur « Enregistrer » (saveStoreSettings).
-//  1. prepareStoreImages : traite les nouveaux fichiers (validation, WebP) AVANT l'écriture en base ;
-//     une erreur → rien n'est enregistré, fichiers déjà produits supprimés ;
-//  2. la base est mise à jour en une fois (champs + clés d'images) ;
-//  3. removeReplacedImages : anciens fichiers supprimés (au mieux) ; discardStoreImages si la base a échoué.
+// Logo et images de la bannière : appliqués avec les autres paramètres, au clic sur « Enregistrer » (saveStoreSettings).
+//  1. prepareStoreImages : vérifie la demande (3 images au plus…) et traite les NOUVEAUX fichiers (WebP) AVANT
+//     la transaction ; une erreur → rien n'est enregistré, fichiers déjà produits supprimés ;
+//  2. updateStoreSettings (service.ts) : UNE transaction (ligne verrouillée, champs + clés d'images) ;
+//  3. après validation seulement : removeUnusedImages supprime les fichiers qui ne servent plus ;
+//     si la transaction échoue : discardStoreImages supprime les fichiers créés à l'étape 1 (l'existant est intact).
 import "server-only";
 
-import { readImageDraft, STORE_IMAGE_KINDS, type StoreImageKind } from "@/lib/store-image-draft";
+import { parseHeroPlan } from "@/lib/hero-images";
+import { readImageDraft, type StoreImageKind } from "@/lib/store-image-draft";
 import { deleteImageFiles, processImage, readUploadedFile } from "@/server/media/images";
+import type { StoreImageChanges, StoreImageState } from "./service";
 
-export const IMAGE_FIELD = { logo: "logoKey", hero: "heroImageKey" } as const;
-export type StoreImageChanges = { logoKey?: string | null; heroImageKey?: string | null };
 type Created = { kind: StoreImageKind; key: string }[];
 
 export async function discardStoreImages(created: Created): Promise<void> {
@@ -18,35 +19,62 @@ export async function discardStoreImages(created: Created): Promise<void> {
 
 export async function prepareStoreImages(
   formData: FormData,
-): Promise<{ ok: true; changes: StoreImageChanges; created: Created } | { ok: false; kind: StoreImageKind; error: string }> {
+  current: StoreImageState,
+): Promise<{ ok: true; changes: StoreImageChanges; created: Created; keptHeroKeys: string[] } | { ok: false; kind: StoreImageKind; error: string }> {
   const changes: StoreImageChanges = {};
   const created: Created = [];
-  for (const kind of STORE_IMAGE_KINDS) {
-    const draft = readImageDraft(formData, kind);
-    if (draft.action === "keep") continue;
-    if (draft.action === "remove") {
-      changes[IMAGE_FIELD[kind]] = null;
-      continue;
-    }
-    const upload = readUploadedFile(draft.file);
+  const fail = async (kind: StoreImageKind, error: string) => {
+    await discardStoreImages(created);
+    return { ok: false as const, kind, error };
+  };
+  const process = async (kind: StoreImageKind, value: FormDataEntryValue | null) => {
+    const upload = readUploadedFile(value);
     const processed = upload.ok ? await processImage(upload.file, kind) : upload;
-    if (!processed.ok) {
-      await discardStoreImages(created);
-      return { ok: false, kind, error: `${kind === "logo" ? "Logo" : "Image de la bannière"} : ${processed.error}` };
-    }
-    changes[IMAGE_FIELD[kind]] = processed.image.key;
-    created.push({ kind, key: processed.image.key });
+    if (processed.ok) created.push({ kind, key: processed.image.key });
+    return processed;
+  };
+
+  // Logo : garder, retirer ou remplacer.
+  const logo = readImageDraft(formData, "logo");
+  if (logo.action === "remove") changes.logoKey = null;
+  if (logo.action === "replace") {
+    const processed = await process("logo", logo.file);
+    if (!processed.ok) return fail("logo", `Logo : ${processed.error}`);
+    changes.logoKey = processed.image.key;
   }
-  return { ok: true, changes, created };
+
+  // Bannière : liste finale ordonnée (images gardées + nouveaux fichiers), 3 au plus.
+  const hero = parseHeroPlan(formData, current.heroImageKeys);
+  if (!hero.ok) return fail("hero", hero.error);
+  const keptHeroKeys: string[] = [];
+  if (hero.plan) {
+    const keys: string[] = [];
+    for (const [i, item] of hero.plan.entries()) {
+      if ("saved" in item) {
+        keys.push(item.saved);
+        keptHeroKeys.push(item.saved);
+        continue;
+      }
+      const processed = await process("hero", item.file);
+      if (!processed.ok) return fail("hero", `Image ${i + 1} de la bannière : ${processed.error}`);
+      keys.push(processed.image.key);
+    }
+    changes.heroImageKeys = keys;
+  }
+  return { ok: true, changes, created, keptHeroKeys };
 }
 
-/** Après l'écriture en base : fichiers des images remplacées ou retirées supprimés (un échec ne bloque rien). */
-export async function removeReplacedImages(previous: { logoKey: string | null; heroImageKey: string | null } | null, changes: StoreImageChanges): Promise<void> {
-  for (const kind of STORE_IMAGE_KINDS) {
-    const field = IMAGE_FIELD[kind];
-    const oldKey = previous?.[field];
-    if (field in changes && oldKey && changes[field] !== oldKey) {
-      await deleteImageFiles(oldKey, kind).catch((error) => console.error("[paramètres] ancienne image non supprimée :", error));
-    }
+/**
+ * APRÈS la validation de la transaction : fichiers des images remplacées ou retirées supprimés (au mieux :
+ * un échec est journalisé, il ne remet pas en cause l'enregistrement).
+ */
+export async function removeUnusedImages(previous: StoreImageState, changes: StoreImageChanges): Promise<void> {
+  const unused: Created = [];
+  if ("logoKey" in changes && previous.logoKey && changes.logoKey !== previous.logoKey) unused.push({ kind: "logo", key: previous.logoKey });
+  if (changes.heroImageKeys) {
+    for (const key of previous.heroImageKeys) if (!changes.heroImageKeys.includes(key)) unused.push({ kind: "hero", key });
+  }
+  for (const { kind, key } of unused) {
+    await deleteImageFiles(key, kind).catch((error) => console.error("[paramètres] ancienne image non supprimée :", error));
   }
 }

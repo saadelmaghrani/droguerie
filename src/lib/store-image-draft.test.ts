@@ -19,16 +19,16 @@ describe("brouillon du logo / de l'image de bannière", () => {
     const read = readImageDraft(data, "logo");
     expect(read.action).toBe("replace");
     expect(read.action === "replace" && (read.file as File).name).toBe("logo.png");
-    expect(readImageDraft(data, "hero")).toEqual({ action: "keep" }); // l'autre image n'est pas touchée
+    expect(data.get("heroImages")).toBeNull(); // la bannière n'est pas touchée
   });
   it("retrait : image enregistrée → à retirer ; simple choix non enregistré → retour à l'état enregistré", () => {
     expect(removeDraft("settings/logo/abc")).toEqual({ action: "remove" });
     expect(removeDraft(null)).toEqual(KEEP_IMAGE);
     const data = new FormData();
-    appendImageDraft(data, "hero", replace);
-    appendImageDraft(data, "hero", { action: "remove" });
-    expect(readImageDraft(data, "hero")).toEqual({ action: "remove" });
-    expect(data.get("heroFile")).toBeNull(); // le fichier précédemment choisi n'est plus envoyé
+    appendImageDraft(data, "logo", replace);
+    appendImageDraft(data, "logo", { action: "remove" });
+    expect(readImageDraft(data, "logo")).toEqual({ action: "remove" });
+    expect(data.get("logoFile")).toBeNull(); // le fichier précédemment choisi n'est plus envoyé
   });
   it("valeur inconnue ou falsifiée : rien ne change", () => {
     const data = new FormData();

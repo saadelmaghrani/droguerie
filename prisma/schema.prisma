@@ -131,7 +131,8 @@ model StoreSettings {
 
   heroTitle    String? @map("hero_title")
   heroSubtitle String? @map("hero_subtitle")
-  heroImageKey String? @map("hero_image_key")
+  /// Bannière : 1 à 3 images, dans l'ordre d'affichage (CHECK en base : 3 au plus).
+  heroImageKeys String[] @default([]) @map("hero_image_keys")
   heroCtaLabel String? @map("hero_cta_label")
 
   aboutText    String? @map("about_text")

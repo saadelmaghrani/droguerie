@@ -39,7 +39,8 @@ export type PublicSettings = {
   heroTitle: string | null;
   heroSubtitle: string | null;
   heroCtaLabel: string | null;
-  heroImageKey: string | null;
+  /** Images de la bannière, dans l'ordre (0 à 3). */
+  heroImageKeys: string[];
   phone: string | null;
   email: string | null;
   /** Adresse du magasin (lignes séparées par \n) ; null → masquée dans le pied de page. */
@@ -79,7 +80,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     heroTitle: row?.heroTitle ?? null,
     heroSubtitle: row?.heroSubtitle ?? null,
     heroCtaLabel: row?.heroCtaLabel ?? null,
-    heroImageKey: row?.heroImageKey ?? null,
+    heroImageKeys: row?.heroImageKeys ?? [],
     phone: row?.phone ?? null,
     email: row?.email ?? null,
     address: row?.address?.trim() || null,

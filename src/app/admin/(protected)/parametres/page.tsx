@@ -17,7 +17,7 @@ async function SettingsContent() {
     <SettingsForm
       initial={toFormValues(settings)}
       logoKey={settings.logoKey}
-      heroImageKey={settings.heroImageKey}
+      heroImageKeys={settings.heroImageKeys}
       aiRow={<AiSettingsRow />}
       demo={isDemoClientStage()}
     />

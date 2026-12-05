@@ -6,11 +6,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
 import { CategoryTiles } from "@/components/site/category-tiles";
+import { HeroBackground } from "@/components/site/hero-background";
 import { ProductGrid } from "@/components/site/product-card";
 import { SearchBox } from "@/components/site/search-box";
 import { WhatsappIcon } from "@/components/site/whatsapp-icon";
 import { HOME_SECTION_INFO, type HomeSection } from "@/lib/home-sections";
-import { mediaSrcSet, mediaUrl } from "@/lib/media";
 import { whatsappUrl } from "@/lib/phone";
 import {
   getFeaturedProducts,
@@ -55,29 +55,7 @@ async function HomeContent() {
     <>
       {/* Bannière */}
       <section className="relative isolate overflow-hidden bg-slate-900 text-white">
-        {settings.heroImageKey && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={mediaUrl(settings.heroImageKey, 1600)}
-            srcSet={mediaSrcSet(settings.heroImageKey, "hero")}
-            sizes="100vw"
-            alt=""
-            fetchPriority="high"
-            className="absolute inset-0 -z-20 size-full object-cover"
-          />
-        )}
-        {/* Image à pleine opacité, couleurs d'origine (aucun filtre) ; seul un dégradé sombre LOCALISÉ sous la colonne
-            de texte (gauche, alignée sur le contenu : 43rem = marge + largeur du titre) assure la lisibilité du
-            texte blanc (contraste mesuré ≥ 4,5:1 même sur une photo à fond blanc), puis s'efface vers la droite.
-            Mobile : le texte occupe toute la largeur, le voile (léger) aussi. */}
-        {settings.heroImageKey && (
-          <div
-            className="absolute inset-y-0 left-0 -z-10 w-full bg-[linear-gradient(180deg,rgb(2_6_23/0.55),rgb(2_6_23/0.62))] sm:w-[calc(max(0px,(100vw-72rem)/2)+43rem+14rem)] sm:bg-[linear-gradient(90deg,rgb(2_6_23/0.6)_calc(100%-14rem),rgb(2_6_23/0.3)_calc(100%-7rem),transparent)]"
-            aria-hidden
-            data-hero-scrim
-          />
-        )}
-        {!settings.heroImageKey && <div className="absolute inset-0 -z-10 bg-[var(--brand)] opacity-90" aria-hidden />}
+        <HeroBackground imageKeys={settings.heroImageKeys} />
         <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:py-20">
           <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance [text-shadow:0_1px_3px_rgb(0_0_0/0.35)] sm:text-5xl">
             {settings.heroTitle ?? settings.storeName}

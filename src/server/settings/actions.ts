@@ -16,8 +16,8 @@ import { OPENING_HOURS_MAX, openingHoursLines, validateOpeningHours } from "@/li
 import { requireAdmin } from "@/server/auth/dal";
 import { prisma } from "@/lib/prisma";
 import type { StoreImageKind } from "@/lib/store-image-draft";
-import { updateStoreSettings, type StoreSettingsFormValues } from "./service";
-import { discardStoreImages, prepareStoreImages, removeReplacedImages } from "./store-images";
+import { StaleStoreImagesError, updateStoreSettings, type StoreImageState, type StoreSettingsFormValues } from "./service";
+import { discardStoreImages, prepareStoreImages, removeUnusedImages } from "./store-images";
 
 /** Champs du formulaire + logo / image de bannière (erreur affichée sous l'image). */
 type Field = keyof StoreSettingsFormValues | StoreImageKind;
@@ -111,13 +111,15 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
   }
 
   // Images : traitées seulement une fois les champs valides ; une image refusée → rien n'est enregistré.
-  const images = await prepareStoreImages(formData);
+  const current = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, heroImageKeys: true } });
+  const images = await prepareStoreImages(formData, { logoKey: current?.logoKey ?? null, heroImageKeys: current?.heroImageKeys ?? [] });
   if (!images.ok) return { ok: false, message: images.error, fieldErrors: { [images.kind]: images.error }, submissionId };
-  const previous = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, heroImageKey: true } });
 
   const d = parsed.data;
+  let previous: StoreImageState;
   try {
-    await updateStoreSettings({
+    // Transaction : tout ou rien (voir service.ts). Les anciens fichiers ne sont supprimés qu'APRÈS sa validation.
+    previous = await updateStoreSettings({
       storeName: d.storeName,
       primaryColor: d.primaryColor.toLowerCase(),
       heroTitle: d.heroTitle,
@@ -141,13 +143,18 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
       homeSectionsOrder: normalizeHomeOrder(String(formData.get("homeSectionsOrder") ?? "").slice(0, 200)),
       metaPixelEnabled: pixelEnabled,
       metaPixels: pixels.ok ? pixels.value : [],
-    }, images.changes);
+    }, images.changes, images.keptHeroKeys);
   } catch (error) {
-    console.error("[paramètres] enregistrement impossible :", error);
+    // Transaction annulée : base inchangée ; seuls les fichiers créés pour cet enregistrement sont supprimés.
     await discardStoreImages(images.created);
+    if (error instanceof StaleStoreImagesError) {
+      const message = "La bannière a été modifiée entre-temps (autre onglet ?) : rechargez la page.";
+      return { ok: false, message, fieldErrors: { hero: message }, submissionId };
+    }
+    console.error("[paramètres] enregistrement impossible :", error);
     return { ok: false, message: "Enregistrement impossible pour le moment. Réessayez.", fieldErrors: {}, submissionId };
   }
-  await removeReplacedImages(previous, images.changes);
+  await removeUnusedImages(previous, images.changes);
   refresh();
   invalidateCatalogue();
   return { ok: true, message: "Paramètres enregistrés.", submissionId };

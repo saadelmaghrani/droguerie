@@ -136,3 +136,32 @@
     padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* Bannière d'accueil : rotation de 2 ou 3 images en fondu (src/lib/hero-images.ts, heroSlides). Fondu de 1 s,
+   6 s par image. « mid » : reste visible 1 s de plus, sous l'image suivante qui apparaît, puis disparaît ;
+   « last » : s'efface en fondu sur la 1re image (fond fixe). */
+@keyframes hero-slide-2-last {
+  0% { opacity: 0; }
+  8.33% { opacity: 1; }
+  41.67% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes hero-slide-3-mid {
+  0% { opacity: 0; }
+  5.56% { opacity: 1; }
+  38.89% { opacity: 1; }
+  38.95%, 100% { opacity: 0; }
+}
+@keyframes hero-slide-3-last {
+  0% { opacity: 0; }
+  5.56% { opacity: 1; }
+  27.78% { opacity: 1; }
+  33.33%, 100% { opacity: 0; }
+}
+/* « Réduire les animations » : la 1re image seulement, aucune rotation. */
+@media (prefers-reduced-motion: reduce) {
+  [data-hero-slide] {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}

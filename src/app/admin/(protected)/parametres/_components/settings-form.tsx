@@ -4,8 +4,9 @@
 // d'action qui ouvre une fenêtre centrée avec ses seuls champs (SettingsRow). Toutes les fenêtres sont fermées par défaut.
 // Un seul formulaire / une seule action (saveStoreSettings) : à l’enregistrement d’une fenêtre, TOUTES les
 // valeurs actuelles sont envoyées (les autres modèles sont inchangés). « Annuler » ou fermer : modifications
-// de la fenêtre abandonnées. Le logo et l'image de bannière aussi : choisis ou retirés en BROUILLON, ils ne sont
-// envoyés et appliqués qu'avec « Enregistrer » (src/lib/store-image-draft.ts) ; rien ne change avant.
+// de la fenêtre abandonnées. Le logo et les images de la bannière (3 au plus, ordonnées) aussi : choisis, retirés ou
+// déplacés en BROUILLON, ils ne sont envoyés et appliqués qu'avec « Enregistrer » (store-image-draft.ts,
+// hero-images.ts ; transaction côté serveur) ; rien ne change avant.
 
 import { useActionState, useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -40,10 +41,14 @@ import { formatPhone, normalizePhone } from "@/lib/phone";
 import { OPENING_HOURS_MAX, OPENING_HOURS_MAX_LINES, validateOpeningHours } from "@/lib/opening-hours";
 import { parseMapsUrl, SOCIAL_NETWORKS, type SocialNetwork } from "@/lib/external-links";
 import { ADDRESS_MAX, ADDRESS_MAX_LINES, validateAddress } from "@/lib/store-address";
-import { appendImageDraft, isImageDraftDirty, KEEP_IMAGE, removeDraft, STORE_IMAGE_KINDS, type ImageDraft, type StoreImageKind } from "@/lib/store-image-draft";
+import { appendImageDraft, isImageDraftDirty, KEEP_IMAGE, removeDraft, type ImageDraft } from "@/lib/store-image-draft";
+import { appendHeroDraft, heroDraftDirty, heroItemsFromKeys, HERO_IMAGES_MAX, moveHeroItem, type HeroDraftItem } from "@/lib/hero-images";
 import { saveStoreSettings, type SettingsFormState } from "@/server/settings/actions";
 import type { StoreSettingsFormValues } from "@/server/settings/service";
 import { SettingsRow, SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
+import { MAX_REQUEST_FILES_BYTES } from "@/lib/media";
+import { shrinkImage } from "../../_components/shrink-image";
+import { HeroImagesField } from "./hero-images-field";
 import { StoreImageField } from "./store-image-field";
 import { MetaPixelsField } from "./meta-pixels-field";
 import { WhatsappTemplateField } from "./whatsapp-template-field";
@@ -142,13 +147,13 @@ function Field({
 export function SettingsForm({
   initial,
   logoKey,
-  heroImageKey,
+  heroImageKeys,
   aiRow,
   demo = false,
 }: {
   initial: Values;
   logoKey: string | null;
-  heroImageKey: string | null;
+  heroImageKeys: string[];
   /** Ligne « Assistant IA » (composant serveur), en tête de liste. */
   aiRow?: React.ReactNode;
   /** Mode présentation client : paramètres avancés masqués (Assistant IA, message WhatsApp, Google, Pixel Meta). */
@@ -157,24 +162,51 @@ export function SettingsForm({
   const [state, formAction, pending] = useActionState<SettingsFormState, FormData>(saveStoreSettings, undefined);
   const [values, setValues] = useState(initial);
   const [open, setOpen] = useState<SectionId | null>(null);
-  // Brouillon du logo et de l'image de bannière (rien n'est envoyé avant « Enregistrer »).
-  const [images, setImages] = useState<Record<StoreImageKind, ImageDraft>>({ logo: KEEP_IMAGE, hero: KEEP_IMAGE });
-  const savedImage: Record<StoreImageKind, string | null> = { logo: logoKey, hero: heroImageKey };
-  const setImage = (kind: StoreImageKind, next: ImageDraft) => {
-    const previous = images[kind];
-    if (previous.action === "replace" && previous !== next) URL.revokeObjectURL(previous.previewUrl);
-    setImages((all) => ({ ...all, [kind]: next }));
+  // Brouillon du logo et des images de la bannière (rien n'est envoyé avant « Enregistrer »).
+  const [logo, setLogoDraft] = useState<ImageDraft>(KEEP_IMAGE);
+  const setLogo = (next: ImageDraft) => {
+    if (logo.action === "replace" && logo !== next) URL.revokeObjectURL(logo.previewUrl);
+    setLogoDraft(next);
   };
-  const imageProps = (kind: StoreImageKind) => ({
-    kind,
-    savedKey: savedImage[kind],
-    draft: images[kind],
-    onPick: (file: File) => setImage(kind, { action: "replace", file, previewUrl: URL.createObjectURL(file) }),
-    onRemove: () => setImage(kind, removeDraft(savedImage[kind])),
-    onRestore: () => setImage(kind, KEEP_IMAGE),
+  const logoProps = () => ({
+    kind: "logo" as const,
+    savedKey: logoKey,
+    draft: logo,
+    onPick: (file: File) => setLogo({ action: "replace", file, previewUrl: URL.createObjectURL(file) }),
+    onRemove: () => setLogo(removeDraft(logoKey)),
+    onRestore: () => setLogo(KEEP_IMAGE),
     disabled: pending,
-    error: errorOf(kind),
+    error: errorOf("logo"),
   });
+  const [hero, setHeroDraft] = useState<HeroDraftItem[]>(() => heroItemsFromKeys(heroImageKeys));
+  const setHero = (next: HeroDraftItem[]) => {
+    // Aperçus locaux des fichiers retirés du brouillon : libérés.
+    for (const item of hero) if (item.kind === "new" && !next.includes(item)) URL.revokeObjectURL(item.previewUrl);
+    setHeroDraft(next);
+  };
+  const heroSavedKey = heroImageKeys.join("|");
+  const heroDirty = heroDraftDirty(hero, heroImageKeys);
+  const heroProps = () => ({
+    items: hero,
+    dirty: heroDirty,
+    onAdd: async (picked: File) => {
+      if (hero.length >= HERO_IMAGES_MAX) return;
+      // Réduite à 2400 px (plus grande taille affichée) : 3 images tiennent dans un seul enregistrement.
+      const file = await shrinkImage(picked, 2400);
+      setHero([...hero, { id: crypto.randomUUID(), kind: "new", file, previewUrl: URL.createObjectURL(file) }]);
+    },
+    onRemove: (index: number) => setHero(hero.filter((_, i) => i !== index)),
+    onMove: (index: number, step: -1 | 1) => setHero(moveHeroItem(hero, index, step)),
+    onRestore: () => setHero(heroItemsFromKeys(heroImageKeys)),
+    disabled: pending,
+    error: errorOf("hero"),
+  });
+  // Bannière enregistrée modifiée (après « Enregistrer ») : le brouillon repart de la nouvelle liste.
+  const [syncedHero, setSyncedHero] = useState(heroSavedKey);
+  if (heroSavedKey !== syncedHero) {
+    setSyncedHero(heroSavedKey);
+    setHeroDraft(heroItemsFromKeys(heroImageKeys));
+  }
 
   // Après enregistrement, le serveur renvoie les valeurs normalisées (téléphone formaté…) :
   // on resynchronise le formulaire (ajustement pendant le rendu, sans effet).
@@ -192,7 +224,9 @@ export function SettingsForm({
     setHandledSubmission(submissionId);
     if (state?.ok) {
       setOpen(null);
-      setImages({ logo: KEEP_IMAGE, hero: KEEP_IMAGE }); // appliqués : l'image enregistrée est désormais celle-ci
+      // Appliqués : les images enregistrées sont désormais celles-ci.
+      setLogoDraft(KEEP_IMAGE);
+      setHeroDraft(heroItemsFromKeys(heroImageKeys));
     }
   }
   useEffect(() => {
@@ -203,9 +237,9 @@ export function SettingsForm({
   }, [submissionId]);
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
-  const dirty = JSON.stringify(values) !== initialKey || STORE_IMAGE_KINDS.some((kind) => isImageDraftDirty(images[kind]));
+  const dirty = JSON.stringify(values) !== initialKey || isImageDraftDirty(logo) || heroDirty;
   const failure = state && !state.ok ? state : null;
-  const errorOf = (field: keyof Values | StoreImageKind) => failure?.fieldErrors[field];
+  const errorOf = (field: keyof Values | "logo" | "hero") => failure?.fieldErrors[field];
   const inputProps = (field: TextField) => ({
     id: `s-${field}`,
     name: field,
@@ -245,7 +279,7 @@ export function SettingsForm({
         <span className="shrink-0">{logoKey ? "logo" : "sans logo"}</span>
       </span>
     ),
-    banniere: join([saved.heroTitle ? `« ${shorten(saved.heroTitle)} »` : "Sans titre", heroImageKey ? "image" : "sans image"], ""),
+    banniere: join([saved.heroTitle ? `« ${shorten(saved.heroTitle)} »` : "Sans titre", heroImageKeys.length === 0 ? "sans image" : `${heroImageKeys.length} image${heroImageKeys.length > 1 ? "s" : ""}`], ""),
     infos: join(
       [saved.phone && formatPhone(saved.phone), saved.email, saved.address.trim() && (saved.mapsUrl.trim() ? "adresse + Google Maps" : "adresse"), saved.openingHours.trim() && "horaires"],
       "Aucune information",
@@ -272,8 +306,9 @@ export function SettingsForm({
   };
 
   // Enregistrement d’une fenêtre : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
-  const submit = submitWithoutReset(formAction, (data) => {
-    for (const kind of STORE_IMAGE_KINDS) appendImageDraft(data, kind, images[kind]);
+  const sendForm = submitWithoutReset(formAction, (data) => {
+    appendImageDraft(data, "logo", logo);
+    if (heroDirty) appendHeroDraft(data, hero); // bannière envoyée seulement si elle change
     for (const [key, value] of Object.entries(values)) {
       // Pixels Meta : liste d'objets → JSON ; autres listes (ordre des sections) → « a,b,c ».
       data.set(
@@ -282,12 +317,24 @@ export function SettingsForm({
       );
     }
   });
+  // Fichiers trop lourds pour une seule requête (limite du serveur) : message clair, rien n'est envoyé.
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
+    const files = [...(logo.action === "replace" ? [logo.file] : []), ...(heroDirty ? hero.flatMap((item) => (item.kind === "new" ? [item.file] : [])) : [])];
+    const bytes = files.reduce((total, file) => total + file.size, 0);
+    if (bytes > MAX_REQUEST_FILES_BYTES) {
+      event.preventDefault();
+      toast.error(`Images trop lourdes pour un seul enregistrement (${(bytes / 1024 / 1024).toFixed(1)} Mo, maximum ${MAX_REQUEST_FILES_BYTES / 1024 / 1024} Mo). Enregistrez-les en deux fois.`);
+      return;
+    }
+    sendForm(event);
+  };
   const changeOpen = (id: SectionId) => (next: boolean) => {
     if (next) setOpen(id);
     else {
       setOpen(null);
       setValues(initial); // fermeture / Annuler : modifications abandonnées (images comprises)
-      for (const kind of STORE_IMAGE_KINDS) setImage(kind, KEEP_IMAGE);
+      setLogo(KEEP_IMAGE);
+      setHero(heroItemsFromKeys(heroImageKeys));
     }
   };
 
@@ -372,7 +419,7 @@ export function SettingsForm({
                   )}
                 </div>
               </Field>
-              <StoreImageField {...imageProps("logo")} label="Logo" hint="PNG, JPEG, WebP ou SVG (8 Mo max). Fond transparent conseillé." />
+              <StoreImageField {...logoProps()} label="Logo" hint="PNG, JPEG, WebP ou SVG (8 Mo max). Fond transparent conseillé." />
           </>
         ))}
         {panel("banniere", "Bannière d'accueil", "Le grand bloc en haut de la page d'accueil.", (
@@ -386,7 +433,7 @@ export function SettingsForm({
               <Field id="s-heroCtaLabel" label="Texte du bouton" error={errorOf("heroCtaLabel")} hint="Le bouton mène au catalogue. Laissez vide pour le masquer.">
                 <Input {...inputProps("heroCtaLabel")} maxLength={30} placeholder="Voir le catalogue" />
               </Field>
-              <StoreImageField {...imageProps("hero")} label="Image de la bannière" hint="Format paysage, 1600 px de large au moins (8 Mo max)." />
+              <HeroImagesField {...heroProps()} />
           </>
         ))}
         {panel("infos", "Informations pratiques", "Chaque information laissée vide est automatiquement masquée sur le site.", (
