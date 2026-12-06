@@ -69,12 +69,15 @@ export function variantPublicPrice(variantPrice: { toString(): string } | number
 /**
  * Prix de la carte catalogue : le plus bas des variantes (« À partir de ») s'ils diffèrent, sinon le prix commun.
  * Sans variante : prix du produit (comportement d'avant).
+ * `inStock` (même ordre que les prix) : le prix le plus bas est pris parmi les variantes DISPONIBLES (on n'annonce pas
+ * le prix d'une taille épuisée) ; toutes épuisées → parmi toutes.
  */
-export function cardPrice(productPrice: number | null, variantPrices: (number | null)[]): { price: number | null; from: boolean } {
+export function cardPrice(productPrice: number | null, variantPrices: (number | null)[], inStock?: boolean[]): { price: number | null; from: boolean } {
   if (variantPrices.length === 0) return { price: productPrice, from: false };
   const prices = variantPrices.filter((p): p is number => p !== null);
   if (prices.length === 0) return { price: null, from: false };
-  const min = Math.min(...prices);
+  const available = variantPrices.filter((p, i): p is number => p !== null && inStock?.[i] !== false);
+  const min = Math.min(...(available.length ? available : prices));
   // « À partir de » dès que les prix diffèrent (ou que certaines variantes sont sur demande).
   return { price: min, from: prices.length < variantPrices.length || prices.some((p) => p !== min) };
 }

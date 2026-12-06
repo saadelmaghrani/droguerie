@@ -61,6 +61,12 @@ describe("prix des variantes (site public)", () => {
     expect(cardPrice(null, [null, 8])).toEqual({ price: 8, from: true });
     expect(cardPrice(null, [null, null])).toEqual({ price: null, from: false });
   });
+
+  it("carte : le prix « À partir de » ne vient jamais d'une taille épuisée (sauf si toutes le sont)", () => {
+    expect(cardPrice(null, [5, 8, 12], [false, true, true])).toEqual({ price: 8, from: true });
+    expect(cardPrice(null, [5, 8], [false, false])).toEqual({ price: 5, from: true });
+    expect(cardPrice(null, [null, 8], [true, true])).toEqual({ price: 8, from: true });
+  });
   it("indicateur et variante par défaut (1re disponible)", () => {
     expect(variantCountLabel(3, null)).toBe("3 tailles");
     expect(variantCountLabel(2, "Contenance")).toBe("2 contenances");

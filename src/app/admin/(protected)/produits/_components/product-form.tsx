@@ -102,6 +102,19 @@ export function ProductForm({
     setSavedVariants(product.variants);
     if (sameVariantContent(values.variants, product.variants)) setValues((v) => ({ ...v, variants: product.variants }));
   }
+  // Modification : après « Enregistrer », la fiche relue contient les valeurs NORMALISÉES par le serveur (prix
+  // « 49,9 » → « 49,90 », espaces retirés…). Si le formulaire n'a pas changé depuis l'envoi, il reprend cette version
+  // (sinon : faux « Modifications non enregistrées »). Ajusté pendant le rendu, sans effet.
+  const initialKey = JSON.stringify(initial);
+  const [syncedKey, setSyncedKey] = useState(initialKey);
+  const [submittedKey, setSubmittedKey] = useState<string | null>(null);
+  if (product && initialKey !== syncedKey) {
+    setSyncedKey(initialKey);
+    if (submittedKey !== null && JSON.stringify(values) === submittedKey) {
+      setSubmittedKey(null);
+      setValues(initial);
+    }
+  }
   // Création : photos choisies avant l'enregistrement, envoyées juste après la création du produit.
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   // Modification : rotations de photos EN ATTENTE (clé de stockage → quart de tour), appliquées à l'enregistrement.
@@ -229,7 +242,7 @@ export function ProductForm({
 
   const category = categories.find((c) => c.id === values.categoryId);
   const pendingRotations = Object.keys(rotations).length;
-  const dirty = JSON.stringify(values) !== JSON.stringify(initial) || pendingRotations > 0;
+  const dirty = JSON.stringify(values) !== initialKey || pendingRotations > 0;
 
   return (
     <form
@@ -242,6 +255,7 @@ export function ProductForm({
           document.getElementById("photos")?.scrollIntoView({ behavior: "smooth", block: "center" });
           return;
         }
+        setSubmittedKey(JSON.stringify(values));
         submitWithoutReset(formAction)(event);
       }}
       className="grid gap-6 pb-24"
@@ -471,6 +485,7 @@ export function ProductForm({
                       value={s}
                       checked={values.status === s}
                       onChange={() => set("status", s)}
+                      disabled={pending}
                       className="mt-1 accent-primary"
                     />
                     <span className="grid gap-0.5">
@@ -674,7 +689,8 @@ export function ProductForm({
                 </Link>
               </Button>
             ))}
-          <Button type="submit" disabled={pending || uploadProgress !== null || generating}>
+          {/* Modification sans changement : rien à enregistrer (comme dans Paramètres). */}
+          <Button type="submit" disabled={pending || uploadProgress !== null || generating || (product !== null && !dirty)}>
             {(pending || uploadProgress !== null) && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {product ? "Enregistrer" : "Créer le produit"}
           </Button>

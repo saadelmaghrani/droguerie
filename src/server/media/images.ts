@@ -21,7 +21,7 @@ export type ImageResult = { ok: true; image: ProcessedImage } | { ok: false; err
 const SVG_RENDER_SIZE = 1024;
 
 /** Erreur d'écriture sur le disque (droits, disque plein, volume en lecture seule) : message dédié, pas « image illisible ». */
-function storageErrorMessage(error: unknown): string | null {
+export function storageErrorMessage(error: unknown): string | null {
   const code = (error as NodeJS.ErrnoException | null)?.code;
   if (code === "EACCES" || code === "EPERM" || code === "EROFS") {
     return "Enregistrement impossible : le dossier des images n'est pas accessible en écriture sur le serveur (UPLOAD_DIR).";
@@ -236,8 +236,9 @@ export async function rotateStoredImage(key: string, preset: ImagePreset, degree
     }
     return { ok: true, image: { key: newImageKey, width, height } };
   } catch (error) {
-    await localStorage.removeVariants(newImageKey, written);
+    // Nettoyage au mieux : il ne doit pas masquer l'erreur d'origine (ex. dossier non accessible en écriture).
+    await localStorage.removeVariants(newImageKey, written).catch(() => {});
     console.error("[images] rotation impossible :", error);
-    return { ok: false, error: "Impossible de faire pivoter cette photo. Réessayez." };
+    return { ok: false, error: storageErrorMessage(error) ?? "Impossible de faire pivoter cette photo. Réessayez." };
   }
 }

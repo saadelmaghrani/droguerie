@@ -141,7 +141,13 @@ export function PendingImages({
   useEffect(() => {
     latest.current = images;
   }, [images]);
-  useEffect(() => () => latest.current.forEach((i) => URL.revokeObjectURL(i.previewUrl)), []);
+  useEffect(() => {
+    // Page de nouveau, affichée (« Précédent » : Next.js cache la page quittée sans la détruire) ou composant remonté :
+    // les aperçus libérés au masquage sont recréés depuis les fichiers, toujours en mémoire.
+    if (latest.current.length) onChange((current) => current.map((i) => ({ ...i, previewUrl: URL.createObjectURL(i.file) })));
+    return () => latest.current.forEach((i) => URL.revokeObjectURL(i.previewUrl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- à l'affichage et au masquage seulement
+  }, []);
 
   const add = (file: File) =>
     onChange([...images, { id: crypto.randomUUID(), file, previewUrl: URL.createObjectURL(file), rotation: 0 as const }].slice(0, MAX));

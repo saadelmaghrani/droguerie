@@ -25,6 +25,15 @@ Navigateur ◄── GET /media/<clé>-<taille>.webp ────┘  cache 1 an
 La clé est aléatoire (128 bits) et **jamais réutilisée** : un fichier ne change jamais, d'où le cache d'un an.
 Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 
+**Quand est-ce enregistré ?**
+- Logo, bannière (Paramètres) et image de catégorie : **uniquement au clic sur « Enregistrer »** (brouillon jusque-là).
+- Section « Photos » de la fiche d'un produit **existant** : chaque action est **immédiate** (bouton dédié, message de
+  confirmation) — Ajouter une photo, Remplacer, ← →, Définir comme principale, Revenir à la photo d'origine, Supprimer
+  (avec confirmation), montages. Exception : les **rotations** restent en attente jusqu'à « Enregistrer ».
+- Nouveau produit : rien n'est envoyé avant « Créer le produit ».
+- Chaque écriture vérifie que la photo n'a pas changé entre la lecture et l'enregistrement (autre onglet, double
+  clic) : sinon « La photo a été modifiée entre-temps », sans fichier orphelin ni photo cassée.
+
 ## Logo
 
 - Formats : PNG, JPEG, WebP ou **SVG**. Le SVG est contrôlé (`src/lib/svg-logo.ts` : script, entités, liens et
@@ -164,6 +173,9 @@ Limite : pas de correction de **perspective** (photo prise en plongée) : un mod
 ## Pictogrammes de catégorie ajoutés par l'admin
 
 Grille « Pictogramme » (fenêtre d'une catégorie) → **+ Ajouter** : nom (2 à 40 caractères) + fichier **SVG** (50 Ko max).
+Le pictogramme rejoint **tout de suite** la bibliothèque commune à toutes les catégories (« Ajouter le pictogramme »),
+indépendamment du bouton « Enregistrer » de la catégorie : « Annuler » ne le retire pas (le supprimer depuis la grille,
+avec confirmation). Seul le **choix** du pictogramme de la catégorie attend « Enregistrer ».
 Les pictogrammes intégrés (`src/lib/category-icons.tsx`, y compris les pictogrammes maison du code) ne changent pas.
 
 - **Nettoyage strict** (`src/lib/svg-icon.ts`, testé) : le fichier reçu n'est jamais recopié ; il est lu avec une grammaire

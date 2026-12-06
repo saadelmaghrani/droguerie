@@ -49,8 +49,10 @@ export function CategoryFormDialog({
   onOpenChange: (open: boolean) => void;
   onSaved: (message: string) => void;
 }) {
+  // Pendant l'enregistrement : Échap / × / clic à côté ignorés (l'enregistrement ne peut plus être annulé).
+  const [saving, setSaving] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next || !saving) && onOpenChange(next)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{category ? "Modifier la catégorie" : "Nouvelle catégorie"}</DialogTitle>
@@ -63,7 +65,11 @@ export function CategoryFormDialog({
             whatsappOptions={whatsappOptions}
             customIcons={customIcons}
             aiAvailable={aiAvailable}
-            onSaved={onSaved}
+            onSaved={(message) => {
+              setSaving(false);
+              onSaved(message);
+            }}
+            onPendingChange={setSaving}
             onCancel={() => onOpenChange(false)}
           />
         )}
@@ -88,12 +94,14 @@ function CategoryForm({
   customIcons,
   aiAvailable,
   onSaved,
+  onPendingChange,
   onCancel,
 }: {
   category: CategoryRow | null;
   whatsappOptions: WhatsappOption[];
   customIcons: CustomIconRow[];
   aiAvailable: boolean;
+  onPendingChange: (pending: boolean) => void;
   onSaved: (message: string) => void;
   onCancel: () => void;
 }) {
@@ -110,6 +118,18 @@ function CategoryForm({
   const [image, setImage] = useState<ImageChoice>({ kind: "keep" });
   // Génération IA en cours : « Enregistrer » attend l'image (sinon elle serait perdue).
   const [generatingImage, setGeneratingImage] = useState(false);
+  useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
+  // Fenêtre fermée (Annuler, enregistrée) : l'aperçu local du fichier choisi est libéré.
+  const latestImage = useRef(image);
+  useEffect(() => {
+    latestImage.current = image;
+  }, [image]);
+  useEffect(
+    () => () => {
+      if (latestImage.current.kind === "file") URL.revokeObjectURL(latestImage.current.preview);
+    },
+    [],
+  );
 
   const successId = state?.ok ? state.submissionId : null;
   useEffect(() => {

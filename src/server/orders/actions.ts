@@ -39,7 +39,13 @@ export async function placeOrder(slug: string, variantId: string | null, _previo
   if (!checked.ok) return fail("Certains champs sont à corriger.", checked.fieldErrors);
 
   const order = await createOrder(slug, checked.data, variantId);
-  if (!order) return fail("Ce produit ne peut plus être commandé en ligne. Contactez-nous sur WhatsApp.");
+  if (!order.ok) {
+    return fail(
+      order.reason === "variant"
+        ? "Cette taille n'est plus disponible ou les tailles ont changé : rechargez la page et choisissez une taille."
+        : "Ce produit ne peut plus être commandé en ligne. Contactez-nous sur WhatsApp.",
+    );
+  }
   console.info(`[commande] Demande n° ${order.number} reçue (${slug}).`);
   redirect(`/commande/merci?n=${order.number}`);
 }

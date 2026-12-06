@@ -116,19 +116,21 @@ export async function createCategory(data: CategoryInput): Promise<ServiceResult
 export async function updateCategory(id: string, data: CategoryInput): Promise<ServiceResult> {
   const invalid = await validate(data, id);
   if (invalid) return invalid;
+  let previous: { imageKey: string | null } | null;
   try {
-    const previous = await prisma.category.findUnique({ where: { id }, select: { imageKey: true } });
+    previous = await prisma.category.findUnique({ where: { id }, select: { imageKey: true } });
     await prisma.category.update({ where: { id }, data });
-    // Image remplacée ou retirée : les anciens fichiers ne servent plus.
-    if (data.imageKey !== undefined && previous?.imageKey && previous.imageKey !== data.imageKey) {
-      await deleteImageFiles(previous.imageKey, "category");
-    }
-    return { ok: true, message: `Catégorie « ${data.name} » modifiée.`, id };
   } catch (error) {
     if (prismaCode(error) === "P2025") return NOT_FOUND;
     if (prismaCode(error) === "P2002") return { ok: false, message: "Ce nom ou cette adresse est déjà utilisé." };
     throw error;
   }
+  // APRÈS l'enregistrement, au mieux : image remplacée ou retirée → anciens fichiers supprimés. Un échec (droits,
+  // disque) est journalisé sans annuler l'enregistrement (sinon l'appelant supprimerait la NOUVELLE image).
+  if (data.imageKey !== undefined && previous?.imageKey && previous.imageKey !== data.imageKey) {
+    await deleteImageFiles(previous.imageKey, "category").catch((error) => console.error("[catégories] ancienne image non supprimée :", error));
+  }
+  return { ok: true, message: `Catégorie « ${data.name} » modifiée.`, id };
 }
 
 export async function setCategoryActive(id: string, isActive: boolean): Promise<ServiceResult> {
@@ -192,9 +194,14 @@ export async function deleteCategory(id: string): Promise<ServiceResult> {
     if (prismaCode(error) === "P2025") return NOT_FOUND;
     throw error;
   }
-  if (category.imageKey) await deleteImageFiles(category.imageKey, "category");
+  if (category.imageKey) {
+    await deleteImageFiles(category.imageKey, "category").catch((error) => console.error("[catégories] image non supprimée :", error));
+  }
   return { ok: true, message: `Catégorie « ${category.name} » supprimée.` };
 }
+
+/** Verrou PostgreSQL (le temps d'une transaction) des créations automatiques de catégories. */
+const CATEGORY_CREATE_LOCK = 72_510_001;
 
 /**
  * Catégorie proposée automatiquement (IA) : réutilise une catégorie équivalente si elle existe
@@ -208,6 +215,9 @@ export async function findOrCreateCategory(
 ): Promise<{ id: string; name: string; created: boolean } | null> {
   const name = cleanCategoryName(rawName);
   if (!name) return null;
+  // Deux produits enregistrés en même temps proposant la même nouvelle catégorie : la 2e transaction attend la
+  // 1re (verrou libéré à sa fin) puis VOIT la catégorie créée → réutilisée, au lieu d'un échec « nom déjà utilisé ».
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(${CATEGORY_CREATE_LOCK})`;
   const all = await tx.category.findMany({ select: { id: true, name: true, slug: true } });
   const similar = findSimilarCategory(name, all);
   if (similar) return { id: similar.id, name: similar.name, created: false };

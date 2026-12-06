@@ -285,6 +285,7 @@ function FilledSlot({
           alt={`${productName} — photo ${position}`}
           fill
           sizes="(min-width: 640px) 240px, 100vw"
+          loading={position === 1 ? "eager" : "lazy"} // photo principale : visible dès l'ouverture de la fiche
           unoptimized // tailles déjà générées en WebP par le serveur (320 / 800 / 1600)
           className="pointer-events-none object-contain"
           style={rotationStyle(rotation)}

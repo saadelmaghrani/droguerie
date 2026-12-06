@@ -26,16 +26,20 @@ export async function getOrderableProduct(slug: string) {
   });
 }
 
+export type CreateOrderResult = { ok: true; number: number } | { ok: false; reason: "unavailable" | "variant" };
+
 /**
- * Enregistre la demande ; null si le produit n'est plus commandable (masqué, option coupée entre-temps…) ou si la
- * taille choisie n'existe plus / est épuisée. Taille : inscrite dans le nom enregistré (« Vis — Taille : 4×40 mm »),
- * prix de la taille.
+ * Enregistre la demande. Refusée si le produit n'est plus commandable (masqué, option coupée entre-temps…) →
+ * « unavailable », ou si la taille choisie n'existe plus / est épuisée, ou si AUCUNE taille n'est choisie alors que
+ * le produit se vend par taille (onglet ouvert avant l'ajout des tailles, requête forgée) → « variant ».
+ * Taille : inscrite dans le nom enregistré (« Vis — Taille : 4×40 mm »), prix de la taille.
  */
-export async function createOrder(slug: string, data: OrderFormValues, variantId: string | null = null): Promise<{ number: number } | null> {
+export async function createOrder(slug: string, data: OrderFormValues, variantId: string | null = null): Promise<CreateOrderResult> {
   const product = await getOrderableProduct(slug);
-  if (!product) return null;
+  if (!product) return { ok: false, reason: "unavailable" };
   const variant = variantId ? product.variants.find((v) => v.id === variantId) : undefined;
-  if (variantId && (!variant || !variant.inStock)) return null;
+  if (variantId && (!variant || !variant.inStock)) return { ok: false, reason: "variant" };
+  if (!variantId && product.variants.length > 0) return { ok: false, reason: "variant" };
   const order = await prisma.order.create({
     data: {
       productId: product.id,
@@ -50,7 +54,7 @@ export async function createOrder(slug: string, data: OrderFormValues, variantId
     },
     select: { number: true },
   });
-  return order;
+  return { ok: true, number: order.number };
 }
 
 export type OrderRow = {

@@ -112,3 +112,14 @@ describe("familles et énumérations (pas de doublon « Vis » / « Visserie »)
     expect(findSimilarCategory("Vis", existing)).toBeNull();
   });
 });
+
+describe("mots soudés ou séparés par un trait d'union", () => {
+  const existing = [{ name: "Électroménager", slug: "electromenager" }];
+  it("« Électro-ménager » / « Electro ménagers » rejoignent « Électroménager »", () => {
+    expect(findSimilarCategory("Électro-ménager", existing)?.name).toBe("Électroménager");
+    expect(findSimilarCategory("Electro ménagers", existing)?.name).toBe("Électroménager");
+  });
+  it("une catégorie différente n'est pas confondue", () => {
+    expect(findSimilarCategory("Électricité", existing)).toBeNull();
+  });
+});

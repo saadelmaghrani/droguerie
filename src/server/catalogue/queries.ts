@@ -128,7 +128,9 @@ export async function getPublicCategories(): Promise<PublicCategory[]> {
   const rows = await prisma.$queryRaw<{ id: string; name: string; slug: string; description: string | null; icon: string | null; product_count: bigint; priced_count: bigint; image_key: string | null; product_cover_key: string | null }[]>`
     SELECT c.id, c.name, c.slug, c.description, c.icon, c.image_key,
       count(p.id) AS product_count,
-      count(p.id) FILTER (WHERE p.show_price AND p.price > 0) AS priced_count,
+      -- Prix affiché : celui du produit, ou celui d'au moins une taille (produit à variantes sans prix commun).
+      count(p.id) FILTER (WHERE p.show_price AND (p.price > 0
+        OR EXISTS (SELECT 1 FROM product_variants v WHERE v.product_id = p.id AND v.price > 0))) AS priced_count,
       -- Calculée seulement si la catégorie n'a pas d'image personnalisée.
       CASE WHEN c.image_key IS NULL THEN (SELECT i.storage_key FROM products p2
          JOIN product_images i ON i.product_id = p2.id AND i.position = 0
@@ -185,7 +187,7 @@ const cardSelect = {
   variantLabel: true,
   category: { select: { name: true, icon: true } },
   images: { where: { position: 0 }, select: { storageKey: true, width: true, height: true } },
-  variants: { select: { price: true } },
+  variants: { select: { price: true, inStock: true } },
 } satisfies Prisma.ProductSelect;
 
 type CardRow = Prisma.ProductGetPayload<{ select: typeof cardSelect }>;
@@ -209,6 +211,7 @@ function cardPriceOf(p: CardRow): { price: number | null; priceFrom: boolean } {
   const { price, from } = cardPrice(
     publicPrice(p.price, p.showPrice),
     p.variants.map((v) => variantPublicPrice(v.price, p)),
+    p.variants.map((v) => v.inStock),
   );
   return { price, priceFrom: from };
 }

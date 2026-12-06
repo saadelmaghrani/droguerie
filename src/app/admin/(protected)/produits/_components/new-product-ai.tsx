@@ -94,7 +94,11 @@ export function NewProductAi({
   useEffect(() => {
     latest.current = photos;
   }, [photos]);
-  useEffect(() => () => latest.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+  useEffect(() => {
+    // Page de nouveau affichée (« Précédent » : la page quittée est cachée, pas détruite) : aperçus recréés.
+    if (latest.current.length) setPhotos((current) => current.map((p) => ({ ...p, url: URL.createObjectURL(p.file) })));
+    return () => latest.current.forEach((p) => URL.revokeObjectURL(p.url));
+  }, []);
 
   const addPhoto = (file: File) =>
     setPhotos((current) => (current.length >= MAX_AI_PHOTOS ? current : [...current, { id: crypto.randomUUID(), file, url: URL.createObjectURL(file) }]));

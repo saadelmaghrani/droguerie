@@ -132,11 +132,17 @@ export function DraftPhotos({
   const hasAiInOrder = order.some((id) => photos.get(id)?.ai);
 
   // Libère les aperçus locaux (blob:) en quittant la page.
-  const latest = useRef(selection.uploads);
+  const latest = useRef(selection);
   useEffect(() => {
-    latest.current = selection.uploads;
-  }, [selection.uploads]);
-  useEffect(() => () => latest.current.forEach((u) => URL.revokeObjectURL(u.previewUrl)), []);
+    latest.current = selection;
+  }, [selection]);
+  useEffect(() => {
+    // Page de nouveau affichée (« Précédent ») ou composant remonté : aperçus recréés depuis les fichiers.
+    const current = latest.current;
+    if (current.uploads.length) onChange({ ...current, uploads: current.uploads.map((u) => ({ ...u, previewUrl: URL.createObjectURL(u.file) })) });
+    return () => latest.current.uploads.forEach((u) => URL.revokeObjectURL(u.previewUrl));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- à l'affichage et au masquage seulement
+  }, []);
 
   const addFile = (file: File) => {
     if (room <= 0) return;

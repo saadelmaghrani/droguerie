@@ -8,7 +8,7 @@
 // déplacés en BROUILLON, ils ne sont envoyés et appliqués qu'avec « Enregistrer » (store-image-draft.ts,
 // hero-images.ts ; transaction côté serveur) ; rien ne change avant.
 
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -184,6 +184,8 @@ export function SettingsForm({
     for (const item of hero) if (item.kind === "new" && !next.includes(item)) URL.revokeObjectURL(item.previewUrl);
     setHeroDraft(next);
   };
+  // Incrémenté quand le brouillon de la bannière est abandonné ou appliqué (Annuler, fermeture, enregistrement).
+  const heroVersion = useRef(0);
   const heroSavedKey = heroImageKeys.join("|");
   const heroDirty = heroDraftDirty(hero, heroImageKeys);
   const heroProps = () => ({
@@ -191,13 +193,21 @@ export function SettingsForm({
     dirty: heroDirty,
     onAdd: async (picked: File) => {
       if (hero.length >= HERO_IMAGES_MAX) return;
+      const draftVersion = heroVersion.current;
       // Réduite à 2400 px (plus grande taille affichée) : 3 images tiennent dans un seul enregistrement.
       const file = await shrinkImage(picked, 2400);
-      setHero([...hero, { id: crypto.randomUUID(), kind: "new", file, previewUrl: URL.createObjectURL(file) }]);
+      // Pendant la réduction : fenêtre fermée / « Annuler » / enregistrée → image ignorée (le brouillon a été abandonné).
+      if (draftVersion !== heroVersion.current) return;
+      const item: HeroDraftItem = { id: crypto.randomUUID(), kind: "new", file, previewUrl: URL.createObjectURL(file) };
+      // Mise à jour FONCTIONNELLE : deux images choisies coup sur coup sont toutes deux gardées (limite comprise).
+      setHeroDraft((current) => (current.length >= HERO_IMAGES_MAX ? current : [...current, item]));
     },
     onRemove: (index: number) => setHero(hero.filter((_, i) => i !== index)),
     onMove: (index: number, step: -1 | 1) => setHero(moveHeroItem(hero, index, step)),
-    onRestore: () => setHero(heroItemsFromKeys(heroImageKeys)),
+    onRestore: () => {
+      heroVersion.current++;
+      setHero(heroItemsFromKeys(heroImageKeys));
+    },
     disabled: pending,
     error: errorOf("hero"),
   });
@@ -224,9 +234,9 @@ export function SettingsForm({
     setHandledSubmission(submissionId);
     if (state?.ok) {
       setOpen(null);
-      // Appliqués : les images enregistrées sont désormais celles-ci.
-      setLogoDraft(KEEP_IMAGE);
-      setHeroDraft(heroItemsFromKeys(heroImageKeys));
+      // Appliqués : les images enregistrées sont désormais celles-ci (aperçus locaux libérés).
+      setLogo(KEEP_IMAGE);
+      setHero(heroItemsFromKeys(heroImageKeys));
     }
   }
   useEffect(() => {
@@ -238,7 +248,9 @@ export function SettingsForm({
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
   const dirty = JSON.stringify(values) !== initialKey || isImageDraftDirty(logo) || heroDirty;
-  const failure = state && !state.ok ? state : null;
+  // Erreur d'un enregistrement ABANDONNÉ (« Annuler », fermeture) : plus affichée à la réouverture.
+  const [dismissedSubmission, setDismissedSubmission] = useState<number | undefined>(undefined);
+  const failure = state && !state.ok && state.submissionId !== dismissedSubmission ? state : null;
   const errorOf = (field: keyof Values | "logo" | "hero") => failure?.fieldErrors[field];
   const inputProps = (field: TextField) => ({
     id: `s-${field}`,
@@ -326,12 +338,16 @@ export function SettingsForm({
       toast.error(`Images trop lourdes pour un seul enregistrement (${(bytes / 1024 / 1024).toFixed(1)} Mo, maximum ${MAX_REQUEST_FILES_BYTES / 1024 / 1024} Mo). Enregistrez-les en deux fois.`);
       return;
     }
+    heroVersion.current++; // une image encore en cours de réduction ne fait pas partie de cet envoi
     sendForm(event);
   };
   const changeOpen = (id: SectionId) => (next: boolean) => {
     if (next) setOpen(id);
-    else {
+    // Pendant l'enregistrement : Échap / × ignorés (l'enregistrement ne peut plus être annulé).
+    else if (!pending) {
       setOpen(null);
+      setDismissedSubmission(state?.submissionId);
+      heroVersion.current++;
       setValues(initial); // fermeture / Annuler : modifications abandonnées (images comprises)
       setLogo(KEEP_IMAGE);
       setHero(heroItemsFromKeys(heroImageKeys));

@@ -12,6 +12,18 @@ import { localStorage } from "@/server/media/storage";
 export const MAX_PRODUCT_IMAGES = 3;
 export type ImageServiceResult = { ok: true; message: string } | { ok: false; message: string };
 
+/** Photo modifiée ou supprimée entre la lecture et l'écriture (autre onglet, double clic). */
+const CHANGED: ImageServiceResult = { ok: false, message: "La photo a été modifiée entre-temps. Rechargez la page." };
+
+/** Fichiers devenus inutiles, APRÈS l'enregistrement : au mieux (un échec est journalisé, jamais renvoyé). */
+async function deleteFilesQuietly(keys: (string | null)[]): Promise<void> {
+  await Promise.all(
+    keys
+      .filter((k): k is string => Boolean(k))
+      .map((k) => deleteImageFiles(k, "product").catch((error) => console.error("[photos] ancien fichier non supprimé :", error))),
+  );
+}
+
 /** Photo à enregistrer : fichiers traités + origine (studio automatique ou photo telle quelle). */
 export type NewProductImage = ProcessedImage & { source?: "ORIGINAL" | "AI_STUDIO"; originalStorageKey?: string | null };
 
@@ -77,11 +89,17 @@ export async function replaceProductImage(imageId: string, image: NewProductImag
     await deleteNewImageFiles(image);
     return NOT_FOUND;
   }
-  await prisma.productImage.update({ where: { id: imageId }, data: imageData(image) });
+  // Mise à jour seulement si la photo n'a pas changé entre-temps (autre onglet : remplacement, suppression, rotation).
+  const { count } = await prisma.productImage.updateMany({
+    where: { id: imageId, storageKey: current.storageKey, originalStorageKey: current.originalStorageKey },
+    data: imageData(image),
+  });
+  if (count !== 1) {
+    await deleteNewImageFiles(image);
+    return CHANGED;
+  }
   // Photo fond studio remplacée : sa version originale conservée n'a plus d'usage non plus.
-  await Promise.all(
-    [current.storageKey, current.originalStorageKey].filter((k): k is string => Boolean(k)).map((k) => deleteImageFiles(k, "product")),
-  );
+  await deleteFilesQuietly([current.storageKey, current.originalStorageKey]);
   return { ok: true, message: "Photo remplacée." };
 }
 
@@ -89,8 +107,10 @@ export async function replaceProductImage(imageId: string, image: NewProductImag
 export async function deleteProductImage(imageId: string): Promise<ImageServiceResult> {
   const image = await prisma.productImage.findUnique({ where: { id: imageId } });
   if (!image) return NOT_FOUND;
-  await prisma.$transaction(async (tx) => {
-    await tx.productImage.delete({ where: { id: imageId } });
+  const deleted = await prisma.$transaction(async (tx) => {
+    // Supprimée seulement si elle n'a pas changé entre-temps ; déjà supprimée (double clic, autre onglet) : rien.
+    const { count } = await tx.productImage.deleteMany({ where: { id: imageId, storageKey: image.storageKey } });
+    if (count !== 1) return false;
     // Décalage dans l'ordre croissant : chaque emplacement cible vient d'être libéré.
     const after = await tx.productImage.findMany({
       where: { productId: image.productId, position: { gt: image.position } },
@@ -99,10 +119,10 @@ export async function deleteProductImage(imageId: string): Promise<ImageServiceR
     for (const next of after) {
       await tx.productImage.update({ where: { id: next.id }, data: { position: next.position - 1 } });
     }
+    return true;
   });
-  await Promise.all(
-    [image.storageKey, image.originalStorageKey].filter((k): k is string => Boolean(k)).map((k) => deleteImageFiles(k, "product")),
-  );
+  if (!deleted) return CHANGED;
+  await deleteFilesQuietly([image.storageKey, image.originalStorageKey]);
   return {
     ok: true,
     message: image.position === 0 ? "Photo supprimée. La suivante devient la photo principale." : "Photo supprimée.",
@@ -176,18 +196,21 @@ export async function restoreOriginalImage(imageId: string): Promise<ImageServic
   if (!image.originalStorageKey) return { ok: true, message: "C'est déjà la photo d'origine." };
   // Dimensions (pour le ratio d'affichage) relues sur le fichier conservé.
   const original = await localStorage.read(`${image.originalStorageKey}-orig.webp`);
-  const meta = original ? await sharp(original).metadata() : null;
-  await prisma.productImage.update({
-    where: { id: imageId },
+  // Fichiers de la photo d'origine introuvables : on garde la photo actuelle (sinon photo cassée sur le site).
+  if (!original) return { ok: false, message: "La photo d'origine n'est plus disponible : la photo actuelle est conservée." };
+  const meta = await sharp(original).metadata();
+  const { count } = await prisma.productImage.updateMany({
+    where: { id: imageId, storageKey: image.storageKey, originalStorageKey: image.originalStorageKey },
     data: {
       storageKey: image.originalStorageKey,
       originalStorageKey: null,
       source: "ORIGINAL",
-      width: meta?.width ?? image.width,
-      height: meta?.height ?? image.height,
+      width: meta.width ?? image.width,
+      height: meta.height ?? image.height,
     },
   });
-  await deleteImageFiles(image.storageKey, "product");
+  if (count !== 1) return CHANGED;
+  await deleteFilesQuietly([image.storageKey]);
   return { ok: true, message: "Photo d'origine rétablie." };
 }
 

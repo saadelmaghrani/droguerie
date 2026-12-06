@@ -66,7 +66,8 @@ function familyKeys(name: string): string[] {
 
 /**
  * Catégorie existante équivalente au nom proposé, sinon null. Équivalente =
- * - même clé (accents, pluriel, mots génériques, variantes : « Vis » = « Visserie ») ou même adresse ;
+ * - même clé (accents, pluriel, mots génériques, variantes : « Vis » = « Visserie »), même adresse, ou mêmes mots
+ *   soudés (« Électro-ménager » = « Électroménager ») ;
  * - ou l'une des deux ÉNUMÈRE l'autre : « Colles » ↔ « Colles et adhésifs », « Vis » ↔ « Vis et chevilles ».
  * Une catégorie plus précise n'est PAS un doublon : « Outillage à main » ≠ « Outillage », « Peinture » ≠ « Accessoires de peinture ».
  */
@@ -74,7 +75,11 @@ export function findSimilarCategory<T extends { name: string; slug: string }>(na
   const key = categoryKey(name);
   const slug = slugify(name);
   if (!key && !slug) return null;
-  const exact = categories.find((c) => (key && categoryKey(c.name) === key) || (slug && c.slug === slug));
+  // Mots soudés ou séparés par un trait d'union / une espace : « Électro-ménager » = « Électroménager ».
+  const compact = key.replace(/ /g, "");
+  const exact = categories.find(
+    (c) => (key && categoryKey(c.name) === key) || (slug && c.slug === slug) || (compact && categoryKey(c.name).replace(/ /g, "") === compact),
+  );
   if (exact) return exact;
   const proposedFamilies = familyKeys(name);
   return (

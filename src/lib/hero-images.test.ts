@@ -87,6 +87,12 @@ describe("rendu de la bannière", () => {
   it("plus de 3 clés reçues : 3 affichées au plus", () => {
     expect(heroSlides(["a", "b", "c", "d"])).toHaveLength(3);
   });
+  it("« réduire les animations » : les images 2 et 3 ne sont pas téléchargées (pixel vide à la place)", () => {
+    const html = render(["settings/hero/a", "settings/hero/b", "settings/hero/c"]);
+    expect(html.match(/<source media="\(prefers-reduced-motion: reduce\)" srcSet="data:image\/gif;base64,/g)).toHaveLength(2);
+    expect(html.indexOf("<picture>")).toBeGreaterThan(html.indexOf("settings/hero/a-1600")); // la 1re reste une image simple
+  });
+
   it("chaque animation utilisée existe dans globals.css, et « réduire les animations » la coupe", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
     const names = [2, 3].flatMap((n) => heroSlides(Array.from({ length: n }, (_, i) => `k${i}`)).flatMap((s) => (s.animation ? [s.animation.split(" ")[0]] : [])));

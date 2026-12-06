@@ -30,8 +30,10 @@ export function WhatsappFormDialog({
   onOpenChange: (open: boolean) => void;
   onSaved: (message: string) => void;
 }) {
+  // Pendant l'enregistrement : Échap / × / clic à côté ignorés (l'enregistrement ne peut plus être annulé).
+  const [saving, setSaving] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next || !saving) && onOpenChange(next)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{number ? "Modifier le numéro" : "Ajouter un numéro"}</DialogTitle>
@@ -40,7 +42,18 @@ export function WhatsappFormDialog({
           </DialogDescription>
         </DialogHeader>
         {/* key : formulaire neuf à chaque ouverture (pas de reste de la saisie précédente). */}
-        {open && <WhatsappForm key={number?.id ?? "new"} number={number} onSaved={onSaved} onCancel={() => onOpenChange(false)} />}
+        {open && (
+          <WhatsappForm
+            key={number?.id ?? "new"}
+            number={number}
+            onSaved={(message) => {
+              setSaving(false);
+              onSaved(message);
+            }}
+            onPendingChange={setSaving}
+            onCancel={() => onOpenChange(false)}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -49,13 +62,16 @@ export function WhatsappFormDialog({
 function WhatsappForm({
   number,
   onSaved,
+  onPendingChange,
   onCancel,
 }: {
   number: EditableNumber | null;
   onSaved: (message: string) => void;
+  onPendingChange: (pending: boolean) => void;
   onCancel: () => void;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(saveWhatsappNumber, undefined);
+  useEffect(() => onPendingChange(pending), [pending, onPendingChange]);
   const [label, setLabel] = useState(number?.label ?? "");
   const [phone, setPhone] = useState(number ? formatPhone(number.phone) : "");
   const [phoneTouched, setPhoneTouched] = useState(false);

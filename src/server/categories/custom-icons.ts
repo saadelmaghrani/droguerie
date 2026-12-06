@@ -14,6 +14,7 @@ import sharp from "sharp";
 import { prisma } from "@/lib/prisma";
 import { CATEGORY_ICONS, customIconPath, isCustomIconKey, type CustomIconKey } from "@/lib/category-icons";
 import { cleanIconLabel, sanitizeSvgIcon, SVG_ICON_MAX_BYTES } from "@/lib/svg-icon";
+import { storageErrorMessage } from "@/server/media/images";
 import { localStorage } from "@/server/media/storage";
 
 /** Nombre maximum de pictogrammes ajoutés (la grille reste lisible). */
@@ -73,7 +74,13 @@ export async function createCustomIcon(file: File, rawLabel: unknown): Promise<C
 
   const key = `custom-${randomBytes(16).toString("hex")}` as CustomIconKey;
   const path = customIconPath(key);
-  await localStorage.write(path, Buffer.from(clean.svg, "utf8"));
+  try {
+    await localStorage.write(path, Buffer.from(clean.svg, "utf8"));
+  } catch (error) {
+    // Dossier non accessible en écriture, disque plein… : message clair au lieu d'une erreur 500.
+    console.error("[pictogrammes] enregistrement impossible :", error);
+    return { ok: false, message: storageErrorMessage(error) ?? "Enregistrement du pictogramme impossible. Réessayez." };
+  }
   try {
     const row = await prisma.customIcon.create({ data: { key, label: label.label }, select: { id: true } });
     return { ok: true, icon: { id: row.id, key, label: label.label, usageCount: 0 }, message: `Pictogramme « ${label.label} » ajouté.` };
