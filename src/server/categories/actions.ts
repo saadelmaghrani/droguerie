@@ -7,6 +7,7 @@ import { z } from "zod";
 import { CATEGORY_ICON_KEYS, isCustomIconKey } from "@/lib/category-icons";
 import { isValidSlug, SLUG_MAX_LENGTH } from "@/lib/slug";
 import { requireAdmin } from "@/server/auth/dal";
+import { isAiFeatureEnabled } from "@/server/ai/client";
 import { deleteImageFiles, processImage, readUploadedFile } from "@/server/media/images";
 import {
   createCategory,
@@ -18,6 +19,17 @@ import {
   type ServiceResult,
 } from "./service";
 import { createCustomIcon, customIconExists, deleteCustomIcon, type CustomIconResult } from "./custom-icons";
+import { categoryAiMessage } from "@/server/ai/category-image-prompt";
+import { AiError } from "@/server/ai/errors";
+import { scheduleCategoryImage } from "./auto-image";
+import {
+  acceptCategoryImage,
+  AiPausedError,
+  discardCategoryImage,
+  generateCategoryImage,
+  pendingCategoryImageKey,
+  purgeStaleCategoryImages,
+} from "./image-ai";
 
 export type CategoryFormValues = {
   name: string;
@@ -60,17 +72,28 @@ const formSchema = z.object({
 /**
  * Image demandée par le formulaire (champ caché imageAction) :
  *   keep → ne rien changer (undefined)   remove → retirer (null)   file → fichier envoyé (imageFile)
- * Retourne la clé de la nouvelle image déjà enregistrée sur le disque.
+ *   generated → image proposée par l'IA (imageGenerationId, revérifié : jamais une clé de fichier du navigateur)
+ * Retourne la clé de la nouvelle image (déjà enregistrée sur le disque) ; `uploaded` : fichier créé par CETTE requête
+ * (à supprimer si l'enregistrement échoue — une image générée, elle, reste proposée pour un nouvel essai).
  */
-async function readCategoryImage(formData: FormData): Promise<{ ok: true; imageKey: string | null | undefined } | { ok: false; error: string }> {
+async function readCategoryImage(
+  formData: FormData,
+): Promise<{ ok: true; imageKey: string | null | undefined; uploaded: boolean; generationId?: string } | { ok: false; error: string }> {
   const action = formData.get("imageAction");
-  if (action === "remove") return { ok: true, imageKey: null };
-  if (action !== "file") return { ok: true, imageKey: undefined };
+  if (action === "remove") return { ok: true, imageKey: null, uploaded: false };
+  if (action === "generated") {
+    const generationId = z.uuid().safeParse(formData.get("imageGenerationId"));
+    const key = generationId.success ? await pendingCategoryImageKey(generationId.data) : null;
+    return key
+      ? { ok: true, imageKey: key, uploaded: false, generationId: generationId.data }
+      : { ok: false, error: "L'image proposée par l'IA n'est plus disponible (plus de 24 h ou déjà utilisée) : générez-en une nouvelle." };
+  }
+  if (action !== "file") return { ok: true, imageKey: undefined, uploaded: false };
 
   const upload = readUploadedFile(formData.get("imageFile"));
   if (!upload.ok) return { ok: false, error: upload.error };
   const processed = await processImage(upload.file, "category");
-  return processed.ok ? { ok: true, imageKey: processed.image.key } : { ok: false, error: processed.error };
+  return processed.ok ? { ok: true, imageKey: processed.image.key, uploaded: true } : { ok: false, error: processed.error };
 }
 
 export async function saveCategory(_previous: CategoryFormState, formData: FormData): Promise<CategoryFormState> {
@@ -123,14 +146,14 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
     imageKey: image.imageKey,
   };
   const result = await (id ? updateCategory(id, data) : createCategory(data)).catch(async (error: unknown) => {
-    if (image.imageKey) await deleteImageFiles(image.imageKey, "category");
+    if (image.uploaded && image.imageKey) await deleteImageFiles(image.imageKey, "category");
     throw error;
   });
 
   if (!result.ok) {
     // Nouvelle image déjà écrite mais non enregistrée (ex. nom en double) : fichiers supprimés.
     // Le formulaire garde le choix de l'admin : elle sera renvoyée au prochain essai.
-    if (image.imageKey) await deleteImageFiles(image.imageKey, "category");
+    if (image.uploaded && image.imageKey) await deleteImageFiles(image.imageKey, "category");
     return {
       ok: false,
       message: result.message,
@@ -138,9 +161,57 @@ export async function saveCategory(_previous: CategoryFormState, formData: FormD
       values,
     };
   }
+  if (image.generationId && result.id) await acceptCategoryImage(image.generationId, result.id);
+  // Nouvelle catégorie SANS image choisie : image générée automatiquement par l'IA, après la réponse.
+  let message = result.message;
+  if (!id && result.id && image.imageKey === undefined && (await isAiFeatureEnabled())) {
+    scheduleCategoryImage(result.id);
+    message += " Son image est en cours de génération par l'IA (environ une minute).";
+  }
   refresh();
   invalidateCatalogue();
-  return { ok: true, message: result.message, submissionId: Date.now() };
+  return { ok: true, message, submissionId: Date.now() };
+}
+
+export type GenerateCategoryImageResult = { ok: true; generationId: string; previewUrl: string } | { ok: false; message: string };
+
+/**
+ * « Générer avec l'IA » (formulaire de catégorie) : PROPOSE une image (rien n'est appliqué avant « Enregistrer »).
+ * Catégorie existante : ses produits servent d'exemples (noms + photos). Nouvelle catégorie : nom et description.
+ */
+export async function generateCategoryImageAction(input: { categoryId: string; name: string; description: string }): Promise<GenerateCategoryImageResult> {
+  const admin = await requireAdmin();
+  const parsed = z
+    .object({
+      categoryId: z.union([z.uuid(), z.literal("")]),
+      name: z.string().trim().min(2, "Saisissez d'abord le nom de la catégorie.").max(60),
+      description: z.string().trim().max(500),
+    })
+    .safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Requête invalide." };
+  await purgeStaleCategoryImages().catch(() => 0);
+  try {
+    const image = await generateCategoryImage({
+      categoryId: parsed.data.categoryId || null,
+      name: parsed.data.name,
+      description: parsed.data.description || null,
+      adminUserId: admin.id,
+      status: "PENDING",
+    });
+    return { ok: true, generationId: image.generationId, previewUrl: image.previewUrl };
+  } catch (error) {
+    if (error instanceof AiPausedError) return { ok: false, message: error.message };
+    if (error instanceof AiError) return { ok: false, message: categoryAiMessage(error.message) };
+    console.error("[catégories] génération d'image impossible :", error);
+    return { ok: false, message: "La génération de l'image a échoué. Réessayez, ou choisissez une image manuellement." };
+  }
+}
+
+/** Proposition de l'IA écartée dans le formulaire (nouvelle génération, autre image, retrait) : fichiers supprimés. */
+export async function discardCategoryImageAction(generationId: string): Promise<void> {
+  await requireAdmin();
+  const parsed = z.uuid().safeParse(generationId);
+  if (parsed.success) await discardCategoryImage(parsed.data);
 }
 
 async function runRowAction(id: unknown, operation: (id: string) => Promise<ServiceResult>): Promise<ServiceResult> {

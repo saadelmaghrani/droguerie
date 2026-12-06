@@ -76,11 +76,14 @@ export function CategoriesManager({
   categories,
   whatsappOptions,
   customIcons,
+  aiAvailable,
 }: {
   categories: CategoryRow[];
   whatsappOptions: WhatsappOption[];
   /** Pictogrammes ajoutés par l'admin (grille « Pictogramme »). */
   customIcons: CustomIconRow[];
+  /** Bouton « Générer avec l'IA » de l'image (assistant activé + clé configurée). */
+  aiAvailable: boolean;
 }) {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<CategoryRow | null>(null);
@@ -259,6 +262,7 @@ export function CategoriesManager({
         category={editing}
         whatsappOptions={whatsappOptions}
         customIcons={customIcons}
+        aiAvailable={aiAvailable}
         onOpenChange={setFormOpen}
         onSaved={(message) => {
           setFormOpen(false);

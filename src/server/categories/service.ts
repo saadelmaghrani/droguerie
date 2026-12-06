@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { deleteImageFiles } from "@/server/media/images";
 
 export type CategoryField = "name" | "slug" | "description" | "whatsappNumberId" | "image" | "icon";
-export type ServiceResult = { ok: true; message: string } | { ok: false; message: string; field?: CategoryField };
+export type ServiceResult = { ok: true; message: string; /** Catégorie créée ou modifiée. */ id?: string } | { ok: false; message: string; field?: CategoryField };
 
 export type CategoryRow = {
   id: string;
@@ -100,12 +100,12 @@ export async function createCategory(data: CategoryInput): Promise<ServiceResult
   const invalid = await validate(data);
   if (invalid) return invalid;
   try {
-    await prisma.$transaction(async (tx) => {
+    const created = await prisma.$transaction(async (tx) => {
       // Nouvelle catégorie : placée en fin de liste.
       const last = await tx.category.aggregate({ _max: { sortOrder: true } });
-      await tx.category.create({ data: { ...data, sortOrder: (last._max.sortOrder ?? -1) + 1 } });
+      return tx.category.create({ data: { ...data, sortOrder: (last._max.sortOrder ?? -1) + 1 }, select: { id: true } });
     });
-    return { ok: true, message: `Catégorie « ${data.name} » créée.` };
+    return { ok: true, message: `Catégorie « ${data.name} » créée.`, id: created.id };
   } catch (error) {
     // Course rare : un doublon créé entre la vérification et l'insertion.
     if (prismaCode(error) === "P2002") return { ok: false, message: "Ce nom ou cette adresse est déjà utilisé." };
@@ -123,7 +123,7 @@ export async function updateCategory(id: string, data: CategoryInput): Promise<S
     if (data.imageKey !== undefined && previous?.imageKey && previous.imageKey !== data.imageKey) {
       await deleteImageFiles(previous.imageKey, "category");
     }
-    return { ok: true, message: `Catégorie « ${data.name} » modifiée.` };
+    return { ok: true, message: `Catégorie « ${data.name} » modifiée.`, id };
   } catch (error) {
     if (prismaCode(error) === "P2025") return NOT_FOUND;
     if (prismaCode(error) === "P2002") return { ok: false, message: "Ce nom ou cette adresse est déjà utilisé." };

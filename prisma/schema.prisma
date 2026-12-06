@@ -49,6 +49,7 @@ enum AiGenerationType {
   IMAGE_ENHANCE // amélioration de la qualité
   IMAGE_STUDIO // détourage + fond studio
   IMAGE_SCENE // photo supplémentaire générée (mise en scène)
+  IMAGE_CATEGORY // image de couverture d'une catégorie (docs/categories.md)
 
   @@map("ai_generation_type")
 }
@@ -215,6 +216,7 @@ model Category {
 
   products        Product[]
   analyticsEvents AnalyticsEvent[]
+  aiGenerations   AiGeneration[] // images de catégorie générées par l'IA
 
   @@index([isActive, sortOrder])
   @@map("categories")
@@ -332,6 +334,9 @@ model AiGeneration {
   productId        String?            @map("product_id") @db.Uuid
   draftId          String?            @map("draft_id") @db.Uuid // brouillon de nouveau produit
   product          Product?           @relation(fields: [productId], references: [id], onDelete: SetNull)
+  // Image de catégorie (IMAGE_CATEGORY) : null tant que l'admin n'a pas enregistré la catégorie.
+  categoryId       String?            @map("category_id") @db.Uuid
+  category         Category?          @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   adminUserId      String?            @map("admin_user_id") @db.Uuid
   adminUser        AdminUser?         @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
   inputImageKey    String?            @map("input_image_key") // photo envoyée à l'IA (null : texte seul)
@@ -350,6 +355,7 @@ model AiGeneration {
   @@index([createdAt]) // somme des coûts du mois / du jour
   @@index([draftId])
   @@index([productId])
+  @@index([categoryId])
   @@map("ai_generations")
 }
 

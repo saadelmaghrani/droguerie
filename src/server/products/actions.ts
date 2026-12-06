@@ -12,6 +12,7 @@ import { applyPendingRotations } from "./images-service";
 import { isValidSlug, SLUG_MAX_LENGTH, slugify } from "@/lib/slug";
 import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
+import { scheduleCategoryImage } from "@/server/categories/auto-image";
 import {
   createProduct,
   deleteProduct,
@@ -153,6 +154,8 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
       submissionId,
     };
   }
+  // Catégorie créée automatiquement avec ce produit : son image est générée par l'IA après la réponse.
+  if (result.createdCategoryId) scheduleCategoryImage(result.createdCategoryId);
   refresh();
   invalidateCatalogue();
   return {

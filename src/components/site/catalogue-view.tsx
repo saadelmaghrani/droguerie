@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, SearchX } from "lucide-react";
 import { searchCatalogue, type PublicCategory } from "@/server/catalogue/queries";
 import { CategoryChips } from "./category-chips";
+import { CategoryCover } from "./category-tiles";
 import { ProductGrid } from "./product-card";
 import { SearchBox } from "./search-box";
 
@@ -31,14 +32,25 @@ export async function CatalogueView({
 
   return (
     <div className="mx-auto grid max-w-6xl gap-5 px-4 py-6 sm:py-8">
-      <div className="grid gap-1">
-        {category && (
-          <nav aria-label="Fil d'Ariane" className="text-sm text-slate-500">
-            <Link href="/" className="hover:underline">Accueil</Link> › <Link href="/produits" className="hover:underline">Catalogue</Link>
-          </nav>
+      {/* Page catégorie avec sa propre image : en-tête illustré (image au-dessus sur mobile, à droite sinon). */}
+      <div className={category?.coverIsCustom ? "grid items-center gap-4 sm:grid-cols-[1fr_auto] sm:gap-6" : undefined} data-category-header>
+        <div className="grid gap-1">
+          {category && (
+            <nav aria-label="Fil d'Ariane" className="text-sm text-slate-500">
+              <Link href="/" className="hover:underline">Accueil</Link> › <Link href="/produits" className="hover:underline">Catalogue</Link>
+            </nav>
+          )}
+          <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
+          {category?.description && <p className="max-w-2xl text-slate-600">{category.description}</p>}
+        </div>
+        {category?.coverIsCustom && (
+          <CategoryCover
+            category={category}
+            sizes="(min-width: 640px) 288px, 100vw"
+            eager
+            className="-order-1 aspect-[16/7] w-full rounded-2xl ring-1 ring-slate-200 sm:order-none sm:aspect-[4/3] sm:w-72"
+          />
         )}
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-        {category?.description && <p className="max-w-2xl text-slate-600">{category.description}</p>}
       </div>
 
       <div className="grid gap-3">

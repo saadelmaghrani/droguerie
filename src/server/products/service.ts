@@ -15,7 +15,7 @@ export const PRODUCTS_PAGE_SIZE = 20;
 
 export type ProductField = "name" | "slug" | "description" | "reference" | "brand" | "categoryId" | "status" | "price" | "variants";
 export type ServiceResult =
-  | { ok: true; message: string; id?: string; pendingPublish?: boolean; /** Catégorie créée automatiquement pour ce produit. */ createdCategory?: string }
+  | { ok: true; message: string; id?: string; pendingPublish?: boolean; /** Catégorie créée automatiquement pour ce produit. */ createdCategory?: string; createdCategoryId?: string }
   | { ok: false; message: string; field?: ProductField };
 
 export type ProductListRow = {
@@ -285,6 +285,7 @@ export async function createProduct(data: ProductInput, newCategory?: string): P
       id: product.id,
       pendingPublish,
       createdCategory: category?.created ? category.name : undefined,
+      createdCategoryId: category?.created ? category.id : undefined,
     };
   } catch (error) {
     const duplicate = uniqueViolation(error);

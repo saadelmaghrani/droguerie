@@ -36,6 +36,7 @@ export function CategoryFormDialog({
   category,
   whatsappOptions,
   customIcons,
+  aiAvailable,
   onOpenChange,
   onSaved,
 }: {
@@ -43,6 +44,8 @@ export function CategoryFormDialog({
   category: CategoryRow | null;
   whatsappOptions: WhatsappOption[];
   customIcons: CustomIconRow[];
+  /** « Générer avec l'IA » proposé (assistant activé + clé configurée). */
+  aiAvailable: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (message: string) => void;
 }) {
@@ -59,6 +62,7 @@ export function CategoryFormDialog({
             category={category}
             whatsappOptions={whatsappOptions}
             customIcons={customIcons}
+            aiAvailable={aiAvailable}
             onSaved={onSaved}
             onCancel={() => onOpenChange(false)}
           />
@@ -82,12 +86,14 @@ function CategoryForm({
   category,
   whatsappOptions,
   customIcons,
+  aiAvailable,
   onSaved,
   onCancel,
 }: {
   category: CategoryRow | null;
   whatsappOptions: WhatsappOption[];
   customIcons: CustomIconRow[];
+  aiAvailable: boolean;
   onSaved: (message: string) => void;
   onCancel: () => void;
 }) {
@@ -102,6 +108,8 @@ function CategoryForm({
   // "" = pictogramme suggéré automatiquement d'après le nom.
   const [icon, setIcon] = useState<string>(category?.icon ?? "");
   const [image, setImage] = useState<ImageChoice>({ kind: "keep" });
+  // Génération IA en cours : « Enregistrer » attend l'image (sinon elle serait perdue).
+  const [generatingImage, setGeneratingImage] = useState(false);
 
   const successId = state?.ok ? state.submissionId : null;
   useEffect(() => {
@@ -212,7 +220,16 @@ function CategoryForm({
         <FieldError id="cat-description-error" message={descriptionError} />
       </div>
 
-      <CategoryImageField currentKey={category?.imageKey ?? null} choice={image} onChange={setImage} error={imageError} disabled={pending} />
+      <CategoryImageField
+        currentKey={category?.imageKey ?? null}
+        choice={image}
+        onChange={setImage}
+        error={imageError}
+        disabled={pending}
+        ai={{ available: aiAvailable }}
+        generationInput={() => ({ categoryId: category?.id ?? "", name, description })}
+        onGeneratingChange={setGeneratingImage}
+      />
 
       <IconPicker value={icon} onChange={setIcon} name={name} disabled={pending} customIcons={customIcons} error={iconError} />
 
@@ -275,7 +292,7 @@ function CategoryForm({
         <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
           Annuler
         </Button>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || generatingImage}>
           {pending && <Loader2 className="size-4 animate-spin" aria-hidden />}
           {category ? "Enregistrer" : "Créer la catégorie"}
         </Button>

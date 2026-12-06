@@ -18,7 +18,8 @@
     "db:seed": "prisma db seed",
     "admin:reset-password": "tsx --tsconfig scripts/tsconfig.json scripts/reset-admin-password.ts",
     "ai:model": "node scripts/download-ai-model.mjs",
-    "import:demo": "tsx --tsconfig scripts/tsconfig.json scripts/import-demo-products.ts"
+    "import:demo": "tsx --tsconfig scripts/tsconfig.json scripts/import-demo-products.ts",
+    "categories:images": "tsx --env-file-if-exists=.env --tsconfig scripts/tsconfig.json scripts/generate-category-images.ts"
   },
   "overrides": {
     "effect": "3.22.5",

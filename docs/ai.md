@@ -4,8 +4,9 @@
 valeur de départ : `AI_ENABLED` du `.env`) ; sinon le bouton
 n'apparaît pas et le reste du site fonctionne normalement (Paramètres › IA indique « IA en pause »).
 
-L'IA n'est proposée **qu'à l'ajout d'un produit** (`/admin/produits/nouveau`), via un seul bouton
-**« Générer avec l'IA »**. La fiche de modification n'a aucun assistant IA (seul le bouton
+L'IA est proposée **à l'ajout d'un produit** (`/admin/produits/nouveau`), via un seul bouton
+**« Générer avec l'IA »**, et pour l'**image des catégories** (bouton dans la fenêtre de la catégorie, génération
+automatique des nouvelles catégories, `npm run categories:images` : voir `docs/categories.md` › « Image de la catégorie »). La fiche de modification n'a aucun assistant IA (seul le bouton
 « Revenir à la photo d'origine » reste, pour annuler un fond blanc).
 
 ## Parcours (option B « hybride économique »)
@@ -69,7 +70,8 @@ faces jamais photographiées. Les montages et images IA gardent la face visible 
 
 - `product_drafts` : la photo envoyée, en attente. `consumed_at` renseigné à la création du produit.
   Brouillon abandonné (page quittée, « Recommencer ») : fichiers supprimés ; automatiquement après 24 h.
-- `ai_generations` : une ligne par partie (`IMAGE_STUDIO` : fond blanc, `IMAGE_SCENE` : mises en scène IA, `TEXT`), liée au brouillon
+- `ai_generations` : une ligne par partie (`IMAGE_STUDIO` : fond blanc, `IMAGE_SCENE` : mises en scène IA, `TEXT`,
+  `IMAGE_CATEGORY` : image de catégorie, liée par `category_id`), liée au brouillon
   (`draft_id`) puis au produit. Statut PENDING → ACCEPTED / REJECTED, ou FAILED avec la cause.
   Jetons et coût estimé conservés.
 - `product_images.source` : `AI_STUDIO` (fond blanc ou montage : produit d'origine), `AI_GENERATED` (mise en scène IA, badge « Générée par l'IA »).
