@@ -1,13 +1,12 @@
 // En-tête du site public (mobile d'abord) :
-//   mobile  : ☰  Logo (ou nom)  ............. 🔍 (👤) Catalogue
-//   ordinateur : Logo (ou nom)  ............. 🔍 (👤) Accès client   Catalogue
+//   mobile  : ☰  Logo (ou nom)  ............. 🔍  Catalogue
+//   ordinateur : Logo (ou nom)  ............. 🔍  Catalogue
 // 🔍 : recherche repliée par défaut, ouverte au clic (header-search.tsx) — dans la barre sur ordinateur,
 // sous la barre sur mobile.
-// « Accès client » : WhatsApp du magasin (src/lib/client-access.ts) ; masqué sans numéro dans les Paramètres.
+// « Accès client » (WhatsApp du magasin, src/lib/client-access.ts) : plus dans la barre, seulement dans le menu ☰ mobile.
 import Link from "next/link";
 import { clientAccessLink } from "@/lib/client-access";
 import { mediaUrl } from "@/lib/media";
-import { ClientAccessIcon } from "./client-access-icon";
 import type { PublicCategory, PublicSettings } from "@/server/catalogue/queries";
 import { MobileMenu } from "./mobile-menu";
 import { HeaderSearch } from "./header-search";
@@ -39,23 +38,6 @@ export function SiteHeader({ settings, categories }: { settings: PublicSettings;
         </Link>
         <nav aria-label="Navigation principale" className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <HeaderSearch />
-          {clientAccess && (
-            // Mobile : pictogramme seul (cible 40 px) ; dès 1024 px : pictogramme + « Accès client ».
-            <a
-              href={clientAccess.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={clientAccess.ariaLabel}
-              title={clientAccess.label}
-              data-client-access
-              className="inline-flex size-10 items-center justify-center gap-2 rounded-full text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)] lg:w-auto lg:px-3"
-            >
-              <ClientAccessIcon className="size-5 shrink-0" />
-              <span className="hidden text-sm font-medium whitespace-nowrap lg:inline" aria-hidden>
-                {clientAccess.label}
-              </span>
-            </a>
-          )}
           <Link
             href="/produits"
             className="inline-flex h-10 items-center rounded-full bg-[var(--brand)] px-4 text-sm font-medium text-[var(--brand-foreground)] shadow-sm transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"

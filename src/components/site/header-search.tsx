@@ -1,7 +1,6 @@
 "use client";
 
-// Recherche de l'en-tête, repliée par défaut : seul le bouton 🔍 est affiché (à côté de « Accès client » et
-// « Catalogue »). Au clic, le champ s'ouvre avec le curseur dedans :
+// Recherche de l'en-tête, repliée par défaut : seul le bouton 🔍 est affiché (à côté de « Catalogue »). Au clic, le champ s'ouvre avec le curseur dedans :
 //   - ordinateur (≥ 768 px) : à la place du bouton, dans la barre ;
 //   - mobile : sur toute la largeur, juste sous la barre.
 // Fermeture : Échap, bouton ✕, clic à l'extérieur si le champ est vide, changement de page, recherche lancée.
