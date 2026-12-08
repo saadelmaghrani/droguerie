@@ -27,4 +27,11 @@ describe("recherche de l'en-tête", () => {
     expect(html).toContain('aria-label="Fermer la recherche"');
     expect(html).not.toContain('aria-expanded="false"');
   });
+
+  it("police 16 px sur mobile (pas de zoom automatique iOS au focus), 14 px dès 768 px", () => {
+    const input = render(true).match(/<input[^>]*>/)![0];
+    expect(input).toMatch(/\btext-base\b/);
+    expect(input).toContain("md:text-sm");
+    expect(input).not.toMatch(/(?<![:\w-])text-sm\b/);
+  });
 });

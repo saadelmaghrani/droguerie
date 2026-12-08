@@ -1,5 +1,7 @@
 // Recherche rapide (nom, marque, description, référence). Formulaire GET : fonctionne sans JavaScript,
 // et <Form> de Next.js navigue sans recharger la page quand JavaScript est actif.
+// Police ≥ 16 px sur mobile (text-base) : en dessous, iOS/Safari zoome sur le champ quand il reçoit le focus.
+// 14 px (text-sm) seulement à partir de 768 px. Le zoom de l'utilisateur reste autorisé (viewport inchangé).
 import Form from "next/form";
 import { Search } from "lucide-react";
 import type { FormEventHandler, ReactNode, Ref } from "react";
@@ -42,7 +44,7 @@ export function SearchBox({
         maxLength={100}
         enterKeyHint="search"
         autoComplete="off"
-        className={`w-full rounded-full border border-slate-300 bg-white pl-10 text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-[var(--brand)] focus:ring-3 focus:ring-[var(--brand)]/20 ${trailing ? "pr-11" : "pr-4"} ${size === "lg" ? "h-12 text-base" : "h-10 text-sm"}`}
+        className={`w-full rounded-full border border-slate-300 bg-white pl-10 text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-[var(--brand)] focus:ring-3 focus:ring-[var(--brand)]/20 ${trailing ? "pr-11" : "pr-4"} ${size === "lg" ? "h-12 text-base" : "h-10 text-base md:text-sm"}`}
       />
       {trailing && <div className="absolute top-1/2 right-1 -translate-y-1/2">{trailing}</div>}
     </Form>
