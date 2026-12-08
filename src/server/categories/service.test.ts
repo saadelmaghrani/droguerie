@@ -74,6 +74,11 @@ describe("catégorie créée automatiquement (IA)", () => {
     expect(db.created).toEqual([expect.objectContaining({ name: "Jardinage", sortOrder: 4 })]);
   });
 
+  it("créée SANS image (champ vide, à ajouter plus tard par le magasin)", async () => {
+    await findOrCreateCategory(tx() as never, "Jardinage");
+    expect(db.created[0]).not.toHaveProperty("imageKey");
+  });
+
   it("catégorie équivalente existante (trait d'union) : réutilisée, rien n'est créé", async () => {
     db.existing = [{ id: "e1", name: "Électroménager", slug: "electromenager" }];
     expect(await findOrCreateCategory(tx() as never, "Électro-ménager")).toEqual({ id: "e1", name: "Électroménager", created: false });

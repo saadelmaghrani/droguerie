@@ -38,6 +38,9 @@ Page d'administration : `/admin/categories`. Un seul niveau (pas de sous-catégo
 
 Sur « Nouveau produit », l'IA peut proposer une nouvelle catégorie si aucune existante ne correspond ; elle est
 créée à l'enregistrement du produit (fin de liste, visible, adresse unique) et se gère ensuite comme les autres.
+Elle est créée **sans image** (aucune génération automatique) : à ajouter soi-même dans Catégories › Modifier
+(envoi ou « Générer avec l'IA »). En attendant, la tuile de l'accueil montre la photo d'un de ses produits, sinon
+le pictogramme.
 Détails : `docs/ai.md` › « Catégorie automatique ».
 
 ## Image de la catégorie
@@ -64,8 +67,9 @@ jusqu'à 3 photos de ses produits (publiés et mis en avant d'abord) sont jointe
 (`images.generate`). Nom, description et exemples sont nettoyés et cités comme informations, jamais écrits dans l'image.
 
 **Génération automatique** (`src/server/categories/image-ai.ts`, `auto-image.ts`) :
-- nouvelle catégorie créée **sans image** (admin, ou créée par l'IA avec un produit) : image générée **après la
-  réponse** (`after`), appliquée directement, site mis à jour ; message « Son image est en cours de génération » ;
+- nouvelle catégorie créée **sans image depuis la page Catégories** : image générée **après la réponse** (`after`),
+  appliquée directement, site mis à jour ; message « Son image est en cours de génération » ;
+- catégorie créée par l'IA avec un **nouveau produit** : **aucune** image générée (champ vide, à ajouter soi-même) ;
 - catégories existantes sans image : `npm run categories:images` (`-- --dry-run` : liste seulement ;
   `-- --limit 1` : la première seulement, pour juger le rendu) ;
 - jamais d'écrasement : une image choisie entre-temps est gardée (la générée est supprimée).

@@ -6,7 +6,7 @@ n'apparaît pas et le reste du site fonctionne normalement (Paramètres › IA i
 
 L'IA est proposée **à l'ajout d'un produit** (`/admin/produits/nouveau`), via un seul bouton
 **« Générer avec l'IA »**, et pour l'**image des catégories** (bouton dans la fenêtre de la catégorie, génération
-automatique des nouvelles catégories, `npm run categories:images` : voir `docs/categories.md` › « Image de la catégorie »). La fiche de modification n'a aucun assistant IA (seul le bouton
+automatique des catégories créées depuis la page Catégories — jamais pour une catégorie créée avec un produit, `npm run categories:images` : voir `docs/categories.md` › « Image de la catégorie »). La fiche de modification n'a aucun assistant IA (seul le bouton
 « Revenir à la photo d'origine » reste, pour annuler un fond blanc).
 
 ## Parcours (option B « hybride économique »)
