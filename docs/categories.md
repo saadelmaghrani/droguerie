@@ -42,10 +42,11 @@ Détails : `docs/ai.md` › « Catégorie automatique ».
 
 ## Image de la catégorie
 
-Affichée sur les **tuiles de l'accueil** (cadre 4:3, plein cadre) et en **en-tête de la page catégorie**.
+Affichée sur les **tuiles de l'accueil** (cadre 4:3, plein cadre). La page catégorie n'affiche pas d'image : en-tête
+texte seul (fil d'Ariane, nom, description) puis barre de recherche.
 Repli, dans cet ordre : photo principale d'un produit de la catégorie (entière, fond blanc), sinon le **pictogramme**
 (sur un fond teinté de la couleur du magasin). Fichiers WebP 320 / 800 (`srcset` + `sizes`), chargement différé
-sauf les 4 premières tuiles quand la section est en haut de l'accueil, image prioritaire sur la page catégorie.
+sauf les 4 premières tuiles quand la section est en haut de l'accueil.
 
 Dans la fenêtre « Modifier / Nouvelle catégorie » (`category-image-field.tsx`) — **rien n'est appliqué avant
 « Enregistrer »**, « Annuler » abandonne :
