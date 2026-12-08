@@ -15,6 +15,11 @@ En-tête (logo, recherche, bouton Catalogue, menu ☰ des catégories sur mobile
 masque le bloc correspondant. Couleur principale des Paramètres : variables CSS `--brand` /
 `--brand-foreground` (texte lisible calculé).
 
+**Recherche de l'en-tête** (`header-search.tsx`) : **repliée par défaut** (bouton 🔍 à côté de « Accès client » et
+« Catalogue »). Au clic, le champ « Rechercher un produit… » s'ouvre avec le curseur dedans (dans la barre sur
+ordinateur, sous la barre sur mobile). Fermeture : **Échap**, bouton **✕**, **clic à l'extérieur si le champ est
+vide**, changement de page ou recherche lancée. La recherche reste un formulaire GET vers `/produits?q=…`.
+
 ## Règle de visibilité
 
 Produit visible ⇔ **Publié** ET **catégorie visible**. Appliquée dans chaque requête de

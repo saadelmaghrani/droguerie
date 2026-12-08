@@ -1,7 +1,8 @@
 // En-tête du site public (mobile d'abord) :
-//   mobile  : ☰  Logo (ou nom)  .................. (👤) Catalogue
-//             [ Rechercher un produit…          ]
-//   ordinateur : Logo (ou nom)  [ Rechercher… ]   (👤) Accès client   Catalogue
+//   mobile  : ☰  Logo (ou nom)  ............. 🔍 (👤) Catalogue
+//   ordinateur : Logo (ou nom)  ............. 🔍 (👤) Accès client   Catalogue
+// 🔍 : recherche repliée par défaut, ouverte au clic (header-search.tsx) — dans la barre sur ordinateur,
+// sous la barre sur mobile.
 // « Accès client » : WhatsApp du magasin (src/lib/client-access.ts) ; masqué sans numéro dans les Paramètres.
 import Link from "next/link";
 import { clientAccessLink } from "@/lib/client-access";
@@ -9,7 +10,7 @@ import { mediaUrl } from "@/lib/media";
 import { ClientAccessIcon } from "./client-access-icon";
 import type { PublicCategory, PublicSettings } from "@/server/catalogue/queries";
 import { MobileMenu } from "./mobile-menu";
-import { SearchBox } from "./search-box";
+import { HeaderSearch } from "./header-search";
 
 export function SiteHeader({ settings, categories }: { settings: PublicSettings; categories: PublicCategory[] }) {
   const clientAccess = clientAccessLink(settings);
@@ -36,10 +37,8 @@ export function SiteHeader({ settings, categories }: { settings: PublicSettings;
             <span className="truncate text-lg font-semibold tracking-tight text-slate-900">{settings.storeName}</span>
           )}
         </Link>
-        <div className="ml-auto hidden w-full max-w-md md:block">
-          <SearchBox />
-        </div>
-        <nav aria-label="Navigation principale" className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2 md:ml-0">
+        <nav aria-label="Navigation principale" className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+          <HeaderSearch />
           {clientAccess && (
             // Mobile : pictogramme seul (cible 40 px) ; dès 1024 px : pictogramme + « Accès client ».
             <a
@@ -64,9 +63,6 @@ export function SiteHeader({ settings, categories }: { settings: PublicSettings;
             Catalogue
           </Link>
         </nav>
-      </div>
-      <div className="mx-auto max-w-6xl px-4 pb-2.5 md:hidden">
-        <SearchBox />
       </div>
     </header>
   );
