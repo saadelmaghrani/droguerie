@@ -32,6 +32,18 @@ describe("génération d'une photo IA", () => {
     expect(s.prompts[0]).toContain("CONTENTS — only when the product is SMALL ITEMS");
   });
 
+  it("lot de petits articles (« Agrafes … ») : échantillon IMPOSÉ, et image gardée entière (pas de re-détourage)", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Agrafes Uni Guard 131/6 mm (5 000 pièces)" });
+    expect(s.prompts[0]).toMatch(/PACK OF SMALL ITEMS — MANDATORY[\s\S]*\(agrafe\)[\s\S]*do NOT show the pack alone/);
+    expect(s.cutoutOptions).toEqual([]); // fond seulement blanchi : les fines agrafes ne sont pas effacées
+  });
+
+  it("produit ordinaire : pas d'obligation, image 2 jamais concernée", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Visseuse sans fil 18 V" });
+    await sceneFromOpenAi(await photo(), 1, "white", true, [], { name: "Agrafes 131/6" });
+    expect(s.prompts.every((p) => !p.includes("PACK OF SMALL ITEMS"))).toBe(true);
+  });
+
   it("fond blanc, image 1 : détourage SANS isolement d'exemplaire unique (contenu gardé) ; image 2 : réglage normal", async () => {
     await sceneFromOpenAi(await photo(), 0, "white", true);
     await sceneFromOpenAi(await photo(), 1, "white", true);

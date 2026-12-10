@@ -24,6 +24,7 @@ import { openai } from "./client";
 import { AiError } from "./errors";
 import { composeWhite, cutoutProduct } from "./studio-cutout";
 import { secondViewFor } from "./draft-order";
+import { smallItemsPack } from "@/lib/pack-contents";
 
 export const DEFAULT_OPENAI_IMAGE_MODEL = "gpt-image-2.5-sunburst";
 
@@ -35,7 +36,8 @@ const STRICT_RULES = `STRICT RULES — the product must remain exactly as in the
 - Never show a side, back or top that is not visible in the input photos, and never invent what an unseen side looks like.
 - Do not change its shape, proportions, colours, materials, brand, logo, label, printed text or numbers (on the product or on its own
   container when the container is the product as sold — see PRODUCT ONLY).
-- Do not add, remove, translate, retype or "correct" any text or detail. Do not add other products, hands, people or brand names.
+- Do not add, remove, translate, retype or "correct" any text or detail. Do not add other products, hands, people or brand names
+  (the only allowed addition is the small sample of a pack's own contents described in CONTENTS).
 - If something on the product is blurry or unreadable, leave it as it is; never invent it.
 - No text overlay, no watermark.`;
 /** Image 1 : la face visible sur la photo principale, produit entier. */
@@ -119,7 +121,7 @@ screw or other detail that is not visible in the input photo. If unsure, keep th
  */
 const WHITE_BACKGROUND = `BACKGROUND: pure white #FFFFFF everywhere around the product — seamless, flat and uniform.
 No workshop, no table or floor surface, no horizon line, no wall, no props, no gradient, no vignette, no coloured or grey backdrop,
-no reflection. Only a very soft, light contact shadow directly under the product is allowed.
+no reflection. (The small sample of a pack's own contents, when CONTENTS applies, is part of the product presentation, not a prop.) Only a very soft, light contact shadow directly under the product is allowed.
 FRAMING: product perfectly centered, fully visible and uncropped, filling about three quarters of the frame with even white margins
 on all sides. Product in sharp focus, crisp edges, true-to-life colours.`;
 
@@ -173,8 +175,19 @@ materials, shape). Never merge several views into one, never show a side that is
 that does not appear on the product in these photos. A photo of the box, label or leaflet is only a source of exact details: never
 draw that box, label or leaflet next to the product.`;
 
-/** Nom et notes saisis par l'admin : nettoyés, raccourcis, cités comme DONNÉES (jamais comme consignes). */
+/** Nom (saisi ou proposé par l'IA texte) et notes : nettoyés, raccourcis, cités comme DONNÉES (jamais comme consignes). */
 export type SceneProductInfo = { name?: string; notes?: string };
+
+/**
+ * Le nom / les notes désignent un lot de petits articles (agrafes, vis… — smallItemsPack) : l'échantillon du contenu
+ * devient OBLIGATOIRE sur l'image 1 (sinon le modèle, prudent, montre souvent l'emballage seul).
+ */
+export function packDirective(word: string): string {
+  return `PACK OF SMALL ITEMS — MANDATORY: according to the PRODUCT INFORMATION this product is a retail pack of small items
+(${word}). Apply CONTENTS: show the pack exactly as photographed AND, in front of it, a small neat sample of its real contents. Here
+the type of contents is known: do NOT show the pack alone. Deduce the exact look of the contents (shape, size, finish, colour) from
+the pack itself — its printed pictures, symbols, dimensions and text — and from the PRODUCT INFORMATION.`;
+}
 const cleanInfo = (text: string | undefined, max: number) =>
   (text ?? "").replace(/[\u0000-\u001f\u007f"«»`]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
 
@@ -196,6 +209,7 @@ export function scenePrompt(index: 0 | 1, background: SceneBackground, singleIte
     PRODUCT_ONLY_RULE,
     // Image 1 (vue principale) : emballage + un peu de son contenu, quand il s'agit de petits articles emballés.
     ...(index === 0 ? [CONTENTS_RULE] : []),
+    ...(index === 0 && smallItemsPack(info.name, info.notes) ? [packDirective(smallItemsPack(info.name, info.notes)!)] : []),
     ...(index === 1 ? [secondViewFor(referenceCount) === "reference" ? REFERENCE_VIEW : ANGLE_RULE] : []),
     singleItem ? SINGLE_ITEM_RULE : PACK_RULE,
     ...(referenceCount > 0 ? [REFERENCE_RULE] : []),
@@ -281,7 +295,15 @@ export async function sceneFromOpenAi(
   // Fond blanc : les deux vues sont recentrées comme la photo principale (blanc pur, produit centré).
   // Image 1 : détourage SANS isolement d'un exemplaire unique — sinon l'échantillon du contenu posé devant l'emballage
   // (plusieurs pièces semblables) serait effacé. La quantité est déjà imposée au modèle (SINGLE_ITEM_RULE).
-  const png = background !== "white" ? generated : await enforceWhiteBackground(generated, index === 0 ? false : singleItem);
+  // Lot de petits articles (échantillon imposé) : AUCUN re-détourage — de fines pièces métalliques (agrafes) seraient
+  // prises pour des fragments pâles et effacées ; le fond est seulement forcé au blanc pur.
+  const keepEverything = index === 0 && smallItemsPack(info.name, info.notes) !== null;
+  const png =
+    background !== "white"
+      ? generated
+      : keepEverything
+        ? await whitenNearWhite(generated)
+        : await enforceWhiteBackground(generated, index === 0 ? false : singleItem);
   return {
     png,
     model,

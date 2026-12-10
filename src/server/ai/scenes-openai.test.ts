@@ -189,6 +189,12 @@ describe("photo e-commerce : emballage + son contenu (petits articles)", () => {
   it("un exemplaire unique : l'échantillon de contenu n'est pas compté comme un autre exemplaire", () => {
     expect(SINGLE_ITEM_RULE).toMatch(/loose pieces of contents shown in\s+front of a pack \(see CONTENTS\) are not extra units/);
   });
+  it("plus de contradiction : « aucun accessoire / aucun autre produit » n'interdit pas l'échantillon du contenu", () => {
+    const prompt = scenePrompt(0, "white");
+    expect(prompt).toMatch(/only allowed addition is the small sample of a pack's own contents/);
+    expect(prompt).toMatch(/is part of the product presentation, not a prop/);
+  });
+
   it("photo réaliste de studio (pas d'illustration ni de rendu 3D), pour les 2 images sur fond blanc", () => {
     for (const index of [0, 1] as const) expect(scenePrompt(index, "white")).toMatch(/photorealistic studio product photograph[\s\S]*Not an illustration, drawing, cartoon or 3D render/);
   });

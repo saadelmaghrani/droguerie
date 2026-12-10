@@ -112,7 +112,7 @@ describe("option « Aucune » photo IA", () => {
     const result = await create(1);
     expect(result).toMatchObject({ ok: true, studio: { ok: true }, extras: [{ slot: "ai-0", part: { ok: true } }] });
     expect(s.cutouts).toBe(1);
-    // Nom et notes saisis transmis au générateur d'image (reconnaître le contenu d'un emballage).
-    expect(s.sceneArgs[0]!.at(-1)).toEqual({ name: "", notes: "" });
+    // Nom PROPOSÉ par l'IA texte (champ encore vide) transmis au générateur d'image : il sait ce qu'est le produit.
+    expect(s.sceneArgs[0]!.at(-1)).toEqual({ name: "Éponge", notes: "" });
   });
 });
