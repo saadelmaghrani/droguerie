@@ -54,7 +54,7 @@ function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
         ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), full: mediaUrl(e.part.value.key, "orig"), ai: true, generated: true }]
         : [],
     ),
-    ...(draft.studio.ok
+    ...(draft.studio?.ok
       ? [{ id: "studio", label: "Fond blanc (détourage)", src: mediaUrl(draft.studio.value.key, 800), full: mediaUrl(draft.studio.value.key, "orig"), ai: false, generated: true }]
       : []),
     { id: "original", label: "Photo d'origine", src: mediaUrl(draft.original.key, 800), full: mediaUrl(draft.original.key, "orig"), ai: false, generated: true },
@@ -65,7 +65,8 @@ function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
 /** Choix initial : uniquement les images IA générées (sinon fond blanc, sinon photo d'origine). */
 export function defaultDraftSelection(draft: ProductDraft): DraftSelection {
   const ai = draft.extras.filter((e) => e.part.ok).map((e) => e.slot);
-  return { order: initialDraftOrder(draft.studio.ok ? "studio" : "original", ai), uploads: [], rotations: {} };
+  // « Aucune » photo IA (pas de fond blanc) : la photo d'origine, telle quelle, est la photo principale.
+  return { order: initialDraftOrder(draft.studio?.ok ? "studio" : "original", ai), uploads: [], rotations: {} };
 }
 
 /**

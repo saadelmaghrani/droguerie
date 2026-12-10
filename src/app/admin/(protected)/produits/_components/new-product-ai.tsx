@@ -58,7 +58,11 @@ async function shrinkReference(file: File): Promise<File> {
   }
 }
 
-const STEPS = { studio: "Photo principale fond blanc (produit intact)", text: "Nom et description" } as const;
+const STEPS = {
+  studio: "Photo principale fond blanc (produit intact)",
+  original: "Photo d'origine gardée telle quelle (arrière-plan d'origine)",
+  text: "Nom et description",
+} as const;
 
 /**
  * Photo PRINCIPALE réduite dans le navigateur avant l'envoi : 2400 px max (plus grande taille conservée par le
@@ -158,7 +162,7 @@ export function NewProductAi({
         const result = await generateProductDraftAction(data);
         if (result.ok) {
           onGenerated(result);
-          const failures = [result.studio, result.text, ...result.extras.map((e) => e.part)].filter((p) => !p.ok).length;
+          const failures = [result.studio, result.text, ...result.extras.map((e) => e.part)].filter((p) => p && !p.ok).length;
           if (failures === 0) toast.success("Proposition prête : vérifiez les photos et le texte, puis créez le produit.");
           else toast.warning("Proposition partielle : certaines parties n'ont pas pu être générées (détails ci-dessous).");
         } else setError(result.message);
@@ -190,7 +194,11 @@ export function NewProductAi({
         {draft ? (
           <>
             <ul className="grid gap-1.5 text-sm">
-              <PartLine label={STEPS.studio} part={draft.studio} />
+              {draft.studio ? (
+                <PartLine label={STEPS.studio} part={draft.studio} />
+              ) : (
+                <PartLine label={STEPS.original} part={{ ok: true, value: null }} />
+              )}
               {draft.extras.map((extra) => (
                 <PartLine key={extra.slot} label={`Photo IA : ${extra.label.toLowerCase()}`} part={extra.part} />
               ))}
@@ -219,7 +227,8 @@ export function NewProductAi({
             <ul className="grid gap-1.5 text-sm text-muted-foreground">
               {[
                 ...(configured ? [[STEPS.text, TYPICAL_SECONDS.text] as const] : []),
-                [STEPS.studio, TYPICAL_SECONDS.studio] as const,
+                // « Aucune » photo IA : pas de détourage, photo d'origine gardée telle quelle.
+                extraCount === 0 ? ([STEPS.original, "immédiat"] as const) : ([STEPS.studio, TYPICAL_SECONDS.studio] as const),
                 ...(extraCount === 0 ? [] : [[`${extraCount} photo${extraCount > 1 ? "s" : ""} IA sur fond blanc (OpenAI)`, TYPICAL_SECONDS.aiScene] as const]),
               ].map(([step, typical]) => (
                 <li key={step} className="flex items-center gap-2">
@@ -310,8 +319,9 @@ export function NewProductAi({
               </div>
               <div className="grid gap-3 text-sm">
                 <p>
-                  En un clic : photo principale sur fond blanc (<strong>produit identique</strong>), photos IA en option, nom,
-                  description et catégorie d&apos;après votre catalogue.
+                  En un clic : nom, description et catégorie d&apos;après votre catalogue. Photos : avec « Aucune », votre
+                  photo est gardée <strong>telle quelle</strong> (arrière-plan d&apos;origine) ; avec des photos IA, s&apos;y
+                  ajoutent une photo fond blanc (produit identique) et les photos redessinées.
                 </p>
 
                 <fieldset className="grid gap-2" disabled={disabled || !configured}>
@@ -332,7 +342,9 @@ export function NewProductAi({
                     ))}
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Fond blanc, redessinées (à vérifier) · {formatUsd(scenePhotoCost)} par photo · ≈ 1 min.
+                    {extraCount === 0
+                      ? "Aucune : photo d'origine gardée telle quelle, sans détourage. Décor possible ensuite avec « Créer un montage »."
+                      : `Fond blanc, redessinées (à vérifier) · ${formatUsd(scenePhotoCost)} par photo · ≈ 1 min.`}
                   </p>
                 </fieldset>
 
@@ -364,7 +376,7 @@ export function NewProductAi({
                   <p className="flex items-start gap-1.5 text-amber-800">
                     <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
                     <span>
-                      Aucune clé OpenAI valide : seule la photo fond blanc sera préparée. Ajoutez la clé dans{" "}
+                      Aucune clé OpenAI valide : ni texte ni photo IA, votre photo sera gardée telle quelle. Ajoutez la clé dans{" "}
                       <Link href="/admin/parametres#ia" className="font-medium underline underline-offset-2">
                         Paramètres › Assistant IA
                       </Link>

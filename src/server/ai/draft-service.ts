@@ -4,8 +4,10 @@
 // 1. createProductDraft — tout ce qui est indépendant tourne EN PARALLÈLE (docs/ai.md › Vitesse) :
 //      - nom + description (petit modèle OpenAI « vision », ≈ 0,001 $) : lancé DÈS RÉCEPTION, sur une copie 800 px
 //        lue en mémoire, sans attendre l'enregistrement de la photo (c'est l'étape la plus longue sans photos IA) ;
-//      - enregistrement de la photo, puis détourage local → photo principale fond blanc, produit intact, gratuit ;
-//      - en option : 1 ou 2 photos redessinées par OpenAI (≈ 0,05 $ chacune, 25 s environ).
+//      - enregistrement de la photo ; photos IA demandées (1 ou 2) → aussi détourage local (fond blanc, produit
+//        intact, gratuit) et 1 ou 2 photos redessinées par OpenAI (≈ 0,05 $ chacune, 25 s environ) ;
+//      - « Aucune » photo IA → PAS de détourage : la photo envoyée est gardée telle quelle (arrière-plan d'origine) et
+//        devient la photo principale. Un décor reste possible ensuite avec « Créer un montage » (montage gratuit).
 //    Les montages gratuits « produit d'origine » (studio, table) ne sont plus ici : section Photos de la fiche
 //    (src/server/products/montage.ts).
 //    Chaque partie peut échouer seule : les autres restent utilisables.
@@ -43,7 +45,8 @@ export type DraftResult =
       ok: true;
       draftId: string;
       original: DraftImage;
-      studio: DraftPart<DraftImage>;
+      /** Fond blanc (détourage) ; null : non préparé (« Aucune » photo IA → photo d'origine telle quelle). */
+      studio: DraftPart<DraftImage> | null;
       extras: DraftExtra[];
       text: DraftPart<DraftText>;
     }
@@ -201,20 +204,24 @@ export async function createProductDraft(
     data: { id: draftId, originalKey: original.key, originalWidth: original.width, originalHeight: original.height, adminUserId },
   });
 
-  const full = await localStorage.read(`${original.key}-orig.webp`);
-  if (!full) return { ok: false, message: "Photo introuvable après l'envoi. Réessayez." };
+  // « Aucune » photo IA : ni détourage ni fond blanc — la photo d'origine, telle quelle, sera la photo principale.
+  const keepOriginal = aiSceneCount === 0;
+  const full = keepOriginal ? null : await localStorage.read(`${original.key}-orig.webp`);
+  if (!keepOriginal && !full) return { ok: false, message: "Photo introuvable après l'envoi. Réessayez." };
 
-  const studio = timed("fond blanc", runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
-    const image = toDraftImage(await storePng(await composeWhite(await cutoutProduct(full, { singleItem })), draftId, "studio.png"));
-    return { value: image, output: { ...image, role: "studio" }, model: "isnet-general-use", costUsd: 0 };
-  }));
+  const studio = keepOriginal
+    ? Promise.resolve(null)
+    : timed("fond blanc", runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
+        const image = toDraftImage(await storePng(await composeWhite(await cutoutProduct(full!, { singleItem })), draftId, "studio.png"));
+        return { value: image, output: { ...image, role: "studio" }, model: "isnet-general-use", costUsd: 0 };
+      }));
   const background = options.sceneBackground ?? DEFAULT_SCENE_BACKGROUND;
   const aiScenes = aiSceneCount > 0
     ? ([0, 1] as const).slice(0, aiSceneCount).map((index) => {
         const slot: ExtraSlot = index === 0 ? "ai-0" : "ai-1";
         return timed(`photo IA ${index + 1}`, runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
           guard();
-          const result = await sceneFromOpenAi(full, index, background, singleItem, references.map((r) => r.png));
+          const result = await sceneFromOpenAi(full!, index, background, singleItem, references.map((r) => r.png));
           const image = toDraftImage(await storePng(result.png, draftId, `${slot}.png`));
           return {
             value: image,

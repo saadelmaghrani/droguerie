@@ -26,21 +26,24 @@ automatique des catégories créées depuis la page Catégories — jamais pour 
    - **Coût estimé** affiché en direct (`src/lib/ai-costs.ts`, testé) : ≈ 0,001 $ (texte) + ≈ 0,05 $ par photo générée par l'IA ;
      chaque photo de référence ajoute ≈ 0,0002 $ au texte et ≈ 0,01 $ à **chaque** image IA (jetons d'image en
      entrée). Le plafond du site utilise des estimations plus prudentes (`plannedCostUsd`, `budget.ts`).
-2. Le serveur enregistre la photo, la **détoure une seule fois**, puis prépare en parallèle :
+2. Le serveur enregistre la photo puis prépare en parallèle (**« Aucune » photo IA : ni détourage ni fond blanc —
+   la photo envoyée est gardée telle quelle, arrière-plan compris**, et devient la photo principale ; un décor reste
+   possible ensuite avec « Créer un montage ») :
 
 | Résultat | Technique | Fidélité | Coût |
 |---|---|---|---|
-| Photo principale **fond blanc** | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
+| Photo **d'origine** (« Aucune » photo IA) | Aucun traitement de l'image (seulement redressée et convertie en WebP, comme toute photo) | **Photo identique**, arrière-plan d'origine | Gratuit |
+| Photo **fond blanc** (seulement avec 1 ou 2 photos IA) | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
 | ~~2 montages~~ (déplacés le 02/12/2026 dans la section « Photos », `montage-tool.tsx`) | Produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
 | **Nom + description + catégorie** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs ; **toutes les photos** jointes, annoncées comme le MÊME produit (combinées, rien d'inventé) | Texte à relire | ≈ 0,001 $ |
 | *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium » ; image 1 = **packshot de face**, produit entier ; image 2 = **une autre vue, jamais un zoom** : l'**autre face réelle** de la 1re photo de référence (dos, côté, profil, bornes, étiquette — `REFERENCE_VIEW`, référence envoyée en 1re position), sinon le même produit **sous un autre angle** (trois-quarts, `ANGLE_RULE` : surface latérale sans aucun détail ajouté). Références : `REFERENCE_RULE` (copier les détails exacts, ne rien fusionner ni inventer) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
-   Sans clé OpenAI : photo principale fond blanc seulement.
+   Sans clé OpenAI : ni texte ni photo IA, la photo d'origine est gardée telle quelle.
 3. **Aperçu complet avant enregistrement** (`draft-photos.tsx`) :
    - **Photos du produit** (3 au maximum, la 1re = principale) : **uniquement l'image IA** (ou les 2) en
      principale, badge « IA » — le fond blanc n'est pas gardé en parallèle. Sans image IA réussie : fond blanc
-     (sinon photo d'origine). Montages gratuits : outil sous les photos (ajoutés comme des photos de l'admin). Emplacement **« Ajouter une photo »** tant qu'il reste de la place
+     (sinon photo d'origine). **« Aucune » photo IA : la photo d'origine, telle quelle** (`defaultDraftSelection`, testé). Montages gratuits : outil sous les photos (ajoutés comme des photos de l'admin). Emplacement **« Ajouter une photo »** tant qu'il reste de la place
      (photos de l'admin, enregistrées telles quelles). Flèches ← →, « Définir comme principale », ✕ (la dernière
      photo ne peut pas être retirée), « Remettre la photo générée retirée ». Aucune zone intermédiaire ;
    - nom et description recopiés dans le formulaire, **modifiables**.

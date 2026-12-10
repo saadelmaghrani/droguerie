@@ -10,6 +10,7 @@ const s = vi.hoisted(() => ({
   textPhotoOk: true,
   rejected: 0,
   generations: [] as Record<string, unknown>[],
+  cutouts: 0,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -37,11 +38,14 @@ vi.mock("@/server/media/images", () => ({
   deleteImageFiles: async () => {},
 }));
 vi.mock("@/server/media/storage", () => ({ localStorage: { read: async (file: string) => Buffer.from(file) } }));
-vi.mock("./studio-cutout", () => ({ cutoutProduct: async () => ({}), composeWhite: async () => Buffer.from("blanc") }));
+vi.mock("./studio-cutout", () => ({ cutoutProduct: async () => (s.cutouts++, {}), composeWhite: async () => Buffer.from("blanc") }));
 vi.mock("./budget", () => ({ budgetError: async () => null, plannedCostUsd: () => 0 }));
 vi.mock("./client", () => ({ currentKeyHint: async () => null }));
 vi.mock("@/server/products/images-service", () => ({ rotateImage: vi.fn() }));
-vi.mock("./scenes-openai", () => ({ sceneFromOpenAi: vi.fn(), estimateImageCostUsd: () => 0 }));
+vi.mock("./scenes-openai", () => ({
+  sceneFromOpenAi: async () => ({ png: Buffer.from("scene"), model: "image", inputTokens: 1, outputTokens: 1 }),
+  estimateImageCostUsd: () => 0,
+}));
 vi.mock("./product-text", () => ({
   generateProductText: async (photos: Buffer[]) => {
     s.events.push(`texte : appel OpenAI (${photos[0]!.toString()})`);
@@ -55,17 +59,17 @@ import { createProductDraft } from "./draft-service";
 
 const file = () => new File([new Uint8Array([1])], "photo.jpg", { type: "image/jpeg" });
 const hints = { name: "", description: "", brand: "", reference: "", categoryName: "", notes: "" };
-const create = () => createProductDraft(file(), [], hints, "admin", { extraCount: 0 });
+const create = (extraCount: 0 | 1 = 0) => createProductDraft(file(), [], hints, "admin", { extraCount });
 
 beforeEach(() => {
-  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [] });
+  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0 });
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
 describe("vitesse du brouillon IA", () => {
   it("le texte part chez OpenAI PENDANT l'enregistrement de la photo (copie 800 px en mémoire)", async () => {
     const result = await create();
-    expect(result).toMatchObject({ ok: true, text: { ok: true }, studio: { ok: true } });
+    expect(result).toMatchObject({ ok: true, text: { ok: true } });
     expect(s.events.indexOf("texte : appel OpenAI (memoire-800)")).toBeLessThan(s.events.indexOf("enregistrement photo : fin"));
     // Historique : le texte reste rattaché à la photo enregistrée.
     expect(s.generations.find((g) => g.type === "TEXT")).toMatchObject({ inputImageKey: "products/d/photo", status: "PENDING" });
@@ -73,7 +77,7 @@ describe("vitesse du brouillon IA", () => {
 
   it("journal du serveur : durée totale et étapes (où passe le temps)", async () => {
     await create();
-    expect(console.info).toHaveBeenCalledWith(expect.stringMatching(/^\[IA\] Brouillon .+ prêt en \d+\.\d s — .*photo enregistrée .*texte .*fond blanc/));
+    expect(console.info).toHaveBeenCalledWith(expect.stringMatching(/^\[IA\] Brouillon .+ prêt en \d+\.\d s — .*(photo enregistrée|texte).*(photo enregistrée|texte)/));
   });
 
   it("photo refusée : erreur affichée, texte déjà lancé marqué « refusé » (rattaché à rien)", async () => {
@@ -91,5 +95,21 @@ describe("vitesse du brouillon IA", () => {
     expect(await pending).toMatchObject({ ok: true, text: { ok: true } });
     expect(s.events).toContain("texte : appel OpenAI (products/d/photo-800.webp)");
     expect(s.events.indexOf("enregistrement photo : fin")).toBeLessThan(s.events.findIndex((e) => e.startsWith("texte")));
+  });
+});
+
+describe("option « Aucune » photo IA", () => {
+  it("photo d'origine gardée telle quelle : AUCUN détourage, pas de fond blanc (studio = null)", async () => {
+    const pending = create(0);
+    const result = await pending;
+    expect(result).toMatchObject({ ok: true, studio: null, extras: [], original: { key: "products/d/photo" } });
+    expect(s.cutouts).toBe(0);
+    expect(s.generations.some((g) => g.type === "IMAGE_STUDIO")).toBe(false);
+  });
+
+  it("1 photo IA demandée : fond blanc (détourage) ET photo IA préparés, comme avant", async () => {
+    const result = await create(1);
+    expect(result).toMatchObject({ ok: true, studio: { ok: true }, extras: [{ slot: "ai-0", part: { ok: true } }] });
+    expect(s.cutouts).toBe(1);
   });
 });
