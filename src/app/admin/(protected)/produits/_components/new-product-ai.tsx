@@ -311,7 +311,7 @@ export function NewProductAi({
                     maxLength={NOTES_MAX}
                     rows={3}
                     disabled={disabled || !configured}
-                    placeholder="Ex. : marque Spontex, lot de 10, face abrasive pour casseroles, convient aux surfaces fragiles…"
+                    placeholder="Entrer le nom ici"
                   />
                   <p className="text-xs text-muted-foreground">
                     Marque, matière, taille, usage… utilisés en priorité pour le texte.

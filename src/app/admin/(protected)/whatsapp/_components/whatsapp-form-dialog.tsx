@@ -102,7 +102,7 @@ function WhatsappForm({
           name="label"
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder="Ex. Service peinture"
+          placeholder="Entrer le nom ici"
           maxLength={60}
           required
           autoFocus

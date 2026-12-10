@@ -91,7 +91,7 @@ export function MetaPixelsField({
                       value={pixel.label}
                       onChange={(e) => update(index, { label: e.target.value })}
                       maxLength={PIXEL_LABEL_MAX}
-                      placeholder="Ex. Agence, campagne Ramadan"
+                      placeholder="Entrer le nom ici"
                     />
                   </div>
                 </div>

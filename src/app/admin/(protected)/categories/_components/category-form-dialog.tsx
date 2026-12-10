@@ -173,7 +173,7 @@ function CategoryForm({
             setName(e.target.value);
             if (!slugEdited) setSlug(slugify(e.target.value));
           }}
-          placeholder="Ex. Produits d'entretien"
+          placeholder="Entrer le nom ici"
           maxLength={60}
           autoFocus
           disabled={pending}
@@ -495,7 +495,7 @@ function AddIconPanel({ disabled, onCancel, onAdded }: { disabled: boolean; onCa
               setLabelTyped(true);
             }}
             maxLength={CUSTOM_ICON_LABEL_MAX}
-            placeholder="Ex. : Seau et serpillière"
+            placeholder="Entrer le nom ici"
             disabled={disabled || pending}
             onKeyDown={(e) => {
               if (e.key === "Enter") {

@@ -168,7 +168,7 @@ function OrderEditDialog({ order, open, onOpenChange }: { order: EditableOrder; 
               onChange={(e) => set("adminNote", e.target.value)}
               maxLength={ORDER_NOTE_MAX}
               rows={2}
-              placeholder="Ex. livraison prévue jeudi, client à rappeler…"
+              placeholder="Entrer le nom ici"
               disabled={pending}
               aria-invalid={errorOf("adminNote") ? true : undefined}
             />

@@ -329,7 +329,7 @@ export function ProductForm({
                     if (!slugEdited) set("slug", slugify(e.target.value));
                   }}
                   maxLength={120}
-                  placeholder="Ex. Éponge grattoir double face x10"
+                  placeholder="Entrer le nom ici"
                   autoFocus={!product}
                 />
                 <FieldError id="p-name-error" message={errorOf("name")} />
