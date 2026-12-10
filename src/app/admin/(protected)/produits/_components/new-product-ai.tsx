@@ -28,6 +28,7 @@ import {
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
 import type { DraftPart, DraftResult } from "@/server/ai/draft-service";
 import { ImageDropzone } from "../../_components/image-dropzone";
+import { shrinkImage } from "../../_components/shrink-image";
 
 export type ProductDraft = Extract<DraftResult, { ok: true }>;
 
@@ -59,6 +60,16 @@ async function shrinkReference(file: File): Promise<File> {
 
 const STEPS = { studio: "Photo principale fond blanc (produit intact)", text: "Nom et description" } as const;
 
+/**
+ * Photo PRINCIPALE réduite dans le navigateur avant l'envoi : 2400 px max (plus grande taille conservée par le
+ * serveur), JPEG qualité 0,92. Une photo de téléphone (4 à 8 Mo) part en ≈ 1 Mo : envoi et traitement bien plus
+ * rapides, sans perte visible. Déjà petite, ou illisible par le navigateur (HEIC) : envoyée telle quelle.
+ */
+const MAIN_PHOTO_MAX_SIDE = 2400;
+
+/** Durées indicatives (mesurées, docs/ai.md › Vitesse) affichées pendant la génération. */
+const TYPICAL_SECONDS = { studio: "≈ 3 s", text: "≈ 3 à 6 s", aiScene: "≈ 25 à 40 s" } as const;
+
 export function NewProductAi({
   configured,
   draft,
@@ -80,6 +91,18 @@ export function NewProductAi({
   const [photos, setPhotos] = useState<ChosenPhoto[]>([]);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  // Suivi visible pendant la génération : étape côté navigateur (préparation / envoi) et secondes écoulées.
+  const [phase, setPhase] = useState<"prepare" | "generate">("prepare");
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    if (!isPending) return;
+    const started = Date.now();
+    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => {
+      clearInterval(timer);
+      setSeconds(0);
+    };
+  }, [isPending]);
   // Photos générées par l'IA (payantes) : aucune par défaut, choix explicite. Sans clé OpenAI : impossible.
   const [extraCountChoice, setExtraCount] = useState<ExtraCount>(0);
   const extraCount: ExtraCount = configured ? extraCountChoice : 0;
@@ -113,22 +136,25 @@ export function NewProductAi({
     if (!main) return;
     setError(null);
     onGenerating(true);
+    setPhase("prepare");
     const data = new FormData();
-    data.set("file", main.file);
     data.set("name", hints.name);
     data.set("categoryId", hints.categoryId);
     data.set("extraCount", String(extraCount));
     data.set("notes", notes);
     startTransition(async () => {
       try {
-        const shrunk = await Promise.all(references.map((r) => shrinkReference(r.file)));
-        // Trop lourd pour être envoyé (référence non réduite, ex. HEIC) : explication claire, rien n'est envoyé.
-        const sizeError = aiUploadSizeError([main.file.size, ...shrunk.map((f) => f.size)]);
+        // Toutes les photos réduites en même temps dans le navigateur (envoi léger).
+        const [mainFile, ...shrunk] = await Promise.all([shrinkImage(main.file, MAIN_PHOTO_MAX_SIDE, 0.92), ...references.map((r) => shrinkReference(r.file))]);
+        // Trop lourd pour être envoyé (photo non réduite, ex. HEIC) : explication claire, rien n'est envoyé.
+        const sizeError = aiUploadSizeError([mainFile!.size, ...shrunk.map((f) => f.size)]);
         if (sizeError) {
           setError(sizeError);
           return;
         }
+        data.set("file", mainFile!);
         for (const ref of shrunk) data.append("references", ref);
+        setPhase("generate");
         const result = await generateProductDraftAction(data);
         if (result.ok) {
           onGenerated(result);
@@ -181,21 +207,32 @@ export function NewProductAi({
             </div>
           </>
         ) : isPending ? (
-          <div className="grid gap-3" aria-live="polite">
-            <ul className="grid gap-1.5 text-sm">
+          <div className="grid gap-3" data-ai-progress={phase}>
+            <p className="flex items-center gap-2 text-sm font-medium" aria-live="polite">
+              <Loader2 className="size-4 animate-spin text-violet-600" aria-hidden />
+              {phase === "prepare" ? "Préparation des photos…" : "Génération en cours…"}
+              <span className="font-normal tabular-nums text-muted-foreground" aria-hidden>
+                {seconds} s
+              </span>
+            </p>
+            {/* Étapes menées EN PARALLÈLE par le serveur, avec leur durée habituelle. */}
+            <ul className="grid gap-1.5 text-sm text-muted-foreground">
               {[
-                STEPS.studio,
-                ...(extraCount === 0 ? [] : [`${extraCount} photo${extraCount > 1 ? "s" : ""} IA sur fond blanc (OpenAI)`]),
-                ...(configured ? [STEPS.text] : []),
-              ].map((step) => (
+                ...(configured ? [[STEPS.text, TYPICAL_SECONDS.text] as const] : []),
+                [STEPS.studio, TYPICAL_SECONDS.studio] as const,
+                ...(extraCount === 0 ? [] : [[`${extraCount} photo${extraCount > 1 ? "s" : ""} IA sur fond blanc (OpenAI)`, TYPICAL_SECONDS.aiScene] as const]),
+              ].map(([step, typical]) => (
                 <li key={step} className="flex items-center gap-2">
-                  <Loader2 className="size-4 animate-spin text-muted-foreground" aria-hidden />
-                  {step}
+                  <span className="size-1.5 shrink-0 rounded-full bg-violet-400 motion-safe:animate-pulse" aria-hidden />
+                  <span className="text-foreground">{step}</span>
+                  <span className="tabular-nums">{typical}</span>
                 </li>
               ))}
             </ul>
             <p className="text-sm text-muted-foreground">
-              {aiScenes ? "Génération en cours, environ une minute. Ne fermez pas la page." : "Génération en cours, quelques secondes…"}
+              {aiScenes
+                ? "Les photos IA sont les plus longues : environ 30 s à 1 min au total. Ne fermez pas la page."
+                : "Environ 5 à 10 secondes. Ne fermez pas la page."}
             </p>
           </div>
         ) : (

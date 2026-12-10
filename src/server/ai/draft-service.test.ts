@@ -1,0 +1,95 @@
+// Brouillon IA : le TEXTE (étape la plus longue sans photos IA) démarre sans attendre l'enregistrement de la photo ;
+// photo refusée → texte lancé rattaché à rien (refusé) ; copie en mémoire illisible → repli sur la taille 800 enregistrée.
+// Base, fichiers, détourage et OpenAI simulés.
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const s = vi.hoisted(() => ({
+  events: [] as string[],
+  releaseUpload: null as null | (() => void),
+  uploadOk: true,
+  textPhotoOk: true,
+  rejected: 0,
+  generations: [] as Record<string, unknown>[],
+}));
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    productDraft: { findMany: async () => [], create: async () => void s.events.push("brouillon créé") },
+    aiGeneration: {
+      create: async ({ data }: { data: Record<string, unknown> }) => void s.generations.push(data),
+      updateMany: async ({ data }: { data: { status: string } }) => void (data.status === "REJECTED" && s.rejected++),
+    },
+    category: { findMany: async () => [{ id: "c1", name: "Entretien", slug: "entretien" }] },
+    product: { findMany: async () => [] },
+  },
+}));
+vi.mock("@/server/media/images", () => ({
+  processImage: async (_file: File) => {
+    if (_file.name === "photo.jpg") {
+      s.events.push("enregistrement photo : début");
+      await new Promise<void>((resolve) => (s.releaseUpload = resolve));
+      s.events.push("enregistrement photo : fin");
+      return s.uploadOk ? { ok: true, image: { key: "products/d/photo", width: 2400, height: 1800 } } : { ok: false, error: "Ce fichier n'est pas une image lisible." };
+    }
+    return { ok: true, image: { key: `products/d/${_file.name}`, width: 800, height: 800 } };
+  },
+  readReferenceImage: async () => (s.textPhotoOk ? { ok: true, png: Buffer.from("png"), webp: Buffer.from("memoire-800") } : { ok: false, error: "illisible" }),
+  deleteImageFiles: async () => {},
+}));
+vi.mock("@/server/media/storage", () => ({ localStorage: { read: async (file: string) => Buffer.from(file) } }));
+vi.mock("./studio-cutout", () => ({ cutoutProduct: async () => ({}), composeWhite: async () => Buffer.from("blanc") }));
+vi.mock("./budget", () => ({ budgetError: async () => null, plannedCostUsd: () => 0 }));
+vi.mock("./client", () => ({ currentKeyHint: async () => null }));
+vi.mock("@/server/products/images-service", () => ({ rotateImage: vi.fn() }));
+vi.mock("./scenes-openai", () => ({ sceneFromOpenAi: vi.fn(), estimateImageCostUsd: () => 0 }));
+vi.mock("./product-text", () => ({
+  generateProductText: async (photos: Buffer[]) => {
+    s.events.push(`texte : appel OpenAI (${photos[0]!.toString()})`);
+    // Débloque l'enregistrement : prouve que le texte a démarré AVANT sa fin.
+    s.releaseUpload?.();
+    return { suggestion: { name: "Éponge", description: "Double face.", category: null }, model: "m", inputTokens: 1, outputTokens: 1 };
+  },
+}));
+
+import { createProductDraft } from "./draft-service";
+
+const file = () => new File([new Uint8Array([1])], "photo.jpg", { type: "image/jpeg" });
+const hints = { name: "", description: "", brand: "", reference: "", categoryName: "", notes: "" };
+const create = () => createProductDraft(file(), [], hints, "admin", { extraCount: 0 });
+
+beforeEach(() => {
+  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [] });
+  vi.spyOn(console, "info").mockImplementation(() => {});
+});
+
+describe("vitesse du brouillon IA", () => {
+  it("le texte part chez OpenAI PENDANT l'enregistrement de la photo (copie 800 px en mémoire)", async () => {
+    const result = await create();
+    expect(result).toMatchObject({ ok: true, text: { ok: true }, studio: { ok: true } });
+    expect(s.events.indexOf("texte : appel OpenAI (memoire-800)")).toBeLessThan(s.events.indexOf("enregistrement photo : fin"));
+    // Historique : le texte reste rattaché à la photo enregistrée.
+    expect(s.generations.find((g) => g.type === "TEXT")).toMatchObject({ inputImageKey: "products/d/photo", status: "PENDING" });
+  });
+
+  it("journal du serveur : durée totale et étapes (où passe le temps)", async () => {
+    await create();
+    expect(console.info).toHaveBeenCalledWith(expect.stringMatching(/^\[IA\] Brouillon .+ prêt en \d+\.\d s — .*photo enregistrée .*texte .*fond blanc/));
+  });
+
+  it("photo refusée : erreur affichée, texte déjà lancé marqué « refusé » (rattaché à rien)", async () => {
+    s.uploadOk = false;
+    expect(await create()).toEqual({ ok: false, message: "Ce fichier n'est pas une image lisible." });
+    expect(s.rejected).toBe(1);
+    expect(s.events).not.toContain("brouillon créé");
+  });
+
+  it("copie en mémoire illisible (rare) : texte fait APRÈS l'enregistrement, sur la taille 800 enregistrée", async () => {
+    s.textPhotoOk = false;
+    const pending = create();
+    await vi.waitFor(() => expect(s.releaseUpload).not.toBeNull());
+    s.releaseUpload!();
+    expect(await pending).toMatchObject({ ok: true, text: { ok: true } });
+    expect(s.events).toContain("texte : appel OpenAI (products/d/photo-800.webp)");
+    expect(s.events.indexOf("enregistrement photo : fin")).toBeLessThan(s.events.findIndex((e) => e.startsWith("texte")));
+  });
+});

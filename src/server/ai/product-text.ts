@@ -4,7 +4,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { aiModel, createOpenAiClient, currentKeyHint, openai } from "./client";
+import { aiModel, aiReasoningEffort, createOpenAiClient, currentKeyHint, openai } from "./client";
 import { keyHint as hintOf } from "./key-check";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, logAiError } from "./errors";
 import {
@@ -29,26 +29,40 @@ export async function generateProductText(
   categories: readonly CategoryOption[] = [],
 ): Promise<{ suggestion: ProductTextSuggestion; model: string; inputTokens: number; outputTokens: number }> {
   const model = aiModel();
-  const response = await (await openai()).responses.create({
-    model,
-    instructions: PRODUCT_TEXT_INSTRUCTIONS,
-    input: [
-      {
-        role: "user",
-        content: [
-          { type: "input_text", text: buildProductTextPrompt(hints, photosWebp.length, categories) },
-          ...photosWebp.map((photo) => ({
-            type: "input_image" as const,
-            image_url: `data:image/webp;base64,${photo.toString("base64")}`,
-            detail: "auto" as const,
-          })),
-        ],
-      },
-    ],
-    text: { format: { type: "json_schema", name: "fiche_produit", schema: PRODUCT_TEXT_SCHEMA, strict: true } },
-    max_output_tokens: 2000,
-    store: false, // OpenAI ne conserve pas la conversation
-  });
+  const client = await openai();
+  const effort = aiReasoningEffort();
+  const request = (withEffort: boolean) =>
+    client.responses.create({
+      model,
+      // Réflexion limitée (« low ») : réponse ≈ 2 fois plus rapide, même qualité de rangement (voir aiReasoningEffort).
+      ...(withEffort && effort ? { reasoning: { effort } } : {}),
+      instructions: PRODUCT_TEXT_INSTRUCTIONS,
+      input: [
+        {
+          role: "user",
+          content: [
+            { type: "input_text", text: buildProductTextPrompt(hints, photosWebp.length, categories) },
+            ...photosWebp.map((photo) => ({
+              type: "input_image" as const,
+              image_url: `data:image/webp;base64,${photo.toString("base64")}`,
+              detail: "auto" as const,
+            })),
+          ],
+        },
+      ],
+      text: { format: { type: "json_schema", name: "fiche_produit", schema: PRODUCT_TEXT_SCHEMA, strict: true } },
+      max_output_tokens: 2000,
+      store: false, // OpenAI ne conserve pas la conversation
+    });
+  let response;
+  try {
+    response = await request(true);
+  } catch (error) {
+    // Modèle configuré (OPENAI_MODEL) qui ne connaît pas ce réglage : nouvel essai sans, plutôt qu'un échec.
+    if (!effort || !isUnsupportedReasoning(error)) throw error;
+    console.warn(`[IA] Le modèle ${model} refuse reasoning.effort=${effort} : appel refait sans ce réglage (OPENAI_REASONING_EFFORT=default pour ne plus l'envoyer).`);
+    response = await request(false);
+  }
   const output = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
   const suggestion: ProductTextSuggestion | null = output
     ? { name: output.name, description: output.description, category: resolveCategory(output, categories, output.name) }
@@ -57,6 +71,12 @@ export async function generateProductText(
     throw new AiError("bad_response", `status=${response.status} ${response.incomplete_details?.reason ?? ""} ${response.output_text.slice(0, 200)}`);
   }
   return { suggestion, model, inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
+}
+
+/** Requête refusée (400) à cause du paramètre de réflexion (modèle sans « reasoning », ou valeur non prise en charge). */
+function isUnsupportedReasoning(error: unknown): boolean {
+  const e = error as { status?: number; message?: string; param?: string | null } | null;
+  return e?.status === 400 && (/reasoning/i.test(e.param ?? "") || /reasoning/i.test(e.message ?? ""));
 }
 
 /**

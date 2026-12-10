@@ -1,10 +1,11 @@
 // Brouillon IA d'un NOUVEAU produit (page « Nouveau produit », bouton « Générer avec l'IA »).
 // Sans authentification : appelé par draft-actions.ts, qui vérifie l'admin AVANT.
 //
-// 1. createProductDraft : la photo envoyée est enregistrée, puis EN PARALLÈLE :
-//      - détourage local → photo principale fond blanc, produit intact au pixel près, gratuit ;
-//      - nom + description (petit modèle OpenAI « vision », ≈ 0,001 $) ;
-//      - en option : 1 ou 2 photos redessinées par OpenAI (≈ 0,05 $ chacune).
+// 1. createProductDraft — tout ce qui est indépendant tourne EN PARALLÈLE (docs/ai.md › Vitesse) :
+//      - nom + description (petit modèle OpenAI « vision », ≈ 0,001 $) : lancé DÈS RÉCEPTION, sur une copie 800 px
+//        lue en mémoire, sans attendre l'enregistrement de la photo (c'est l'étape la plus longue sans photos IA) ;
+//      - enregistrement de la photo, puis détourage local → photo principale fond blanc, produit intact, gratuit ;
+//      - en option : 1 ou 2 photos redessinées par OpenAI (≈ 0,05 $ chacune, 25 s environ).
 //    Les montages gratuits « produit d'origine » (studio, table) ne sont plus ici : section Photos de la fiche
 //    (src/server/products/montage.ts).
 //    Chaque partie peut échouer seule : les autres restent utilisables.
@@ -15,7 +16,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { deleteImageFiles, processImage, type ProcessedImage } from "@/server/media/images";
+import { deleteImageFiles, processImage, readReferenceImage, type ProcessedImage } from "@/server/media/images";
 import { localStorage } from "@/server/media/storage";
 import type { AiGenerationType } from "@/generated/prisma/client";
 import { isMultiPack } from "@/lib/multi-pack";
@@ -54,7 +55,8 @@ type PartOutcome = { value: unknown; output: object; model: string; inputTokens?
 
 /** Exécute une partie, l'enregistre dans ai_generations (PENDING ou FAILED) et la traduit pour l'interface. */
 async function runPart<T>(
-  ctx: { draftId: string; adminUserId: string; inputImageKey: string },
+  /** inputImageKey : connue une fois la photo enregistrée (le texte peut être lancé avant). */
+  ctx: { draftId: string; adminUserId: string; inputImageKey: string | null },
   type: AiGenerationType,
   provider: "local" | "openai",
   fallbackModel: string,
@@ -140,40 +142,77 @@ export async function createProductDraft(
   /** extraCount : 0 à 2 photos supplémentaires générées par l'IA (payantes). */
   options: { extraCount: ExtraCount; sceneBackground?: SceneBackground },
 ): Promise<DraftResult> {
-  await cleanupStaleDrafts();
+  // Brouillons abandonnés (> 24 h) : nettoyés en arrière-plan, sans retarder cette génération.
+  void cleanupStaleDrafts().catch((error) => console.error("[IA] nettoyage des brouillons abandonnés impossible :", error));
+  const started = Date.now();
+  const elapsed = () => ((Date.now() - started) / 1000).toFixed(1);
+  const timings: string[] = [];
+  const timed = <T,>(label: string, promise: Promise<T>) => promise.finally(() => timings.push(`${label} ${elapsed()} s`));
+
   const draftId = crypto.randomUUID();
-  const uploaded = await processImage(file, "product", draftId);
-  if (!uploaded.ok) return { ok: false, message: uploaded.error };
+  const ctx = { draftId, adminUserId, inputImageKey: null as string | null };
+  // Enregistrement de la photo (4 tailles WebP) lancé tout de suite ; la clé est notée dès qu'elle est connue.
+  const uploading = timed("photo enregistrée", processImage(file, "product", draftId));
+  void uploading.then((u) => {
+    if (u.ok) ctx.inputImageKey = u.image.key;
+  });
+  const aiSceneCount = options.extraCount;
+  // En même temps : copie 800 px EN MÉMOIRE pour le texte (mêmes contrôles que l'envoi) + plafond du site, vérifié
+  // une fois pour toutes les parties payantes demandées.
+  const [textPhoto, overBudget] = await Promise.all([readReferenceImage(file), budgetError(plannedCostUsd(aiSceneCount, references.length))]);
+  const guard = () => {
+    if (overBudget) throw overBudget;
+  };
+  // Un seul exemplaire mis en avant, sauf lot / pack (d'après le nom saisi et les notes pour l'IA).
+  const singleItem = !isMultiPack(hints.name, hints.notes);
+
+  const textPart = (photo: Promise<Buffer | null>) =>
+    runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {
+      guard();
+      // Liste COMPLÈTE des catégories (y compris masquées), avec des exemples de produits déjà rangés.
+      const [categories, main] = await Promise.all([categoriesWithExamples(), photo]);
+      if (!main) throw new AiError("bad_response", "photo illisible pour le texte");
+      const result = await generateProductText([main, ...references.map((r) => r.webp)], hints, categories);
+      await uploading; // historique (ai_generations) : rattaché à la photo enregistrée
+      return {
+        value: result.suggestion,
+        output: result.suggestion,
+        model: result.model,
+        inputTokens: result.inputTokens,
+        outputTokens: result.outputTokens,
+        costUsd: estimateCostUsd(result.model, result.inputTokens, result.outputTokens),
+      };
+    });
+  // TEXTE : démarré MAINTENANT (n'attend ni l'enregistrement de la photo ni le détourage).
+  const earlyText = textPhoto.ok ? timed("texte", textPart(Promise.resolve(textPhoto.webp))) : null;
+
+  const uploaded = await uploading;
+  if (!uploaded.ok) {
+    // Photo refusée : le texte éventuellement lancé n'est rattaché à rien (proposition refusée, coût tracé).
+    if (earlyText) {
+      await earlyText;
+      await prisma.aiGeneration.updateMany({ where: { draftId, status: "PENDING" }, data: { status: "REJECTED", decidedAt: new Date() } });
+    }
+    return { ok: false, message: uploaded.error };
+  }
   const original = toDraftImage(uploaded.image);
+  ctx.inputImageKey = original.key;
   await prisma.productDraft.create({
     data: { id: draftId, originalKey: original.key, originalWidth: original.width, originalHeight: original.height, adminUserId },
   });
 
-  const [full, medium] = await Promise.all([
-    localStorage.read(`${original.key}-orig.webp`),
-    localStorage.read(`${original.key}-800.webp`),
-  ]);
-  if (!full || !medium) return { ok: false, message: "Photo introuvable après l'envoi. Réessayez." };
-  const ctx = { draftId, adminUserId, inputImageKey: original.key };
+  const full = await localStorage.read(`${original.key}-orig.webp`);
+  if (!full) return { ok: false, message: "Photo introuvable après l'envoi. Réessayez." };
 
-  // Plafond du site : vérifié une fois pour toutes les parties payantes demandées.
-  const aiSceneCount = options.extraCount;
-  const overBudget = await budgetError(plannedCostUsd(aiSceneCount, references.length));
-  const guard = () => {
-    if (overBudget) throw overBudget;
-  };
-
-  // Un seul exemplaire mis en avant, sauf lot / pack (d'après le nom saisi et les notes pour l'IA).
-  const singleItem = !isMultiPack(hints.name, hints.notes);
-  const studio = runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
+  const studio = timed("fond blanc", runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
     const image = toDraftImage(await storePng(await composeWhite(await cutoutProduct(full, { singleItem })), draftId, "studio.png"));
     return { value: image, output: { ...image, role: "studio" }, model: "isnet-general-use", costUsd: 0 };
-  });
+  }));
   const background = options.sceneBackground ?? DEFAULT_SCENE_BACKGROUND;
   const aiScenes = aiSceneCount > 0
     ? ([0, 1] as const).slice(0, aiSceneCount).map((index) => {
         const slot: ExtraSlot = index === 0 ? "ai-0" : "ai-1";
-        return runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
+        return timed(`photo IA ${index + 1}`, runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
           guard();
           const result = await sceneFromOpenAi(full, index, background, singleItem, references.map((r) => r.png));
           const image = toDraftImage(await storePng(result.png, draftId, `${slot}.png`));
@@ -185,25 +224,15 @@ export async function createProductDraft(
             outputTokens: result.outputTokens,
             costUsd: estimateImageCostUsd(result.model, result.inputTokens, result.outputTokens),
           };
-        }).then((part): DraftExtra => ({ slot, label: aiSceneLabel(background, index, secondViewFor(references.length)), part }));
+        })).then((part): DraftExtra => ({ slot, label: aiSceneLabel(background, index, secondViewFor(references.length)), part }));
       })
     : [];
-  const text = runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {
-    guard();
-    // Liste COMPLÈTE des catégories (y compris masquées), avec des exemples de produits déjà rangés.
-    const categories = await categoriesWithExamples();
-    const result = await generateProductText([medium, ...references.map((r) => r.webp)], hints, categories);
-    return {
-      value: result.suggestion,
-      output: result.suggestion,
-      model: result.model,
-      inputTokens: result.inputTokens,
-      outputTokens: result.outputTokens,
-      costUsd: estimateCostUsd(result.model, result.inputTokens, result.outputTokens),
-    };
-  });
+  // Repli (copie en mémoire illisible, cas très rare) : texte à partir de la taille 800 enregistrée.
+  const text = earlyText ?? timed("texte", textPart(localStorage.read(`${original.key}-800.webp`)));
 
   const [studioResult, textResult, extras] = await Promise.all([studio, text, Promise.all(aiScenes)]);
+  // Journal du serveur : où passe le temps (« prêt en 4.2 s — photo enregistrée 1.1 s, texte 3.9 s, fond blanc 4.2 s »).
+  console.info(`[IA] Brouillon ${draftId} prêt en ${elapsed()} s — ${timings.join(", ")}`);
   return { ok: true, draftId, original, studio: studioResult, extras, text: textResult };
 }
 

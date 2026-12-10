@@ -33,16 +33,20 @@ export async function generateProductDraftAction(formData: FormData): Promise<Dr
   if (!upload.ok) return { ok: false, message: upload.error };
   const referenceFiles = formData.getAll("references");
   if (referenceFiles.length > MAX_AI_PHOTOS - 1) return { ok: false, message: `${MAX_AI_PHOTOS} photos au maximum.` };
-  const references: ReferencePhoto[] = [];
-  for (const [index, value] of referenceFiles.entries()) {
-    const label = `Photo ${index + 2}`;
-    const ref = readUploadedFile(value);
-    if (!ref.ok) return { ok: false, message: `${label} : ${ref.error}` };
-    if (ref.file.size > MAX_AI_REFERENCE_BYTES) return { ok: false, message: `${label} : fichier trop lourd (4 Mo maximum).` };
-    const read = await readReferenceImage(ref.file);
-    if (!read.ok) return { ok: false, message: `${label} : ${read.error}` };
-    references.push({ png: read.png, webp: read.webp });
-  }
+  // Photos de référence lues EN PARALLÈLE ; la 1re refusée (dans l'ordre) est signalée.
+  const read = await Promise.all(
+    referenceFiles.map(async (value, index): Promise<{ ok: true; photo: ReferencePhoto } | { ok: false; message: string }> => {
+      const label = `Photo ${index + 2}`;
+      const ref = readUploadedFile(value);
+      if (!ref.ok) return { ok: false, message: `${label} : ${ref.error}` };
+      if (ref.file.size > MAX_AI_REFERENCE_BYTES) return { ok: false, message: `${label} : fichier trop lourd (4 Mo maximum).` };
+      const image = await readReferenceImage(ref.file);
+      return image.ok ? { ok: true, photo: { png: image.png, webp: image.webp } } : { ok: false, message: `${label} : ${image.error}` };
+    }),
+  );
+  const refused = read.find((r) => !r.ok);
+  if (refused && !refused.ok) return { ok: false, message: refused.message };
+  const references: ReferencePhoto[] = read.flatMap((r) => (r.ok ? [r.photo] : []));
   const name = String(formData.get("name") ?? "").slice(0, 120);
   const categoryId = String(formData.get("categoryId") ?? "");
   const category = uuid.safeParse(categoryId).success

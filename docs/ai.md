@@ -98,6 +98,7 @@ faces jamais photographiées. Les montages et images IA gardent la face visible 
 | `OPENAI_API_KEY` | Clé de **repli**, utilisée seulement si le magasin n'a pas enregistré la sienne dans l'admin. Jamais préfixée `NEXT_PUBLIC_` |
 | `APP_ENCRYPTION_KEY` | Secret (≥ 32 caractères, `openssl rand -base64 32`) qui chiffre la clé saisie dans l'admin. **Obligatoire** pour l'enregistrer. Ne jamais le changer ni le perdre |
 | `OPENAI_MODEL` | Modèle texte + lecture de photo (défaut `gpt-6-luna`, le plus économique) |
+| `OPENAI_REASONING_EFFORT` | Réflexion du modèle texte : `low` (défaut), `none`, `medium`, `high`, ou `default` (réglage du modèle, paramètre non envoyé). Voir « Vitesse » |
 | `OPENAI_IMAGE_MODEL` | Modèle des mises en scène IA optionnelles (défaut `gpt-image-2.5-sunburst`) |
 | `AI_MONTHLY_BUDGET_USD` | Plafond mensuel des dépenses IA du site (défaut 10) |
 | `MODELS_DIR` | Dossier du modèle de détourage (défaut `./storage/models`) |
@@ -310,3 +311,39 @@ remplacement, suppression et photo principale fonctionnent normalement (vérifi�
   référence montrant la boîte ou la notice sert seulement à lire les détails (jamais dessinée).
 - **Limite** : la photo principale « fond blanc » (détourage local ISNet, gratuit, sans consigne) garde l'objet le plus
   visible ; si le carton est au premier plan, préférer une photo du produit seul ou les photos IA.
+
+## Vitesse (10/12/2026)
+
+**Mesures** (base de dev, 12/2026) — durées par partie enregistrées dans `ai_generations.duration_ms` :
+
+| Partie | Médiane avant | Remarque |
+|---|---|---|
+| Nom + description (`gpt-6-luna`) | **9,5 s** (jusqu'à 26 s) | étape la plus longue sans photos IA |
+| Fond blanc (détourage local) | 2,9 s | |
+| Photo IA (`gpt-image-2.5-sunburst`, option) | **24 s** (jusqu'à 65 s) | la plus longue quand elle est demandée |
+| Enregistrement d'une photo 12 Mpx (4 tailles) | 1,1 s sur Mac M, nettement plus sur le serveur (1 vCPU) | avant toute autre étape |
+| Catégories + exemples (base), photo de référence | 0,2 s / 0,3 s | négligeables |
+
+Appel texte seul, même photo (4 produits, dont 3 au rangement ambigu : DA-60, croisillons, brosse) :
+réflexion par défaut du modèle (`medium`) **3,6 à 6,8 s** ; `low` **1,7 à 5,5 s** ; `none` 1,6 à 3,4 s.
+**Même catégorie choisie dans tous les cas** ; `none` écrit des descriptions plus courtes (225 à 300 caractères
+contre 300 à 440). `minimal` est refusé par ce modèle.
+
+**Optimisations appliquées**
+1. `reasoning.effort = "low"` pour le texte (`aiReasoningEffort`, `OPENAI_REASONING_EFFORT`) ; si un autre modèle
+   refuse ce réglage, l'appel est refait sans lui (journalisé) au lieu d'échouer.
+2. Le texte part chez OpenAI **dès réception**, sur une copie 800 px lue en mémoire (`readReferenceImage`), sans
+   attendre l'enregistrement de la photo ni le détourage (`createProductDraft`).
+3. Photo principale **réduite dans le navigateur** à 2400 px (plus grande taille conservée), JPEG 0,92 : ≈ 1,4 Mo au
+   lieu de 4 à 8 Mo → envoi et traitement serveur plus courts, métadonnées (GPS) retirées dès le téléphone.
+4. Photos de référence lues **en parallèle** ; nettoyage des brouillons abandonnés **en arrière-plan**.
+5. Affichage : « Préparation des photos… » puis « Génération en cours… » avec **secondes écoulées** et durée
+   habituelle de chaque partie.
+6. Journal du serveur, à chaque brouillon : `[IA] Brouillon … prêt en 3.3 s — photo enregistrée 0.8 s, texte 2.9 s,
+   fond blanc 3.3 s` (temps écoulé depuis le début à la fin de chaque partie).
+
+Sans photos IA, le temps d'attente devient celui de la partie la plus longue entre le texte (≈ 2 à 5 s) et le fond
+blanc (≈ 3 s), au lieu de « photo enregistrée + texte (≈ 10 s) ». Avec photos IA, elles restent l'étape la plus longue
+(≈ 25 s, imposée par le modèle d'image) : piste suivante, afficher texte et fond blanc dès qu'ils sont prêts
+pendant que les photos IA continuent (demande de revoir la sélection des photos du formulaire).
+

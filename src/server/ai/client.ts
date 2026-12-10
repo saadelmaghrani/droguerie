@@ -22,6 +22,18 @@ export function aiModel(): string {
   return process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
 }
 
+export type TextReasoningEffort = "none" | "low" | "medium" | "high";
+/**
+ * Effort de « réflexion » du modèle texte (nom, description, catégorie). Par défaut « low » : mesuré 2 fois plus
+ * rapide que le réglage du modèle (medium), même catégorie choisie, description complète (docs/ai.md › Vitesse).
+ * OPENAI_REASONING_EFFORT = none | low | medium | high ; « default » : réglage du modèle (paramètre non envoyé).
+ */
+export function aiReasoningEffort(): TextReasoningEffort | null {
+  const value = process.env.OPENAI_REASONING_EFFORT?.trim().toLowerCase();
+  if (value === "default") return null;
+  return value === "none" || value === "low" || value === "medium" || value === "high" ? value : "low";
+}
+
 /** AI_ENABLED du .env : repli tant que l'interrupteur n'a jamais été réglé dans l'admin. */
 export function aiEnabledFromEnv(): boolean {
   return process.env.AI_ENABLED?.trim().toLowerCase() === "true";
