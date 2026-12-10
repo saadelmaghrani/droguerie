@@ -95,6 +95,7 @@ transparent sont générés : 32 (onglet), 180 (écran d'accueil iPhone), 512 (A
 | `/favicon.ico` (`src/app/favicon.ico/route.ts`, demandes directes) | PNG 32 du favicon enregistré, sinon l'icône par défaut (`src/server/media/default-favicon.ts`) ; cache 5 min + ETag |
 
 L'ancien fichier `src/app/favicon.ico` a été remplacé par cette route : un fichier à cet endroit serait prioritaire sur
-les icônes des Paramètres (règle de Next.js). Sans favicon choisi, l'icône par défaut reste la même qu'avant.
+les icônes des Paramètres (règle de Next.js). Sans favicon choisi : icône par défaut, la lettre **« A »** seule,
+centrée, gris très foncé sur fond transparent (`.ico` 16 / 32 / 48 px).
 Un navigateur garde parfois l'ancienne icône d'un onglet déjà ouvert : recharger la page suffit.
 
