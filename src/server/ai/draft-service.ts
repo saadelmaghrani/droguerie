@@ -221,7 +221,7 @@ export async function createProductDraft(
         const slot: ExtraSlot = index === 0 ? "ai-0" : "ai-1";
         return timed(`photo IA ${index + 1}`, runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
           guard();
-          const result = await sceneFromOpenAi(full!, index, background, singleItem, references.map((r) => r.png));
+          const result = await sceneFromOpenAi(full!, index, background, singleItem, references.map((r) => r.png), { name: hints.name, notes: hints.notes });
           const image = toDraftImage(await storePng(result.png, draftId, `${slot}.png`));
           return {
             value: image,

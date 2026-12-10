@@ -11,6 +11,7 @@ const s = vi.hoisted(() => ({
   rejected: 0,
   generations: [] as Record<string, unknown>[],
   cutouts: 0,
+  sceneArgs: [] as unknown[][],
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -43,7 +44,7 @@ vi.mock("./budget", () => ({ budgetError: async () => null, plannedCostUsd: () =
 vi.mock("./client", () => ({ currentKeyHint: async () => null }));
 vi.mock("@/server/products/images-service", () => ({ rotateImage: vi.fn() }));
 vi.mock("./scenes-openai", () => ({
-  sceneFromOpenAi: async () => ({ png: Buffer.from("scene"), model: "image", inputTokens: 1, outputTokens: 1 }),
+  sceneFromOpenAi: async (...args: unknown[]) => (s.sceneArgs.push(args), { png: Buffer.from("scene"), model: "image", inputTokens: 1, outputTokens: 1 }),
   estimateImageCostUsd: () => 0,
 }));
 vi.mock("./product-text", () => ({
@@ -62,7 +63,7 @@ const hints = { name: "", description: "", brand: "", reference: "", categoryNam
 const create = (extraCount: 0 | 1 = 0) => createProductDraft(file(), [], hints, "admin", { extraCount });
 
 beforeEach(() => {
-  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0 });
+  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0, sceneArgs: [] });
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
@@ -111,5 +112,7 @@ describe("option « Aucune » photo IA", () => {
     const result = await create(1);
     expect(result).toMatchObject({ ok: true, studio: { ok: true }, extras: [{ slot: "ai-0", part: { ok: true } }] });
     expect(s.cutouts).toBe(1);
+    // Nom et notes saisis transmis au générateur d'image (reconnaître le contenu d'un emballage).
+    expect(s.sceneArgs[0]!.at(-1)).toEqual({ name: "", notes: "" });
   });
 });
