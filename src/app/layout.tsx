@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { faviconIcons } from "@/lib/favicon";
+import { DEFAULT_FAVICON_VERSION } from "@/server/media/default-favicon";
 import "./globals.css";
 
 // La variable CSS doit s'appeler --font-sans : c'est le nom attendu par le thème
@@ -22,7 +23,7 @@ export const metadata: Metadata = {
   title: "Droguerie",
   description: "Catalogue de produits de la droguerie.",
   // Pages hors site public et admin (ex. page introuvable) : /favicon.ico, qui suit lui aussi les Paramètres.
-  icons: faviconIcons(null),
+  icons: faviconIcons(null, DEFAULT_FAVICON_VERSION),
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

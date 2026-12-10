@@ -92,7 +92,7 @@ transparent sont générés : 32 (onglet), 180 (écran d'accueil iPhone), 512 (A
 | Où | Ce qui est servi |
 |---|---|
 | Balises `<link rel="icon">` / `apple-touch-icon` du site et de l'admin (`src/lib/favicon.ts`) | Adresses des PNG : **la clé change à chaque envoi**, donc la nouvelle icône s'affiche dès la page suivante (aucun cache à vider) |
-| `/favicon.ico` (`src/app/favicon.ico/route.ts`, demandes directes) | PNG 32 du favicon enregistré, sinon l'icône par défaut (`src/server/media/default-favicon.ts`) ; cache 5 min + ETag |
+| `/favicon.ico` (`src/app/favicon.ico/route.ts`, demandes directes) | PNG 32 du favicon enregistré, sinon l'icône par défaut (`src/server/media/default-favicon.ts`) ; cache 5 min + ETag **tiré du contenu**. Les pages appellent `/favicon.ico?v=<empreinte>` : si l'icône par défaut change, nouvelle adresse → le navigateur ne garde pas l'ancienne |
 
 L'ancien fichier `src/app/favicon.ico` a été remplacé par cette route : un fichier à cet endroit serait prioritaire sur
 les icônes des Paramètres (règle de Next.js). Sans favicon choisi : icône par défaut, la lettre **« A »** seule,

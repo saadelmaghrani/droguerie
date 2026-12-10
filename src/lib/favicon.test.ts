@@ -19,6 +19,11 @@ describe("icônes déclarées dans les pages", () => {
     expect(a).not.toBe(b);
   });
 
+  it("aucun favicon : icône par défaut versionnée (?v=…) — nouvelle adresse si l'icône par défaut change", () => {
+    expect(faviconIcons(null, "abc123")).toEqual({ icon: [{ url: "/favicon.ico?v=abc123", sizes: "any" }] });
+    expect(faviconIcons(null, "abc123")).not.toEqual(faviconIcons(null, "def456"));
+  });
+
   it("aucun favicon : icône par défaut (/favicon.ico)", () => {
     expect(faviconIcons(null)).toEqual({ icon: [{ url: DEFAULT_FAVICON_HREF, sizes: "any" }] });
     expect(DEFAULT_FAVICON_HREF).toBe("/favicon.ico");

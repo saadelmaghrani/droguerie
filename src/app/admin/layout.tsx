@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { faviconIcons } from "@/lib/favicon";
+import { DEFAULT_FAVICON_VERSION } from "@/server/media/default-favicon";
 import { getPublicSettings } from "@/server/catalogue/queries";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -11,7 +12,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // L'espace admin ne doit jamais apparaître dans Google.
     robots: { index: false, follow: false },
     // Même favicon que le site (Paramètres › Identité).
-    icons: faviconIcons(faviconKey),
+    icons: faviconIcons(faviconKey, DEFAULT_FAVICON_VERSION),
   };
 }
 

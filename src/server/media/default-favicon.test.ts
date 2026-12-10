@@ -1,7 +1,8 @@
 // Favicon par défaut : un vrai fichier .ico (16 / 32 / 48 px) montrant seulement la lettre « A », centrée.
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_FAVICON_ICO as ico } from "./default-favicon";
+import { createHash } from "node:crypto";
+import { DEFAULT_FAVICON_ICO as ico, DEFAULT_FAVICON_VERSION } from "./default-favicon";
 
 /** Entrées du répertoire ICO : taille + image (PNG). */
 const entries = () =>
@@ -12,6 +13,10 @@ const entries = () =>
   });
 
 describe("favicon par défaut", () => {
+  it("version = empreinte du CONTENU (change automatiquement si l'icône change)", () => {
+    expect(DEFAULT_FAVICON_VERSION).toBe(createHash("sha256").update(ico).digest("hex").slice(0, 10));
+  });
+
   it("fichier .ico valide : 16, 32 et 48 px, images PNG carrées", async () => {
     expect([ico.readUInt16LE(0), ico.readUInt16LE(2)]).toEqual([0, 1]); // en-tête ICO
     expect(entries().map((e) => e.size)).toEqual([16, 32, 48]);

@@ -14,7 +14,7 @@ const settings = vi.hoisted(() => ({ faviconKey: null as string | null }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/server/catalogue/queries", () => ({ getPublicSettings: async () => ({ faviconKey: settings.faviconKey }) }));
 
-import { DEFAULT_FAVICON_ICO } from "@/server/media/default-favicon";
+import { DEFAULT_FAVICON_ICO, DEFAULT_FAVICON_VERSION } from "@/server/media/default-favicon";
 import { GET } from "./route";
 afterAll(() => rmSync(UPLOADS, { recursive: true, force: true }));
 
@@ -56,6 +56,13 @@ describe("/favicon.ico", () => {
     const after = await get({ "if-none-match": etag });
     expect(after.status).toBe(200);
     expect(after.headers.get("content-type")).toBe("image/x-icon");
+  });
+
+  it("navigateur qui garde l'ANCIENNE icône par défaut (ETag « defaut ») : nouvelle icône envoyée, pas de 304", async () => {
+    const res = await get({ "if-none-match": '"defaut"' });
+    expect(res.status).toBe(200);
+    expect(Buffer.from(await res.arrayBuffer()).equals(DEFAULT_FAVICON_ICO)).toBe(true);
+    expect(res.headers.get("etag")).toBe(`"defaut-${DEFAULT_FAVICON_VERSION}"`);
   });
 
   it("fichier du favicon introuvable (supprimé à la main…) : icône par défaut, pas d'erreur", async () => {

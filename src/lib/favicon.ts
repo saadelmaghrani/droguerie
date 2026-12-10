@@ -13,8 +13,12 @@ export const FAVICON_ROUTE_MAX_AGE = 300;
 /** Sans favicon choisi : /favicon.ico (icône par défaut ; suit aussi les Paramètres pour les demandes directes). */
 export const DEFAULT_FAVICON_HREF = "/favicon.ico";
 
-export function faviconIcons(faviconKey: string | null): NonNullable<Metadata["icons"]> {
-  if (!faviconKey) return { icon: [{ url: DEFAULT_FAVICON_HREF, sizes: "any" }] };
+/**
+ * `defaultVersion` : version (contenu) de l'icône par défaut, ajoutée en « ?v=… » → nouvelle adresse dès que
+ * l'icône par défaut change (sinon le navigateur garde l'ancienne, ex. le « N » de Next.js).
+ */
+export function faviconIcons(faviconKey: string | null, defaultVersion?: string): NonNullable<Metadata["icons"]> {
+  if (!faviconKey) return { icon: [{ url: defaultVersion ? `${DEFAULT_FAVICON_HREF}?v=${defaultVersion}` : DEFAULT_FAVICON_HREF, sizes: "any" }] };
   return {
     icon: [
       { url: faviconUrl(faviconKey, 32), sizes: "32x32", type: "image/png" },
