@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
   // Développement uniquement : autorise l'ouverture du site depuis un téléphone sur le même Wi-Fi
   // (http://<adresse-du-Mac>:3000). Sans effet en production.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.16.*.*", "*.local"],
+  // Développement uniquement : pas de bouton rond « N » (outils de Next.js) en bas à gauche, qui recouvrait le bas
+  // du menu de l'admin (Paramètres, Mon compte). Les erreurs de compilation / d'exécution restent affichées.
+  // Rien à faire en production : ce bouton n'y existe pas.
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   reactCompiler: true,
