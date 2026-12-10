@@ -10,6 +10,7 @@ import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 import { readableTextColor } from "@/lib/color";
 import { priceMention } from "@/lib/price";
+import { faviconIcons } from "@/lib/favicon";
 import { siteUrl } from "@/lib/site-url";
 import { getPublicCategories, getPublicSettings } from "@/server/catalogue/queries";
 
@@ -24,6 +25,8 @@ export async function generateMetadata(): Promise<Metadata> {
     title: { default: s.seoTitle ?? s.storeName, template: `%s · ${s.storeName}` },
     description: s.seoDescription ?? `Catalogue de ${s.storeName}. ${priceMention(priced, total)}`,
     openGraph: { siteName: s.storeName, locale: "fr_MA", type: "website" },
+    // Favicon des Paramètres (adresse propre à chaque envoi : visible dès la page suivante).
+    icons: faviconIcons(s.faviconKey),
   };
 }
 

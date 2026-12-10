@@ -1,10 +1,19 @@
 import type { Metadata } from "next";
+import { connection } from "next/server";
+import { faviconIcons } from "@/lib/favicon";
+import { getPublicSettings } from "@/server/catalogue/queries";
 
-export const metadata: Metadata = {
-  title: { template: "%s · Administration", default: "Administration" },
-  // L'espace admin ne doit jamais apparaître dans Google.
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  await connection(); // Paramètres lus à la demande (jamais pendant le build)
+  const { faviconKey } = await getPublicSettings();
+  return {
+    title: { template: "%s · Administration", default: "Administration" },
+    // L'espace admin ne doit jamais apparaître dans Google.
+    robots: { index: false, follow: false },
+    // Même favicon que le site (Paramètres › Identité).
+    icons: faviconIcons(faviconKey),
+  };
+}
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
   return <div className="min-h-full flex-1 bg-slate-50 text-slate-900">{children}</div>;

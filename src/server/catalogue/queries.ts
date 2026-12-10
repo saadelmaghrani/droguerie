@@ -36,6 +36,8 @@ export type PublicSettings = {
   storeName: string;
   primaryColor: string;
   logoKey: string | null;
+  /** Favicon choisi dans les Paramètres (PNG 32 / 180 / 512) ; null → icône par défaut (/favicon.ico). */
+  faviconKey: string | null;
   heroTitle: string | null;
   heroSubtitle: string | null;
   heroCtaLabel: string | null;
@@ -77,6 +79,7 @@ export async function getPublicSettings(): Promise<PublicSettings> {
     storeName: row?.storeName ?? "Droguerie",
     primaryColor: row?.primaryColor ?? DEFAULT_PRIMARY_COLOR,
     logoKey: row?.logoKey ?? null,
+    faviconKey: row?.faviconKey ?? null,
     heroTitle: row?.heroTitle ?? null,
     heroSubtitle: row?.heroSubtitle ?? null,
     heroCtaLabel: row?.heroCtaLabel ?? null,

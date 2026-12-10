@@ -1,4 +1,4 @@
-# Images (photos produits, logo, bannière)
+# Images (photos produits, logo, favicon, bannière)
 
 ## Parcours d'une image
 
@@ -21,12 +21,13 @@ Navigateur ◄── GET /media/<clé>-<taille>.webp ────┘  cache 1 an
 | Photo produit | 320 (vignette), 800 (catalogue), 1600 (fiche) + original ≤ 2400 (pour l'IA) | `products/<id-produit>/<clé>-<taille>.webp` |
 | Logo (PNG, JPEG, WebP ou SVG ; 32 px minimum) | 128, 256, 512 (transparence conservée) | `settings/logo/<clé>-<taille>.webp` |
 | Bannière (1 à 3 images) | 800, 1600, 2400 | `settings/hero/<clé>-<taille>.webp` |
+| Favicon (PNG, JPEG, WebP ou SVG ; 32 px minimum) | 32, 180, 512 — **PNG carrés**, fond transparent, image centrée | `settings/favicon/<clé>-<taille>.png` |
 
 La clé est aléatoire (128 bits) et **jamais réutilisée** : un fichier ne change jamais, d'où le cache d'un an.
 Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 
 **Quand est-ce enregistré ?**
-- Logo, bannière (Paramètres) et image de catégorie : **uniquement au clic sur « Enregistrer »** (brouillon jusque-là).
+- Logo, favicon, bannière (Paramètres) et image de catégorie : **uniquement au clic sur « Enregistrer »** (brouillon jusque-là).
 - Section « Photos » de la fiche d'un produit **existant** : chaque action est **immédiate** (bouton dédié, message de
   confirmation) — Ajouter une photo, Remplacer, ← →, Définir comme principale, Revenir à la photo d'origine, Supprimer
   (avec confirmation), montages. Exception : les **rotations** restent en attente jusqu'à « Enregistrer ».
@@ -61,7 +62,7 @@ Remplacer une image crée une nouvelle clé et supprime les anciens fichiers.
 | Risque | Protection |
 |---|---|
 | Fichier déguisé (HTML renommé en .jpg) | Format détecté sur le contenu, pas sur l'extension |
-| SVG | Refusé, sauf logo : contrôlé puis converti en WebP (jamais servi en SVG) |
+| SVG | Refusé, sauf logo et favicon : contrôlé puis converti (WebP / PNG, jamais servi en SVG) |
 | « Bombe » de décompression | Plus de 50 millions de pixels refusés avant décodage |
 | Fuite de la position GPS du téléphone | Aucune métadonnée écrite en sortie |
 | Lecture de fichiers hors du dossier (`../../.env`) | Route `/media` : liste blanche stricte des noms + vérification du chemin dans `storage.ts` |

@@ -9,7 +9,7 @@ import path from "node:path";
 export interface Storage {
   write(file: string, data: Buffer): Promise<void>;
   read(file: string): Promise<Buffer | null>;
-  /** Supprime tous les fichiers dont le nom commence par `${key}-` (toutes les tailles). */
+  /** Supprime les fichiers `${key}-<suffixe>` (toutes les tailles ; .webp, sauf suffixe avec extension : « 32.png »). */
   removeVariants(key: string, suffixes: string[]): Promise<void>;
   /** Supprime un fichier précis (absent : rien à faire). */
   remove(file: string): Promise<void>;
@@ -49,7 +49,9 @@ export const localStorage: Storage = {
   },
 
   async removeVariants(key, suffixes) {
-    await Promise.all(suffixes.map((suffix) => rm(/*turbopackIgnore: true*/ resolveSafe(`${key}-${suffix}.webp`), { force: true })));
+    // « 320 » → <clé>-320.webp ; « 32.png » (favicon) → <clé>-32.png.
+    const fileOf = (suffix: string) => `${key}-${suffix}${suffix.includes(".") ? "" : ".webp"}`;
+    await Promise.all(suffixes.map((suffix) => rm(/*turbopackIgnore: true*/ resolveSafe(fileOf(suffix)), { force: true })));
   },
 
   async remove(file) {

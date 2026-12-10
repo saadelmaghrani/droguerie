@@ -1,4 +1,5 @@
 // GET /media/<clé>-<taille>.webp — sert les images enregistrées (dossier UPLOAD_DIR).
+// GET /media/settings/favicon/<clé>-<32|180|512>.png — favicon choisi dans les Paramètres (PNG : format d'icône universel).
 // GET /media/icons/<hex>.svg — pictogrammes ajoutés par l'admin (SVG reconstruit à l'envoi, src/lib/svg-icon.ts) ;
 // servis avec une politique de sécurité qui interdit tout script, même si le fichier est ouvert directement.
 // En production, Caddy pourra servir ce dossier directement (plus rapide) ; cette route
@@ -8,13 +9,15 @@ import { localStorage } from "@/server/media/storage";
 
 // Seuls les noms produits par le serveur sont acceptés : aucun « .. », aucune autre extension.
 const ALLOWED = /^(products\/[0-9a-f-]{36}|settings\/(logo|hero)|categories)\/[0-9a-f]{32}-(\d{3,4}|orig)\.webp$/;
+const FAVICON = /^settings\/favicon\/[0-9a-f]{32}-(32|180|512)\.png$/;
 const ICON = /^icons\/[0-9a-f]{32}\.svg$/;
 
 export async function GET(_request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   await connection(); // lecture disque à chaque requête (jamais pendant le build)
   const file = (await params).path.join("/");
   const isIcon = ICON.test(file);
-  if (!ALLOWED.test(file) && !isIcon) return new Response("Introuvable", { status: 404 });
+  const isFavicon = FAVICON.test(file);
+  if (!ALLOWED.test(file) && !isIcon && !isFavicon) return new Response("Introuvable", { status: 404 });
 
   const data = await localStorage.read(file);
   if (!data) return new Response("Introuvable", { status: 404 });
@@ -35,7 +38,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
 
   return new Response(new Uint8Array(data), {
     headers: {
-      "Content-Type": "image/webp",
+      "Content-Type": isFavicon ? "image/png" : "image/webp",
       "Content-Length": String(data.length),
       // Une clé n'est jamais réutilisée : le fichier ne change jamais → cache d'un an.
       "Cache-Control": "public, max-age=31536000, immutable",

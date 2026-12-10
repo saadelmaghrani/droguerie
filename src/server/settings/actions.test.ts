@@ -16,7 +16,7 @@ const UPLOADS = await vi.hoisted(async () => {
 });
 
 const db = vi.hoisted(() => ({
-  row: null as (Record<string, unknown> & { logoKey: string | null; heroImageKeys: string[] }) | null,
+  row: null as (Record<string, unknown> & { logoKey: string | null; faviconKey?: string | null; heroImageKeys: string[] }) | null,
   failUpdate: false,
   failCommit: false,
   /** Simule un autre onglet qui modifie la bannière entre la lecture et la transaction. */
@@ -40,7 +40,7 @@ vi.mock("@/lib/prisma", () => {
         if (db.concurrentHero) db.row = { ...db.row!, heroImageKeys: db.concurrentHero };
         const tx = {
           storeSettings,
-          $queryRaw: async () => (db.row ? [{ logo_key: db.row.logoKey, hero_image_keys: [...db.row.heroImageKeys] }] : []),
+          $queryRaw: async () => (db.row ? [{ logo_key: db.row.logoKey, favicon_key: db.row.faviconKey ?? null, hero_image_keys: [...db.row.heroImageKeys] }] : []),
         };
         try {
           const result = await fn(tx);
@@ -81,7 +81,7 @@ function form(fields: Record<string, string | File> = {}) {
 }
 
 beforeEach(() => {
-  db.row = { storeName: "Ancien nom", logoKey: null, heroImageKeys: [] };
+  db.row = { storeName: "Ancien nom", logoKey: null, faviconKey: null, heroImageKeys: [] };
   db.failUpdate = false;
   db.failCommit = false;
   db.concurrentHero = null;
@@ -144,6 +144,53 @@ describe("logo appliqué seulement au clic sur « Enregistrer »", () => {
     expect(logoFiles()).toEqual(before);
   });
 
+});
+
+describe("favicon appliqué seulement au clic sur « Enregistrer »", () => {
+  const icon = (key: string, size: number) => path.join(UPLOADS, `${key}-${size}.png`);
+
+  it("favicon choisi : 3 PNG carrés créés, clé enregistrée avec les autres champs (une écriture)", async () => {
+    const result = await saveStoreSettings(undefined, form({ faviconAction: "replace", faviconFile: await png(512, 512) }));
+    expect(result).toMatchObject({ ok: true });
+    expect(db.writes).toBe(1);
+    expect(db.row?.faviconKey).toMatch(/^settings\/favicon\/[0-9a-f]{32}$/);
+    for (const size of [32, 180, 512]) expect(existsSync(icon(db.row!.faviconKey!, size))).toBe(true);
+    expect(db.row?.logoKey).toBeNull(); // le logo n'est pas touché
+  });
+
+  it("remplacement : nouvelle clé (nouvelle adresse → pas d'ancienne icône en cache), anciens fichiers supprimés", async () => {
+    await saveStoreSettings(undefined, form({ faviconAction: "replace", faviconFile: await png(512, 512) }));
+    const first = db.row!.faviconKey!;
+    await saveStoreSettings(undefined, form({ faviconAction: "replace", faviconFile: await png(256, 256) }));
+    expect(db.row?.faviconKey).not.toBe(first);
+    expect(existsSync(icon(first, 32))).toBe(false);
+  });
+
+  it("retrait : clé vidée (icône par défaut), fichiers supprimés", async () => {
+    await saveStoreSettings(undefined, form({ faviconAction: "replace", faviconFile: await png(512, 512) }));
+    const key = db.row!.faviconKey!;
+    expect(await saveStoreSettings(undefined, form({ faviconAction: "remove" }))).toMatchObject({ ok: true });
+    expect(db.row?.faviconKey).toBeNull();
+    expect([32, 180, 512].some((size) => existsSync(icon(key, size)))).toBe(false);
+  });
+
+  it("sans brouillon : favicon inchangé ; fichier refusé : erreur sous le favicon, rien d'enregistré", async () => {
+    db.row!.faviconKey = "settings/favicon/ancien";
+    expect(await saveStoreSettings(undefined, form())).toMatchObject({ ok: true });
+    expect(db.row?.faviconKey).toBe("settings/favicon/ancien");
+    db.writes = 0;
+    const bad = await saveStoreSettings(undefined, form({ storeName: "Nouveau", faviconAction: "replace", faviconFile: new File([new Uint8Array([1, 2, 3])], "f.ico", { type: "image/x-icon" }) }));
+    expect(bad).toMatchObject({ ok: false, fieldErrors: { favicon: expect.stringMatching(/^Favicon : /) } });
+    expect(db.writes).toBe(0);
+    expect(db.row?.storeName).toBe("Droguerie Test"); // nom du 1er enregistrement, pas « Nouveau »
+  });
+
+  it("échec de la base : nouveau favicon supprimé (aucun fichier orphelin)", async () => {
+    const before = filesIn("favicon");
+    db.failUpdate = true;
+    await saveStoreSettings(undefined, form({ faviconAction: "replace", faviconFile: await png(512, 512) }));
+    expect(filesIn("favicon")).toEqual(before);
+  });
 });
 
 // Bannière : liste finale envoyée comme le fait le navigateur (appendHeroDraft).

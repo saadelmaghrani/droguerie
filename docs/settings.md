@@ -42,6 +42,7 @@ de bannière choisis ou retirés) ; « Enregistrer » s'active dès qu'il diffè
 | Identité | Nom du magasin | Obligatoire, 2 à 60 caractères |
 | | Couleur principale | `#RRGGBB` ; texte des boutons blanc ou foncé calculé automatiquement (contraste WCAG, `src/lib/color.ts`) |
 | | Logo | PNG, JPEG, WebP ou SVG ; **appliqué au clic sur « Enregistrer »** comme les autres champs (voir ci-dessous et [images.md](images.md)) |
+| | Favicon (icône de l'onglet) | Image carrée PNG, JPEG, WebP ou SVG (512 × 512 conseillé ; pas de `.ico`) ; aperçu d'onglet ; appliqué au clic sur « Enregistrer », **sans rebuild**. Retiré → icône par défaut. Voir « Favicon » ci-dessous |
 | Bannière | Titre / sous-titre / texte du bouton | 80 / 200 / 30 caractères |
 | | Images de la bannière | **1 à 3 images ordonnées** (ajout, retrait, ordre) ; affichées à tour de rôle en fondu (CSS, 6 s chacune ; une seule : fixe ; « réduire les animations » : la 1re seulement). Appliquées au clic sur « Enregistrer » |
 | Informations pratiques | Téléphone | Même conversion que WhatsApp (`src/lib/phone.ts`) ; affiché dans le pied de page |
@@ -81,3 +82,19 @@ formulaire après l'envoi et les interrupteurs Radix revenaient à leur valeur d
 par des tests de non-régression).
 
 - **Meta Pixel** : voir [site.md](site.md#meta-facebook-pixel).
+
+## Favicon
+
+Choisi dans **Identité › Favicon** (aucune modification du code ni rebuild). À l'enregistrement, 3 PNG carrés à fond
+transparent sont générés : 32 (onglet), 180 (écran d'accueil iPhone), 512 (Android, écrans haute densité) —
+`settings/favicon/<clé>-<taille>.png`, colonne `store_settings.favicon_key`.
+
+| Où | Ce qui est servi |
+|---|---|
+| Balises `<link rel="icon">` / `apple-touch-icon` du site et de l'admin (`src/lib/favicon.ts`) | Adresses des PNG : **la clé change à chaque envoi**, donc la nouvelle icône s'affiche dès la page suivante (aucun cache à vider) |
+| `/favicon.ico` (`src/app/favicon.ico/route.ts`, demandes directes) | PNG 32 du favicon enregistré, sinon l'icône par défaut (`src/server/media/default-favicon.ts`) ; cache 5 min + ETag |
+
+L'ancien fichier `src/app/favicon.ico` a été remplacé par cette route : un fichier à cet endroit serait prioritaire sur
+les icônes des Paramètres (règle de Next.js). Sans favicon choisi, l'icône par défaut reste la même qu'avant.
+Un navigateur garde parfois l'ancienne icône d'un onglet déjà ouvert : recharger la page suffit.
+

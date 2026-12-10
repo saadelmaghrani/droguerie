@@ -1,6 +1,6 @@
 "use server";
 // Action serveur des paramètres du magasin. Point d'entrée public : requireAdmin() en premier.
-// Tout est appliqué ici, au clic sur « Enregistrer » : champs, logo et image de bannière (store-images.ts).
+// Tout est appliqué ici, au clic sur « Enregistrer » : champs, logo, favicon et images de bannière (store-images.ts).
 
 import { DEFAULT_WHATSAPP_TEMPLATE, unknownVariables, WHATSAPP_TEMPLATE_MAX } from "@/lib/whatsapp-template";
 import { normalizeHomeOrder } from "@/lib/home-sections";
@@ -111,8 +111,12 @@ export async function saveStoreSettings(_previous: SettingsFormState, formData: 
   }
 
   // Images : traitées seulement une fois les champs valides ; une image refusée → rien n'est enregistré.
-  const current = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, heroImageKeys: true } });
-  const images = await prepareStoreImages(formData, { logoKey: current?.logoKey ?? null, heroImageKeys: current?.heroImageKeys ?? [] });
+  const current = await prisma.storeSettings.findUnique({ where: { id: 1 }, select: { logoKey: true, faviconKey: true, heroImageKeys: true } });
+  const images = await prepareStoreImages(formData, {
+    logoKey: current?.logoKey ?? null,
+    faviconKey: current?.faviconKey ?? null,
+    heroImageKeys: current?.heroImageKeys ?? [],
+  });
   if (!images.ok) return { ok: false, message: images.error, fieldErrors: { [images.kind]: images.error }, submissionId };
 
   const d = parsed.data;

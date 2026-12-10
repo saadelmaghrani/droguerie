@@ -13,7 +13,27 @@ export const IMAGE_PRESETS = {
   hero: { folder: "settings/hero", widths: [800, 1600, 2400] as const, keepOriginal: false },
   /** Image personnalisée d'une catégorie (tuiles de l'accueil, aperçu admin). */
   category: { folder: "categories", widths: [320, 800] as const, keepOriginal: false },
+  /**
+   * Favicon (icône de l'onglet) : PNG CARRÉS à fond transparent (format reconnu par tous les navigateurs) —
+   * 32 (onglet), 180 (écran d'accueil iPhone), 512 (Android, écrans haute densité).
+   */
+  favicon: { folder: "settings/favicon", widths: [32, 180, 512] as const, keepOriginal: false, format: "png" },
 } as const;
+
+/** Extension des fichiers d'un préréglage : WebP, sauf le favicon (PNG). */
+export function presetExtension(preset: ImagePreset): "webp" | "png" {
+  const config = IMAGE_PRESETS[preset];
+  return "format" in config ? config.format : "webp";
+}
+
+/** Tailles du favicon (pixels, carrées). */
+export const FAVICON_SIZES = IMAGE_PRESETS.favicon.widths;
+export type FaviconSize = (typeof FAVICON_SIZES)[number];
+
+/** Adresse d'un fichier du favicon. La clé change à chaque envoi : nouvelle adresse, jamais d'ancienne icône en cache. */
+export function faviconUrl(key: string, size: FaviconSize): string {
+  return `/media/${key}-${size}.png`;
+}
 
 export type ImagePreset = keyof typeof IMAGE_PRESETS;
 
@@ -25,7 +45,7 @@ export const ACCEPTED_IMAGE_TYPES = "image/jpeg,image/png,image/webp,image/avif,
 /** Logo : mêmes formats + SVG (converti en image par le serveur, jamais servi tel quel). */
 export const ACCEPTED_LOGO_TYPES = `${ACCEPTED_IMAGE_TYPES},image/svg+xml,.svg`;
 /** Côté minimal accepté (pixels) : un logo est souvent petit et allongé (ex. 300 × 80). */
-export const MIN_IMAGE_SIDE: Record<ImagePreset, number> = { product: 200, logo: 32, hero: 200, category: 200 };
+export const MIN_IMAGE_SIDE: Record<ImagePreset, number> = { product: 200, logo: 32, hero: 200, category: 200, favicon: 32 };
 
 export function mediaUrl(key: string, width: number | "orig"): string {
   return `/media/${key}-${width}.webp`;

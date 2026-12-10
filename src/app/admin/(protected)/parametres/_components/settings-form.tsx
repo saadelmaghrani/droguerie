@@ -147,12 +147,15 @@ function Field({
 export function SettingsForm({
   initial,
   logoKey,
+  faviconKey,
   heroImageKeys,
   aiRow,
   demo = false,
 }: {
   initial: Values;
   logoKey: string | null;
+  /** Favicon enregistré (null : icône par défaut). */
+  faviconKey: string | null;
   heroImageKeys: string[];
   /** Ligne « Assistant IA » (composant serveur), en tête de liste. */
   aiRow?: React.ReactNode;
@@ -177,6 +180,23 @@ export function SettingsForm({
     onRestore: () => setLogo(KEEP_IMAGE),
     disabled: pending,
     error: errorOf("logo"),
+  });
+  // Favicon (icône de l'onglet) : même brouillon que le logo.
+  const [favicon, setFaviconDraft] = useState<ImageDraft>(KEEP_IMAGE);
+  const setFavicon = (next: ImageDraft) => {
+    if (favicon.action === "replace" && favicon !== next) URL.revokeObjectURL(favicon.previewUrl);
+    setFaviconDraft(next);
+  };
+  const faviconProps = () => ({
+    kind: "favicon" as const,
+    savedKey: faviconKey,
+    draft: favicon,
+    onPick: (file: File) => setFavicon({ action: "replace", file, previewUrl: URL.createObjectURL(file) }),
+    onRemove: () => setFavicon(removeDraft(faviconKey)),
+    onRestore: () => setFavicon(KEEP_IMAGE),
+    disabled: pending,
+    error: errorOf("favicon"),
+    tabTitle: values.storeName,
   });
   const [hero, setHeroDraft] = useState<HeroDraftItem[]>(() => heroItemsFromKeys(heroImageKeys));
   const setHero = (next: HeroDraftItem[]) => {
@@ -236,6 +256,7 @@ export function SettingsForm({
       setOpen(null);
       // Appliqués : les images enregistrées sont désormais celles-ci (aperçus locaux libérés).
       setLogo(KEEP_IMAGE);
+      setFavicon(KEEP_IMAGE);
       setHero(heroItemsFromKeys(heroImageKeys));
     }
   }
@@ -247,11 +268,11 @@ export function SettingsForm({
   }, [submissionId]);
 
   const set = <K extends keyof Values>(key: K, value: Values[K]) => setValues((v) => ({ ...v, [key]: value }));
-  const dirty = JSON.stringify(values) !== initialKey || isImageDraftDirty(logo) || heroDirty;
+  const dirty = JSON.stringify(values) !== initialKey || isImageDraftDirty(logo) || isImageDraftDirty(favicon) || heroDirty;
   // Erreur d'un enregistrement ABANDONNÉ (« Annuler », fermeture) : plus affichée à la réouverture.
   const [dismissedSubmission, setDismissedSubmission] = useState<number | undefined>(undefined);
   const failure = state && !state.ok && state.submissionId !== dismissedSubmission ? state : null;
-  const errorOf = (field: keyof Values | "logo" | "hero") => failure?.fieldErrors[field];
+  const errorOf = (field: keyof Values | "logo" | "favicon" | "hero") => failure?.fieldErrors[field];
   const inputProps = (field: TextField) => ({
     id: `s-${field}`,
     name: field,
@@ -289,6 +310,8 @@ export function SettingsForm({
         <span className="font-mono text-xs">{saved.primaryColor}</span>
         <span aria-hidden>·</span>
         <span className="shrink-0">{logoKey ? "logo" : "sans logo"}</span>
+        <span aria-hidden>·</span>
+        <span className="shrink-0">{faviconKey ? "favicon" : "favicon par défaut"}</span>
       </span>
     ),
     banniere: join([saved.heroTitle ? `« ${shorten(saved.heroTitle)} »` : "Sans titre", heroImageKeys.length === 0 ? "sans image" : `${heroImageKeys.length} image${heroImageKeys.length > 1 ? "s" : ""}`], ""),
@@ -320,6 +343,7 @@ export function SettingsForm({
   // Enregistrement d’une fenêtre : toutes les valeurs (celles des autres modèles sont envoyées telles quelles).
   const sendForm = submitWithoutReset(formAction, (data) => {
     appendImageDraft(data, "logo", logo);
+    appendImageDraft(data, "favicon", favicon);
     if (heroDirty) appendHeroDraft(data, hero); // bannière envoyée seulement si elle change
     for (const [key, value] of Object.entries(values)) {
       // Pixels Meta : liste d'objets → JSON ; autres listes (ordre des sections) → « a,b,c ».
@@ -331,7 +355,7 @@ export function SettingsForm({
   });
   // Fichiers trop lourds pour une seule requête (limite du serveur) : message clair, rien n'est envoyé.
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
-    const files = [...(logo.action === "replace" ? [logo.file] : []), ...(heroDirty ? hero.flatMap((item) => (item.kind === "new" ? [item.file] : [])) : [])];
+    const files = [...(logo.action === "replace" ? [logo.file] : []), ...(favicon.action === "replace" ? [favicon.file] : []), ...(heroDirty ? hero.flatMap((item) => (item.kind === "new" ? [item.file] : [])) : [])];
     const bytes = files.reduce((total, file) => total + file.size, 0);
     if (bytes > MAX_REQUEST_FILES_BYTES) {
       event.preventDefault();
@@ -350,6 +374,7 @@ export function SettingsForm({
       heroVersion.current++;
       setValues(initial); // fermeture / Annuler : modifications abandonnées (images comprises)
       setLogo(KEEP_IMAGE);
+      setFavicon(KEEP_IMAGE);
       setHero(heroItemsFromKeys(heroImageKeys));
     }
   };
@@ -403,7 +428,7 @@ export function SettingsForm({
       {/* 2 cartes par ligne sur écran large, 1 sur mobile ; cartes d'une même ligne à la même hauteur. */}
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Modèles de configuration">
         {!demo && aiRow}
-        {panel("identite", "Identité", "Nom affiché sur le site, couleur principale des boutons et liens, logo.", (
+        {panel("identite", "Identité", "Nom affiché sur le site, couleur principale des boutons et liens, logo, favicon.", (
           <>
               <Field id="s-storeName" label="Nom du magasin" error={errorOf("storeName")}>
                 <Input {...inputProps("storeName")} maxLength={60} />
@@ -436,6 +461,11 @@ export function SettingsForm({
                 </div>
               </Field>
               <StoreImageField {...logoProps()} label="Logo" hint="PNG, JPEG, WebP ou SVG (8 Mo max). Fond transparent conseillé." />
+              <StoreImageField
+                {...faviconProps()}
+                label="Favicon (icône de l'onglet)"
+                hint="Image carrée, PNG ou SVG, 512 × 512 px conseillé (fond transparent). Sans favicon : icône par défaut."
+              />
           </>
         ))}
         {panel("banniere", "Bannière d'accueil", "Le grand bloc en haut de la page d'accueil.", (

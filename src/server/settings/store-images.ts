@@ -1,4 +1,4 @@
-// Logo et images de la bannière : appliqués avec les autres paramètres, au clic sur « Enregistrer » (saveStoreSettings).
+// Logo, favicon et images de la bannière : appliqués avec les autres paramètres, au clic sur « Enregistrer » (saveStoreSettings).
 //  1. prepareStoreImages : vérifie la demande (3 images au plus…) et traite les NOUVEAUX fichiers (WebP) AVANT
 //     la transaction ; une erreur → rien n'est enregistré, fichiers déjà produits supprimés ;
 //  2. updateStoreSettings (service.ts) : UNE transaction (ligne verrouillée, champs + clés d'images) ;
@@ -43,6 +43,15 @@ export async function prepareStoreImages(
     changes.logoKey = processed.image.key;
   }
 
+  // Favicon (icône de l'onglet) : idem ; retiré → icône par défaut du site.
+  const favicon = readImageDraft(formData, "favicon");
+  if (favicon.action === "remove") changes.faviconKey = null;
+  if (favicon.action === "replace") {
+    const processed = await process("favicon", favicon.file);
+    if (!processed.ok) return fail("favicon", `Favicon : ${processed.error}`);
+    changes.faviconKey = processed.image.key;
+  }
+
   // Bannière : liste finale ordonnée (images gardées + nouveaux fichiers), 3 au plus.
   const hero = parseHeroPlan(formData, current.heroImageKeys);
   if (!hero.ok) return fail("hero", hero.error);
@@ -71,6 +80,7 @@ export async function prepareStoreImages(
 export async function removeUnusedImages(previous: StoreImageState, changes: StoreImageChanges): Promise<void> {
   const unused: Created = [];
   if ("logoKey" in changes && previous.logoKey && changes.logoKey !== previous.logoKey) unused.push({ kind: "logo", key: previous.logoKey });
+  if ("faviconKey" in changes && previous.faviconKey && changes.faviconKey !== previous.faviconKey) unused.push({ kind: "favicon", key: previous.faviconKey });
   if (changes.heroImageKeys) {
     for (const key of previous.heroImageKeys) if (!changes.heroImageKeys.includes(key)) unused.push({ kind: "hero", key });
   }

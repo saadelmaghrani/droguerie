@@ -62,7 +62,7 @@ const SINGLETON_ID = 1;
 /** Lit les paramètres ; crée la ligne avec des valeurs neutres si elle n'existe pas encore.
  *  Lecture simple (1 requête) ; l'upsert (transaction) n'a lieu qu'une fois, à la toute première lecture.
  *  cache() : une seule lecture par rendu, même si plusieurs composants l'appellent. */
-export const getStoreSettings = cache(async (): Promise<StoreSettingsData & { updatedAt: Date; logoKey: string | null; heroImageKeys: string[] }> => {
+export const getStoreSettings = cache(async (): Promise<StoreSettingsData & { updatedAt: Date; logoKey: string | null; faviconKey: string | null; heroImageKeys: string[] }> => {
   const row =
     (await prisma.storeSettings.findUnique({ where: { id: SINGLETON_ID } })) ??
     (await prisma.storeSettings.upsert({
@@ -94,6 +94,7 @@ export const getStoreSettings = cache(async (): Promise<StoreSettingsData & { up
     metaPixels: normalizePixelList(row.metaPixels),
     updatedAt: row.updatedAt,
     logoKey: row.logoKey,
+    faviconKey: row.faviconKey,
     heroImageKeys: row.heroImageKeys,
   };
 });
@@ -126,10 +127,10 @@ export function toFormValues(s: StoreSettingsData): StoreSettingsFormValues {
   };
 }
 
-/** Images enregistrées (logo, bannière) : état lu DANS la transaction, avant l'écriture. */
-export type StoreImageState = { logoKey: string | null; heroImageKeys: string[] };
+/** Images enregistrées (logo, favicon, bannière) : état lu DANS la transaction, avant l'écriture. */
+export type StoreImageState = { logoKey: string | null; faviconKey: string | null; heroImageKeys: string[] };
 /** Changements d'images (absents : inchangés). */
-export type StoreImageChanges = { logoKey?: string | null; heroImageKeys?: string[] };
+export type StoreImageChanges = { logoKey?: string | null; faviconKey?: string | null; heroImageKeys?: string[] };
 
 /** Les images de la bannière ont changé entre l'ouverture du formulaire et l'enregistrement (autre onglet…). */
 export class StaleStoreImagesError extends Error {
@@ -151,9 +152,9 @@ export async function updateStoreSettings(data: StoreSettingsData, images: Store
   const socialLinks = Object.fromEntries(Object.entries(data.socialLinks).filter(([, url]) => Boolean(url)));
   const values = { ...data, socialLinks, ...images };
   return prisma.$transaction(async (tx) => {
-    const [row] = await tx.$queryRaw<{ logo_key: string | null; hero_image_keys: string[] }[]>`
-      SELECT "logo_key", "hero_image_keys" FROM "store_settings" WHERE "id" = ${SINGLETON_ID} FOR UPDATE`;
-    const previous: StoreImageState = { logoKey: row?.logo_key ?? null, heroImageKeys: row?.hero_image_keys ?? [] };
+    const [row] = await tx.$queryRaw<{ logo_key: string | null; favicon_key: string | null; hero_image_keys: string[] }[]>`
+      SELECT "logo_key", "favicon_key", "hero_image_keys" FROM "store_settings" WHERE "id" = ${SINGLETON_ID} FOR UPDATE`;
+    const previous: StoreImageState = { logoKey: row?.logo_key ?? null, faviconKey: row?.favicon_key ?? null, heroImageKeys: row?.hero_image_keys ?? [] };
     if (keptHeroKeys.some((key) => !previous.heroImageKeys.includes(key))) throw new StaleStoreImagesError();
     await tx.storeSettings.upsert({
       where: { id: SINGLETON_ID },

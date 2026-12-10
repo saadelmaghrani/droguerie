@@ -10,7 +10,7 @@ const UPLOADS = await vi.hoisted(async () => {
   process.env.UPLOAD_DIR = dir;
   return dir;
 });
-import { processImage, readReferenceImage, renderRotatedVariants } from "./images";
+import { deleteImageFiles, processImage, readReferenceImage, renderRotatedVariants } from "./images";
 afterAll(() => rmSync(UPLOADS, { recursive: true, force: true }));
 
 // Image 600 × 300 : moitié gauche rouge, moitié droite bleue (pour vérifier le sens de rotation), avec EXIF.
@@ -170,5 +170,52 @@ describe("logo du magasin", () => {
   });
   it("fichier illisible : erreur claire, pas d'exception", async () => {
     expect(await processImage(file(Buffer.from([1, 2, 3]), "x.png", "image/png"), "logo")).toMatchObject({ ok: false, error: expect.stringMatching(/lisible/) });
+  });
+});
+
+describe("favicon (icône de l'onglet)", () => {
+  const file = (data: Buffer | string, name: string, type: string) =>
+    new File([typeof data === "string" ? new TextEncoder().encode(data) : new Uint8Array(data)], name, { type });
+  const SIZES = [32, 180, 512] as const;
+  const files = (key: string) => SIZES.map((s) => path.join(UPLOADS, `${key}-${s}.png`));
+
+  it("logo allongé (300 × 100) : 3 PNG CARRÉS 32 / 180 / 512, fond transparent autour, centré", async () => {
+    const wide = await sharp({ create: { width: 300, height: 100, channels: 3, background: "#c00" } }).png().toBuffer();
+    const result = await processImage(file(wide, "f.png", "image/png"), "favicon");
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.image.key).toMatch(/^settings\/favicon\/[0-9a-f]{32}$/);
+    for (const [i, f] of files(result.image.key).entries()) {
+      const meta = await sharp(readFileSync(f)).metadata();
+      expect([meta.format, meta.width, meta.height, meta.hasAlpha]).toEqual(["png", SIZES[i], SIZES[i], true]);
+    }
+    const big = readFileSync(files(result.image.key)[2]!);
+    const { data, info } = await sharp(big).raw().toBuffer({ resolveWithObject: true });
+    const alphaAt = (x: number, y: number) => data[(y * info.width + x) * 4 + 3]!;
+    expect(alphaAt(256, 10)).toBe(0); // bande transparente au-dessus
+    expect(alphaAt(256, 256)).toBe(255); // image au centre
+  });
+
+  it("SVG accepté (contrôlé, converti en PNG) ; fichier .ico refusé avec un message clair", async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#06c"/></svg>`;
+    const ok = await processImage(file(svg, "f.svg", "image/svg+xml"), "favicon");
+    expect(ok.ok && (await sharp(readFileSync(files(ok.image.key)[2]!)).metadata()).format).toBe("png");
+    // En-tête ICO (Windows) : non décodable → refusé, aucune exception.
+    const ico = Buffer.from([0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0]);
+    expect(await processImage(file(ico, "f.ico", "image/x-icon"), "favicon")).toMatchObject({ ok: false });
+    const evil = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><script>alert(1)</script></svg>`;
+    expect(await processImage(file(evil, "x.svg", "image/svg+xml"), "favicon")).toMatchObject({ ok: false });
+  });
+
+  it("trop petit (moins de 32 px) refusé ; suppression : les 3 PNG sont retirés du disque", async () => {
+    const tiny = await sharp({ create: { width: 16, height: 16, channels: 3, background: "#000" } }).png().toBuffer();
+    expect(await processImage(file(tiny, "t.png", "image/png"), "favicon")).toMatchObject({ ok: false, error: "Image trop petite (32 × 32 pixels minimum)." });
+    const sq = await sharp({ create: { width: 256, height: 256, channels: 3, background: "#0a6" } }).png().toBuffer();
+    const result = await processImage(file(sq, "f.png", "image/png"), "favicon");
+    if (!result.ok) throw new Error(result.error);
+    const { existsSync } = await import("node:fs");
+    expect(files(result.image.key).every((f) => existsSync(f))).toBe(true);
+    await deleteImageFiles(result.image.key, "favicon");
+    expect(files(result.image.key).some((f) => existsSync(f))).toBe(false);
   });
 });

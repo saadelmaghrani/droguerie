@@ -4,12 +4,12 @@ import "server-only";
 
 import { randomBytes } from "node:crypto";
 import sharp, { type Metadata, type Sharp } from "sharp";
-import { IMAGE_PRESETS, MAX_UPLOAD_BYTES, MIN_IMAGE_SIDE, type ImagePreset } from "@/lib/media";
+import { IMAGE_PRESETS, MAX_UPLOAD_BYTES, MIN_IMAGE_SIDE, presetExtension, type ImagePreset } from "@/lib/media";
 import { checkSvgLogo } from "@/lib/svg-logo";
 import { rotatedSize, sharpAngle, type QuarterTurn } from "@/lib/image-rotation";
 import { localStorage } from "./storage";
 
-/** Formats acceptés, d'après le contenu réel du fichier (pas son extension). SVG : logo seulement (voir svgToPng). */
+/** Formats acceptés, d'après le contenu réel du fichier (pas son extension). SVG : logo et favicon seulement (voir svgToPng). */
 const ACCEPTED_FORMATS = new Set(["jpeg", "png", "webp", "heif", "gif", "tiff"]);
 /** Protection contre les « bombes » d'images (fichier léger mais immense une fois décodé). */
 const MAX_INPUT_PIXELS = 50_000_000; // ~ 8 000 × 6 000
@@ -70,10 +70,15 @@ function newKey(preset: ImagePreset, subfolder?: string): string {
   return `${folder}/${randomBytes(16).toString("hex")}`;
 }
 
+/** Fin des noms de fichiers d'une image : « 320 », « orig »… (WebP) ; « 32.png »… pour le favicon (PNG). */
 export function variantSuffixes(preset: ImagePreset): string[] {
   const { widths, keepOriginal } = IMAGE_PRESETS[preset];
-  return [...widths.map(String), ...(keepOriginal ? ["orig"] : [])];
+  const ext = presetExtension(preset) === "png" ? ".png" : "";
+  return [...widths.map((w) => `${w}${ext}`), ...(keepOriginal ? ["orig"] : [])];
 }
+
+/** Logo et favicon : SVG accepté (contrôlé puis converti), marges vides retirées. */
+const isIconLike = (preset: ImagePreset) => preset === "logo" || preset === "favicon";
 
 /** `rotation` : quart de tour choisi dans le formulaire avant l'enregistrement (appliqué après le redressement EXIF). */
 export async function processImage(file: File, preset: ImagePreset, subfolder?: string, rotation: QuarterTurn = 0): Promise<ImageResult> {
@@ -87,14 +92,22 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
   } catch {
     return { ok: false, error: "Ce fichier n'est pas une image lisible." };
   }
-  if (metadata.format === "svg" && preset === "logo") {
+  if (metadata.format === "svg" && isIconLike(preset)) {
     const rendered = await svgToPng(input, metadata);
     if (!rendered.ok) return rendered;
     input = rendered.png;
     metadata = await sharp(input).metadata();
   }
   if (!metadata.format || !ACCEPTED_FORMATS.has(metadata.format)) {
-    return { ok: false, error: preset === "logo" ? "Format non accepté. Utilisez un logo PNG, JPEG, WebP ou SVG." : "Format non accepté. Utilisez une photo JPEG, PNG ou WebP." };
+    return {
+      ok: false,
+      error:
+        preset === "logo"
+          ? "Format non accepté. Utilisez un logo PNG, JPEG, WebP ou SVG."
+          : preset === "favicon"
+            ? "Format non accepté. Utilisez une image PNG, JPEG, WebP ou SVG (les fichiers .ico ne sont pas acceptés : exportez en PNG)."
+            : "Format non accepté. Utilisez une photo JPEG, PNG ou WebP.",
+    };
   }
   if (metadata.width * metadata.height > MAX_INPUT_PIXELS) {
     return { ok: false, error: "Image trop grande (plus de 50 millions de pixels). Réduisez sa taille avant de l'envoyer." };
@@ -118,7 +131,9 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
 
     // Logo : marges retirées seulement si elles sont transparentes ou blanches (coin haut-gauche). Un logo sur
     // aplat de couleur (badge rouge, texte blanc) est gardé entier : sinon seul le texte resterait.
-    const trimLogo = preset === "logo" && (await hasPlainMargin(base));
+    // Favicon : idem, puis centré dans un CARRÉ transparent (une icône d'onglet est toujours carrée).
+    const trimLogo = isIconLike(preset) && (await hasPlainMargin(base));
+    const favicon = preset === "favicon";
 
     const targets: { suffix: string; width: number; quality: number }[] = [
       ...widths.map((w) => ({ suffix: String(w), width: w, quality: 80 })),
@@ -129,13 +144,19 @@ export async function processImage(file: File, preset: ImagePreset, subfolder?: 
       if (rotation) oriented.rotate(sharpAngle(rotation));
       // Logo : marges vides retirées (sinon il paraît minuscule dans l'en-tête).
       if (trimLogo) oriented.trim({ threshold: 20 });
-      const data = await oriented
-        .resize({ width: target.width, height: target.width, fit: "inside", withoutEnlargement: true })
-        .webp({ quality: target.quality, effort: 4 })
-        .toBuffer();
-      const fileName = `${key}-${target.suffix}.webp`;
+      const data = favicon
+        ? await oriented
+            .resize({ width: target.width, height: target.width, fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } })
+            .png({ compressionLevel: 9 })
+            .toBuffer()
+        : await oriented
+            .resize({ width: target.width, height: target.width, fit: "inside", withoutEnlargement: true })
+            .webp({ quality: target.quality, effort: 4 })
+            .toBuffer();
+      const suffix = favicon ? `${target.suffix}.png` : target.suffix;
+      const fileName = favicon ? `${key}-${suffix}` : `${key}-${target.suffix}.webp`;
       await localStorage.write(fileName, data);
-      written.push(target.suffix);
+      written.push(suffix);
     }
     return { ok: true, image: { key, width, height } };
   } catch (error) {

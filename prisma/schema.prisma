@@ -128,6 +128,8 @@ model StoreSettings {
   id           Int     @id @default(1)
   storeName    String  @map("store_name")
   logoKey      String? @map("logo_key")
+  /// Favicon (icône de l'onglet) : PNG carrés 32 / 180 / 512 (settings/favicon/<clé>-<taille>.png) ; null = icône par défaut.
+  faviconKey   String? @map("favicon_key")
   primaryColor String  @default("#334155") @map("primary_color") // #RRGGBB
 
   heroTitle    String? @map("hero_title")
