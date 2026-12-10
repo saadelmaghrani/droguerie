@@ -376,7 +376,7 @@ export function ProductForm({
                   onChange={(e) => set("description", e.target.value)}
                   maxLength={5000}
                   rows={6}
-                  placeholder="Caractéristiques, usages, conditionnement…"
+                  placeholder="Entrer la description ici"
                 />
                 <FieldError id="p-description-error" message={errorOf("description")} />
               </div>

@@ -75,7 +75,7 @@ export function MetaPixelsField({
                       inputMode="numeric"
                       autoComplete="off"
                       spellCheck={false}
-                      placeholder="123456789012345"
+                      placeholder="Entrer l'identifiant ici"
                       maxLength={30}
                       className="font-mono"
                       aria-invalid={message ? true : undefined}
@@ -91,7 +91,7 @@ export function MetaPixelsField({
                       value={pixel.label}
                       onChange={(e) => update(index, { label: e.target.value })}
                       maxLength={PIXEL_LABEL_MAX}
-                      placeholder="Entrer le nom ici"
+                      placeholder="Entrer le libellé ici"
                     />
                   </div>
                 </div>

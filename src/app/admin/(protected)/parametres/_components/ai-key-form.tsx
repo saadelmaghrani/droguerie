@@ -137,7 +137,7 @@ export function AiKeyForm({ status }: { status: AiKeyStatus }) {
               setValue(e.target.value);
               setResult(null);
             }}
-            placeholder="sk-…"
+            placeholder="Entrer la clé API ici"
             autoComplete="off"
             spellCheck={false}
             autoCapitalize="none"

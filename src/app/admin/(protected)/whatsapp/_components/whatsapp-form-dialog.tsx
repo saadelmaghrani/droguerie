@@ -128,7 +128,7 @@ function WhatsappForm({
           value={phone}
           onChange={(e) => setPhone(e.target.value)}
           onBlur={() => setPhoneTouched(true)}
-          placeholder="06 12 34 56 78"
+          placeholder="Entrer le numéro ici"
           required
           disabled={pending}
           aria-invalid={phoneError || (phoneTouched && preview && !preview.ok) ? true : undefined}

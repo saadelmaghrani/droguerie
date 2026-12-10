@@ -88,7 +88,7 @@ export function VariantsEditor({
           value={option ?? ""}
           onChange={(e) => onOptionChange(e.target.value.slice(0, VARIANT_OPTION_MAX))}
           maxLength={VARIANT_OPTION_MAX}
-          placeholder={`${DEFAULT_VARIANT_OPTION} (par défaut), Dimensions, Contenance…`}
+          placeholder={`Entrer le nom de l'option ici (${DEFAULT_VARIANT_OPTION} par défaut)`}
           disabled={disabled}
         />
       </div>
@@ -102,7 +102,7 @@ export function VariantsEditor({
                 value={row.label ?? ""}
                 onChange={(e) => update(row.key, { label: e.target.value.slice(0, VARIANT_LABEL_MAX) })}
                 maxLength={VARIANT_LABEL_MAX}
-                placeholder={`${optionName} (ex. 4×40 mm)`}
+                placeholder={optionName}
                 aria-label={`${optionName} ${n}`}
                 disabled={disabled}
               />

@@ -62,7 +62,7 @@ async function HomeContent() {
           </h1>
           {settings.heroSubtitle && <p className="max-w-xl text-base text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.4)] sm:text-lg">{settings.heroSubtitle}</p>}
           <div className="grid max-w-xl gap-3 text-slate-900">
-            <SearchBox size="lg" placeholder="Que recherchez-vous ? (ex. peinture, éponge…)" />
+            <SearchBox size="lg" placeholder="Que recherchez-vous ?" />
           </div>
           {settings.heroCtaLabel && (
             <Link

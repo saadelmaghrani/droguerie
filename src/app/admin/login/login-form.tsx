@@ -65,7 +65,7 @@ export function LoginForm({ next }: { next: string }) {
           autoCapitalize="none"
           spellCheck={false}
           required
-          placeholder="vous@exemple.com"
+          placeholder="Entrer votre e-mail ici"
           defaultValue={state?.email}
           disabled={pending}
           aria-invalid={hasError || undefined}

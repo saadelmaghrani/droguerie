@@ -311,7 +311,7 @@ export function NewProductAi({
                     maxLength={NOTES_MAX}
                     rows={3}
                     disabled={disabled || !configured}
-                    placeholder="Entrer le nom ici"
+                    placeholder="Entrer les précisions ici"
                   />
                   <p className="text-xs text-muted-foreground">
                     Marque, matière, taille, usage… utilisés en priorité pour le texte.

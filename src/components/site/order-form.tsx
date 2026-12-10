@@ -12,10 +12,10 @@ const INPUT =
   "w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[var(--brand)] focus:ring-3 focus:ring-[var(--brand)]/20 aria-invalid:border-red-500 disabled:opacity-60";
 
 const FIELD_INPUT: Record<OrderField, { type: string; autoComplete: string; placeholder: string; inputMode?: "tel" }> = {
-  customerName: { type: "text", autoComplete: "name", placeholder: "Entrer le nom ici" },
-  city: { type: "text", autoComplete: "address-level2", placeholder: "Entrer le nom ici" },
-  address: { type: "text", autoComplete: "street-address", placeholder: "Rue, numéro, quartier, étage…" },
-  phone: { type: "tel", autoComplete: "tel", placeholder: "06 12 34 56 78", inputMode: "tel" },
+  customerName: { type: "text", autoComplete: "name", placeholder: "Entrer votre nom ici" },
+  city: { type: "text", autoComplete: "address-level2", placeholder: "Entrer la ville ici" },
+  address: { type: "text", autoComplete: "street-address", placeholder: "Entrer l'adresse ici" },
+  phone: { type: "tel", autoComplete: "tel", placeholder: "Entrer le numéro ici", inputMode: "tel" },
 };
 
 export function OrderForm({ action }: { action: (state: OrderFormState, formData: FormData) => Promise<OrderFormState> }) {

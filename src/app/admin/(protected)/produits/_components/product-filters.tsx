@@ -42,7 +42,7 @@ export function ProductFilters({
           name="q"
           type="search"
           defaultValue={q}
-          placeholder="Nom, référence, marque…"
+          placeholder="Rechercher par nom, référence ou marque"
           aria-label="Rechercher un produit"
           className="pl-8"
           maxLength={100}

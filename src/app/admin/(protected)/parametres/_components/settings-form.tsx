@@ -477,7 +477,7 @@ export function SettingsForm({
                 <Textarea {...inputProps("heroSubtitle")} maxLength={200} rows={2} />
               </Field>
               <Field id="s-heroCtaLabel" label="Texte du bouton" error={errorOf("heroCtaLabel")} hint="Le bouton mène au catalogue. Laissez vide pour le masquer.">
-                <Input {...inputProps("heroCtaLabel")} maxLength={30} placeholder="Voir le catalogue" />
+                <Input {...inputProps("heroCtaLabel")} maxLength={30} placeholder="Entrer le texte du bouton ici" />
               </Field>
               <HeroImagesField {...heroProps()} />
           </>
@@ -502,10 +502,10 @@ export function SettingsForm({
                     )
                   }
                 >
-                  <Input {...inputProps("phone")} type="tel" inputMode="tel" placeholder="05 22 12 34 56" />
+                  <Input {...inputProps("phone")} type="tel" inputMode="tel" placeholder="Entrer le numéro ici" />
                 </Field>
                 <Field id="s-email" label="Email" error={errorOf("email")} hint="Facultatif.">
-                  <Input {...inputProps("email")} type="email" inputMode="email" autoCapitalize="none" placeholder="contact@exemple.ma" />
+                  <Input {...inputProps("email")} type="email" inputMode="email" autoCapitalize="none" placeholder="Entrer l'adresse e-mail ici" />
                 </Field>
                 <Field
                   id="s-address"
@@ -520,7 +520,7 @@ export function SettingsForm({
                     )
                   }
                 >
-                  <Textarea {...inputProps("address")} rows={2} maxLength={ADDRESS_MAX + 50} placeholder={"12, rue Ibn Battouta, Maârif\n20330 Casablanca"} />
+                  <Textarea {...inputProps("address")} rows={2} maxLength={ADDRESS_MAX + 50} placeholder="Entrer l'adresse ici" />
                 </Field>
                 <Field
                   id="s-mapsUrl"
@@ -539,7 +539,7 @@ export function SettingsForm({
                     )
                   }
                 >
-                  <Input {...inputProps("mapsUrl")} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="https://maps.app.goo.gl/…" />
+                  <Input {...inputProps("mapsUrl")} type="url" inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="Entrer le lien Google Maps ici" />
                 </Field>
                 <Field
                   id="s-openingHours"
@@ -558,7 +558,7 @@ export function SettingsForm({
                     {...inputProps("openingHours")}
                     rows={4}
                     maxLength={OPENING_HOURS_MAX + 50}
-                    placeholder={"Lundi – Vendredi : 8h30 – 19h00\nSamedi : 9h00 – 13h00\nDimanche : fermé"}
+                    placeholder="Entrer les horaires ici"
                   />
                 </Field>
               </div>
@@ -582,13 +582,13 @@ export function SettingsForm({
           <>
               <div className="grid gap-5">
                 <Field id="s-facebook" label="Facebook" error={errorOf("facebook")}>
-                  <Input {...inputProps("facebook")} placeholder="facebook.com/votre-page" autoCapitalize="none" spellCheck={false} />
+                  <Input {...inputProps("facebook")} placeholder="Entrer le lien de la page Facebook ici" autoCapitalize="none" spellCheck={false} />
                 </Field>
                 <Field id="s-instagram" label="Instagram" error={errorOf("instagram")}>
-                  <Input {...inputProps("instagram")} placeholder="instagram.com/votre-compte" autoCapitalize="none" spellCheck={false} />
+                  <Input {...inputProps("instagram")} placeholder="Entrer le lien du compte Instagram ici" autoCapitalize="none" spellCheck={false} />
                 </Field>
                 <Field id="s-tiktok" label="TikTok" error={errorOf("tiktok")}>
-                  <Input {...inputProps("tiktok")} placeholder="tiktok.com/@votre-compte" autoCapitalize="none" spellCheck={false} />
+                  <Input {...inputProps("tiktok")} placeholder="Entrer le lien du compte TikTok ici" autoCapitalize="none" spellCheck={false} />
                 </Field>
               </div>
           </>
