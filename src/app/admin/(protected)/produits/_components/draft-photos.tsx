@@ -11,7 +11,7 @@
 // (attachDraftToProduct, qui applique alors les rotations ; emplacements des photos manuelles réservés), envoie les
 // fichiers ajoutés à la main (avec leur rotation), puis compacte.
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, Download, Maximize2, RotateCcw, RotateCw, Sparkles, Star, TriangleAlert, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, Maximize2, RotateCcw, RotateCw, Info, Sparkles, Star, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { nextRotation, type QuarterTurn } from "@/lib/image-rotation";
@@ -272,24 +272,6 @@ export function DraftPhotos({
           </li>
         )}
       </ol>
-      {hasAiInOrder ? (
-        <p className="flex items-start gap-1.5 text-xs text-amber-900">
-          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Image redessinée par l&apos;IA : comparez la marque, le logo, les inscriptions et les couleurs avec le produit réel.
-          Votre photo d&apos;origine reste disponible après la création (« Revenir à la photo d&apos;origine »).
-        </p>
-      ) : (
-        order[0] === "studio" && (
-          <p className="text-xs text-muted-foreground">
-            Vérifiez que le détourage n&apos;a rien coupé (bouchon, poignée, partie de même couleur que le fond). Sinon, votre photo
-            d&apos;origine reste disponible après la création (« Revenir à la photo d&apos;origine »).
-          </p>
-        )
-      )}
-      <p className="text-xs text-muted-foreground">
-        Jusqu&apos;à {MAX_PRODUCT_PHOTOS} photos ; la 1re est la principale. Vos photos sont enregistrées telles quelles. Rotations
-        appliquées à la création du produit.
-      </p>
       <MontageTool
         sources={order.map((id) => {
           const photo = photos.get(id)!;
@@ -305,6 +287,25 @@ export function DraftPhotos({
           })
         }
       />
+      {hasAiInOrder ? (
+        // Information (pas une erreur) : style neutre.
+        <p className="flex items-start gap-1.5 rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground" data-ai-notice>
+          <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          Image redessinée par l&apos;IA : comparez la marque, le logo, les inscriptions et les couleurs avec le produit réel.
+          Votre photo d&apos;origine reste disponible après la création (« Revenir à la photo d&apos;origine »).
+        </p>
+      ) : (
+        order[0] === "studio" && (
+          <p className="text-xs text-muted-foreground">
+            Vérifiez que le détourage n&apos;a rien coupé (bouchon, poignée, partie de même couleur que le fond). Sinon, votre photo
+            d&apos;origine reste disponible après la création (« Revenir à la photo d&apos;origine »).
+          </p>
+        )
+      )}
+      <p className="text-xs text-muted-foreground">
+        Jusqu&apos;à {MAX_PRODUCT_PHOTOS} photos ; la 1re est la principale. Vos photos sont enregistrées telles quelles. Rotations
+        appliquées à la création du produit.
+      </p>
       <PhotoPreviewDialog
         photo={(() => {
           const index = previewId ? order.indexOf(previewId) : -1;

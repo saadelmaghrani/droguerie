@@ -163,11 +163,6 @@ export function ProductImages({
           );
         })}
       </ul>
-      <p className="text-xs text-muted-foreground">
-        Jusqu&apos;à 3 photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à
-        l&apos;enregistrement. Métadonnées (dont GPS) retirées à l&apos;envoi.
-      </p>
-
       <MontageTool
         sources={[...images]
           .sort((a, b) => a.position - b.position)
@@ -183,6 +178,11 @@ export function ProductImages({
         disabled={isPending || busy !== null}
         onCreated={addMontages}
       />
+      <p className="text-xs text-muted-foreground">
+        Jusqu&apos;à 3 photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à
+        l&apos;enregistrement. Métadonnées (dont GPS) retirées à l&apos;envoi.
+      </p>
+
 
       {/* Photo à jour (mêmes id, contenu éventuellement déplacé / remplacé) avec sa rotation en attente. */}
       <PhotoPreviewDialog

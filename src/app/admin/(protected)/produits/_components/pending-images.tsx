@@ -197,10 +197,6 @@ export function PendingImages({
           </li>
         )}
       </ul>
-      <p className="text-xs text-muted-foreground">
-        Jusqu&apos;à {MAX} photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à la création du
-        produit.
-      </p>
       <MontageTool
         sources={images.map((i) => ({ id: i.id, label: i.label ?? i.file.name, thumb: i.previewUrl, rotation: i.rotation, load: async () => i.file }))}
         room={MAX - images.length}
@@ -208,6 +204,10 @@ export function PendingImages({
         disabled={disabled}
         onCreated={(montages) => onChange((current) => [...current, ...pendingFromMontages(montages)].slice(0, MAX))}
       />
+      <p className="text-xs text-muted-foreground">
+        Jusqu&apos;à {MAX} photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à la création du
+        produit.
+      </p>
       <PhotoPreviewDialog
         photo={
           previewImage && {

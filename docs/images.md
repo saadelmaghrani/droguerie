@@ -91,8 +91,11 @@ disponibles uniquement via la carte « Générer avec l'IA » de la page « Nouv
 
 ### Montages avec le produit d'origine (gratuits)
 
-Outil sous les photos (`montage-tool.tsx`), dans les 3 cas : création manuelle, proposition « Générer avec l'IA »,
-fiche d'un produit existant. Séparé de l'IA : rien n'est redessiné, aucun appel OpenAI, aucun coût.
+Bouton compact **« Créer un montage · Gratuit »** juste sous les photos (`montage-tool.tsx`), dans les 3 cas :
+création manuelle, proposition « Générer avec l'IA », fiche d'un produit existant. Il ouvre une **fenêtre** (photo de
+départ, décors, « Créer ») : rien n'occupe de place fixe sur la page ; fenêtre refermée après la création, Échap
+ignoré pendant le montage. Bouton inactif sans photo. Séparé de l'IA : rien n'est redessiné, aucun appel OpenAI,
+aucun coût.
 
 - L'admin choisit la **photo de départ** (n'importe quelle photo du formulaire, rotation en attente comprise) et les
   **décors** : « Studio dégradé avec reflet », « Sur une table en bois clair » (`src/lib/montages.ts`, testé).
