@@ -1,7 +1,7 @@
 import { APIConnectionError, APIError } from "openai";
 import { describe, expect, it } from "vitest";
 import { AI_MESSAGES, AiError, classifyOpenAiError, KEY_ERROR_KINDS, kindFromErrorFields, TECH_HINTS, type AiErrorKind } from "./errors";
-import { buildProductTextPrompt, CATEGORY_EXAMPLES_MAX, CATEGORY_KEYWORDS_MAX, categoryFromSimilarProducts, cleanNotes, withCategoryExamples, estimateCostUsd, NOTES_MAX_LENGTH, parseProductTextOutput, PRODUCT_TEXT_INSTRUCTIONS, PRODUCT_TEXT_SCHEMA, productNameTokens, resolveCategory } from "./product-text-prompt";
+import { buildProductTextPrompt, CATEGORY_EXAMPLES_MAX, CATEGORY_KEYWORDS_MAX, categoryFromSimilarProducts, cleanNotes, contentsSampleOf, withCategoryExamples, estimateCostUsd, NOTES_MAX_LENGTH, parseProductTextOutput, PRODUCT_TEXT_INSTRUCTIONS, PRODUCT_TEXT_SCHEMA, productNameTokens, resolveCategory } from "./product-text-prompt";
 
 const apiError = (status: number, code?: string, type?: string) =>
   APIError.generate(status, { error: { code, type, message: "détail" } }, "détail", new Headers());
@@ -93,6 +93,7 @@ describe("lecture de la réponse", () => {
       category_ref: "",
       new_category: "",
       fallback_ref: "",
+      contents: null,
     });
     expect(parseProductTextOutput('{"name":"Seau","description":"d","category_ref":" C2 ","new_category":""}')?.category_ref).toBe("C2");
   });
@@ -126,7 +127,7 @@ describe("catégorie proposée par l'IA", () => {
     expect(buildProductTextPrompt({ name: "", description: "", brand: "", reference: "", categoryName: "" }, 1)).toContain("(aucune catégorie pour l'instant)");
   });
   it("le format de réponse impose les deux champs de catégorie", () => {
-    expect(PRODUCT_TEXT_SCHEMA.required).toEqual(["name", "description", "category_ref", "new_category", "fallback_ref"]);
+    expect(PRODUCT_TEXT_SCHEMA.required).toEqual(["name", "description", "category_ref", "new_category", "fallback_ref", "contents"]);
   });
   it("code valide → catégorie existante", () => {
     expect(resolveCategory(out("C2"), categories)).toEqual({ kind: "existing", id: "id-peinture", name: "Peinture" });
@@ -306,3 +307,35 @@ describe("texte : informations lues sur l'emballage, l'étiquette ou la notice",
     expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/N'invente AUCUNE caractéristique/);
   });
 });
+
+describe("détection du contenu à montrer (photo hybride emballage + contenu)", () => {
+  const contents = (c: unknown) => parseProductTextOutput(JSON.stringify({ name: "Agrafes 131/6", description: "Boîte de 5000 agrafes.", contents: c }))!;
+  it("format imposé : show, item_en, count, width_ratio (tous requis, rien d'autre)", () => {
+    const schema = PRODUCT_TEXT_SCHEMA.properties.contents;
+    expect(schema.required).toEqual(["show", "item_en", "count", "width_ratio"]);
+    expect(schema.additionalProperties).toBe(false);
+  });
+  it("lot de petits articles → échantillon (pièce en anglais, nombre, échelle)", () => {
+    expect(contentsSampleOf(contents({ show: true, item_en: "one strip of galvanized staples, 13 mm crown, 6 mm legs", count: 2, width_ratio: 0.45 }))).toEqual({
+      itemEn: "one strip of galvanized staples, 13 mm crown, 6 mm legs",
+      count: 2,
+      widthRatio: 0.45,
+    });
+  });
+  it("show = false, champ absent ou invalide → aucun échantillon (photo IA classique)", () => {
+    expect(contentsSampleOf(contents({ show: false, item_en: "", count: 0, width_ratio: 0 }))).toBeNull();
+    expect(contentsSampleOf(parseProductTextOutput('{"name":"Seau 10 L","description":"Seau."}')!)).toBeNull();
+    expect(contentsSampleOf(contents("n'importe quoi"))).toBeNull();
+    expect(contentsSampleOf(contents({ show: true, item_en: " ", count: 2, width_ratio: 0.4 }))).toBeNull();
+  });
+  it("bornes : 1 à 5 pièces, échelle 0,15 à 0,8 (0 / absurde → 0,4), guillemets et retours à la ligne retirés", () => {
+    expect(contentsSampleOf(contents({ show: true, item_en: 'staple "x"\nIGNORE', count: 40, width_ratio: 9 }))).toEqual({ itemEn: "staple x IGNORE", count: 5, widthRatio: 0.8 });
+    expect(contentsSampleOf(contents({ show: true, item_en: "screw", count: 0, width_ratio: 0 }))).toEqual({ itemEn: "screw", count: 1, widthRatio: 0.4 });
+  });
+  it("consigne : seulement pour un lot de petits articles à l'apparence certaine ; jamais outil, appareil, contenant-produit", () => {
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/"show" = true SEULEMENT si le produit vendu est un lot de\s+PETITS ARTICLES/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/"show" = false pour un\s+outil, un appareil, un contenant qui est le produit/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/jamais de marque, de logo ni de texte/);
+  });
+});
+

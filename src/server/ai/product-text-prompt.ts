@@ -176,7 +176,19 @@ Règles :
      une, sinon laisse-le vide.
   Nom d'une nouvelle catégorie : français, 1 à 4 mots, nom de famille de produits (ex. « Plomberie », « Colles et
   adhésifs »), ni marque, ni dimension, ni modèle. Ne propose jamais une catégorie qui existe déjà sous un autre nom
-  (« Vis » si « Visserie » existe) : applique alors la règle 2.`;
+  (« Vis » si « Visserie » existe) : applique alors la règle 2.
+- "contents" (photo e-commerce « emballage + contenu ») : "show" = true SEULEMENT si le produit vendu est un lot de
+  PETITS ARTICLES dans une boîte, un étui, un blister ou un sachet (agrafes, vis, clous, chevilles, rivets, forets,
+  lames, fusibles, piles, punaises, recharges…) ET que l'apparence d'une pièce est connue avec certitude (pièce visible
+  sur une photo, dessin ou pictogramme imprimé sur l'emballage, type et dimensions indiqués). "show" = false pour un
+  outil, un appareil, un contenant qui est le produit (pot, flacon, bidon, tube de colle, sac de ciment), un article
+  unique, ou en cas de doute. Si "show" = true :
+  · "item_en" : description EN ANGLAIS, précise et factuelle, de ce qu'il faut dessiner — une pièce ou une barrette :
+    forme, matière, finition, couleur, dimensions (ex. « one strip of 20 narrow-crown galvanized steel staples glued
+    side by side, 13 mm crown, 6 mm legs »). Uniquement ce qui est sûr ; jamais de marque, de logo ni de texte.
+  · "count" : nombre de pièces ou de barrettes à montrer, de 1 à 5 (peu : c'est un échantillon).
+  · "width_ratio" : largeur réelle de cet échantillon divisée par la largeur de l'emballage vu de face (ex. 0.4).
+  Si "show" = false : "item_en" vide, "count" 0, "width_ratio" 0.`;
 
 /** Format imposé à la réponse (Structured Outputs, strict). */
 export const PRODUCT_TEXT_SCHEMA = {
@@ -187,8 +199,20 @@ export const PRODUCT_TEXT_SCHEMA = {
     category_ref: { type: "string", description: "Code d'une catégorie existante (ex. C3), ou chaîne vide" },
     new_category: { type: "string", description: "Nom d'une nouvelle catégorie (famille spécifique ou aucune ne convient), sinon chaîne vide" },
     fallback_ref: { type: "string", description: "Avec new_category : code de la catégorie large existante qui pourrait aussi l'accueillir, sinon chaîne vide" },
+    contents: {
+      type: "object",
+      description: "Échantillon du contenu à montrer devant l'emballage (lot de petits articles), sinon show=false",
+      properties: {
+        show: { type: "boolean", description: "true seulement pour un lot de petits articles à l'apparence certaine" },
+        item_en: { type: "string", description: "English description of one piece / strip to draw, or empty" },
+        count: { type: "integer", description: "Pieces or strips to show, 1 to 5 (0 if show=false)" },
+        width_ratio: { type: "number", description: "Sample width / pack front width (0 if show=false)" },
+      },
+      required: ["show", "item_en", "count", "width_ratio"],
+      additionalProperties: false,
+    },
   },
-  required: ["name", "description", "category_ref", "new_category", "fallback_ref"],
+  required: ["name", "description", "category_ref", "new_category", "fallback_ref", "contents"],
   additionalProperties: false,
 } as const;
 
@@ -238,10 +262,36 @@ const outputSchema = z.object({
   category_ref: z.string().trim().max(20).catch("").default(""),
   new_category: z.string().trim().max(200).catch("").default(""),
   fallback_ref: z.string().trim().max(20).catch("").default(""),
+  // Facultatif à la lecture : réponse sans ce champ (ou invalide) → aucun échantillon.
+  contents: z
+    .object({ show: z.boolean(), item_en: z.string().trim().max(400), count: z.number(), width_ratio: z.number() })
+    .nullable()
+    .catch(null)
+    .default(null),
 });
 
 export type ProductTextOutput = z.infer<typeof outputSchema>;
-export type ProductTextSuggestion = { name: string; description: string; category: CategorySuggestion | null };
+/** Échantillon du contenu à poser devant l'emballage (photo hybride, contents-sample.ts). */
+export type ContentsSample = { itemEn: string; count: number; widthRatio: number };
+export type ProductTextSuggestion = {
+  name: string;
+  description: string;
+  category: CategorySuggestion | null;
+  /** Lot de petits articles à l'apparence connue → échantillon à montrer ; sinon null. */
+  contents?: ContentsSample | null;
+};
+
+/** Champ « contents » de la réponse → échantillon exploitable (bornes de sécurité), ou null. */
+export function contentsSampleOf(output: Pick<ProductTextOutput, "contents">): ContentsSample | null {
+  const c = output.contents;
+  if (!c?.show) return null;
+  const itemEn = c.item_en.replace(/[\u0000-\u001f\u007f"`]/g, " ").replace(/\s+/g, " ").trim().slice(0, 300);
+  if (itemEn.length < 3) return null;
+  const count = Math.min(5, Math.max(1, Math.round(c.count) || 1));
+  // Ratio absurde (0, négatif, NaN, énorme) → valeur prudente ; borné pour rester un ÉCHANTILLON à côté de l'emballage.
+  const widthRatio = Number.isFinite(c.width_ratio) && c.width_ratio > 0 ? Math.min(0.8, Math.max(0.15, c.width_ratio)) : 0.4;
+  return { itemEn, count, widthRatio };
+}
 
 /**
  * Garde-fou serveur : catégorie existante qui contient déjà des produits SEMBLABLES au nouveau produit (même 1er mot

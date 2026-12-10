@@ -25,28 +25,21 @@ import { sceneFromOpenAi } from "./scenes-openai";
 const photo = () => sharp({ create: { width: 200, height: 200, channels: 3, background: "#c00" } }).png().toBuffer();
 beforeEach(() => Object.assign(s, { prompts: [], cutoutOptions: [] }));
 
-describe("génération d'une photo IA", () => {
-  it("nom et notes transmis dans la consigne (identifier le contenu d'un emballage)", async () => {
-    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Agrafes 26/6 x1000", notes: "" });
-    expect(s.prompts[0]).toContain(`- name: "Agrafes 26/6 x1000"`);
-    expect(s.prompts[0]).toContain("CONTENTS — only when the product is SMALL ITEMS");
+describe("génération d'une photo IA (redessin)", () => {
+  it("nom et notes transmis dans la consigne", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Visseuse sans fil 18 V", notes: "" });
+    expect(s.prompts[0]).toContain(`- name: "Visseuse sans fil 18 V"`);
   });
 
-  it("lot de petits articles (« Agrafes … ») : échantillon IMPOSÉ, et image gardée entière (pas de re-détourage)", async () => {
-    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Agrafes Uni Guard 131/6 mm (5 000 pièces)" });
-    expect(s.prompts[0]).toMatch(/PACK OF SMALL ITEMS — MANDATORY[\s\S]*\(agrafe\)[\s\S]*do NOT show the pack alone/);
-    expect(s.cutoutOptions).toEqual([]); // fond seulement blanchi : les fines agrafes ne sont pas effacées
+  it("le redessin n'ajoute jamais de contenu (une boîte reste seule ; le contenu passe par la photo hybride)", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Agrafes 131/6" });
+    expect(s.prompts[0]).not.toMatch(/CONTENTS|sample of its real contents/);
+    expect(s.prompts[0]).toMatch(/with nothing around it — never invent the product that is inside/);
   });
 
-  it("produit ordinaire : pas d'obligation, image 2 jamais concernée", async () => {
-    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Visseuse sans fil 18 V" });
-    await sceneFromOpenAi(await photo(), 1, "white", true, [], { name: "Agrafes 131/6" });
-    expect(s.prompts.every((p) => !p.includes("PACK OF SMALL ITEMS"))).toBe(true);
-  });
-
-  it("fond blanc, image 1 : détourage SANS isolement d'exemplaire unique (contenu gardé) ; image 2 : réglage normal", async () => {
+  it("fond blanc : détourage final avec isolement d'un exemplaire unique (comme avant)", async () => {
     await sceneFromOpenAi(await photo(), 0, "white", true);
-    await sceneFromOpenAi(await photo(), 1, "white", true);
-    expect(s.cutoutOptions).toEqual([{ singleItem: false }, { singleItem: true }]);
+    await sceneFromOpenAi(await photo(), 1, "white", false);
+    expect(s.cutoutOptions).toEqual([{ singleItem: true }, { singleItem: false }]);
   });
 });

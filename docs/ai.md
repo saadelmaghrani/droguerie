@@ -36,7 +36,7 @@ automatique des catégories créées depuis la page Catégories — jamais pour 
 | Photo **fond blanc** (seulement avec 1 ou 2 photos IA) | Détourage local (ISNet) + pose à l'échelle 1:1 sur `#FFFFFF`, ombre douce | **Pixels du produit identiques** (testé) | Gratuit |
 | ~~2 montages~~ (déplacés le 02/12/2026 dans la section « Photos », `montage-tool.tsx`) | Produit détouré posé sur un décor **dessiné par le code** (dégradés, veinage procédural) : aucune image tierce, aucun droit d'auteur | **Pixels identiques** (testé pour chaque décor) | Gratuit |
 | **Nom + description + catégorie** | Petit modèle OpenAI « vision » (`gpt-6-luna` par défaut), Structured Outputs ; **toutes les photos** jointes, annoncées comme le MÊME produit (combinées, rien d'inventé) | Texte à relire | ≈ 0,001 $ |
-| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », **photo de studio réaliste** (pas d'illustration ni de rendu 3D) ; image 1 = **packshot de face**, produit entier — **petits articles vendus en boîte / sachet / blister** (agrafes, vis, forets, éponges, piles…) : l'emballage tel quel **+ un petit échantillon réaliste de son contenu devant** (`CONTENTS_RULE` : quelques pièces, conformes aux photos, à l'emballage, au nom et aux notes ; sinon emballage seul ; jamais pour un outil ni un contenant-produit). Quand le **nom proposé par l'IA texte** (attendu ≈ 3 s avant de lancer l'image) ou les notes désignent de petits articles (`smallItemsPack` : agrafes, vis, clous, chevilles, forets, piles…), l'échantillon est **imposé** et l'image n'est pas re-détourée (fond seulement blanchi : les fines pièces restent) ; image 2 = **une autre vue, jamais un zoom** : l'**autre face réelle** de la 1re photo de référence (dos, côté, profil, bornes, étiquette — `REFERENCE_VIEW`, référence envoyée en 1re position), sinon le même produit **sous un autre angle** (trois-quarts, `ANGLE_RULE` : surface latérale sans aucun détail ajouté). Références : `REFERENCE_RULE` (copier les détails exacts, ne rien fusionner ni inventer) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
+| *Option* : **2 images IA** | OpenAI `images.edit`, qualité « medium », **photo de studio réaliste** (pas d'illustration ni de rendu 3D) ; image 1 = **packshot de face**, produit entier — **lot de petits articles** (agrafes, vis, forets…, détecté par l'IA texte) : **photo hybride**, voir « Photo hybride emballage + contenu » ; image 2 = **une autre vue, jamais un zoom** : l'**autre face réelle** de la 1re photo de référence (dos, côté, profil, bornes, étiquette — `REFERENCE_VIEW`, référence envoyée en 1re position), sinon le même produit **sous un autre angle** (trois-quarts, `ANGLE_RULE` : surface latérale sans aucun détail ajouté). Références : `REFERENCE_RULE` (copier les détails exacts, ne rien fusionner ni inventer) | **Redessinées** : texte/logo peuvent varier | ≈ 0,05 $ chacune |
 
    Durée : quelques secondes (≈ une minute avec l'option IA). Chaque partie peut échouer seule.
    Sans clé OpenAI : ni texte ni photo IA, la photo d'origine est gardée telle quelle.
@@ -349,4 +349,28 @@ Sans photos IA, le temps d'attente devient celui de la partie la plus longue ent
 blanc (≈ 3 s), au lieu de « photo enregistrée + texte (≈ 10 s) ». Avec photos IA, elles restent l'étape la plus longue
 (≈ 25 s, imposée par le modèle d'image) : piste suivante, afficher texte et fond blanc dès qu'ils sont prêts
 pendant que les photos IA continuent (demande de revoir la sélection des photos du formulaire).
+
+## Photo hybride emballage + contenu (11/12/2026)
+
+Pour un **lot de petits articles vendu en boîte / étui / blister / sachet** (agrafes, vis, clous, chevilles, forets,
+lames, piles…), la **1re photo IA** n'est plus redessinée : c'est une composition (`contents-sample.ts`, testé).
+
+1. **Détection par l'IA texte** (même appel que le nom et la description, `PRODUCT_TEXT_SCHEMA.contents`) :
+   `show` (vrai seulement si l'apparence d'une pièce est certaine : pièce photographiée, dessin ou cotes imprimés ;
+   jamais pour un outil, un appareil ou un contenant-produit), `item_en` (description précise en anglais, sans
+   marque ni texte), `count` (1 à 5), `width_ratio` (largeur réelle de l'échantillon / largeur de l'emballage).
+   Lecture bornée et nettoyée (`contentsSampleOf`). Les photos IA attendent ce résultat (≈ 3 s).
+2. **Emballage = vraie photo détourée** (ISNet local, détourage partagé avec la photo fond blanc) : jamais
+   redessiné, textes, logo et couleurs intacts au pixel près (testé).
+3. **Seul l'échantillon est généré** : OpenAI `images.generate` (modèle d'image, 1024 × 1024, `quality: medium`,
+   `background: transparent`, PNG), consigne « ONLY … isolated, no box, no text, no logo » ; fond opaque malgré
+   la demande → détourage local de toutes les pièces.
+4. **Composition par le code** : blanc pur, emballage à droite, échantillon devant à gauche (base plus basse = plan
+   avant), sur le bas de l'emballage (le haut, marque et référence, reste dégagé), agrandi pour être lisible
+   (× 1,4 de l'échelle réelle, 50 à 90 % de la largeur de l'emballage, 45 % de sa hauteur au plus), ombres de
+   contact. Libellé « Emballage d'origine + contenu (IA) » ; avertissement adapté (seul le contenu est généré).
+
+Sinon (pas de lot détecté, texte en échec) : photo IA classique. La 2e photo IA reste une autre vue. Le prompt de
+redessin ne montre jamais de contenu (boîte fermée seule). **« Aucune »** : photo d'origine telle quelle.
+Coût identique (une image par photo IA).
 

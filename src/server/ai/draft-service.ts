@@ -31,14 +31,22 @@ import { estimateCostUsd, withCategoryExamples, type CategorySuggestion, type Pr
 import { budgetError, plannedCostUsd } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeWhite, cutoutProduct } from "./studio-cutout";
+import { composePackWithContents, generateContentsSample } from "./contents-sample";
+import type { ContentsSample } from "./product-text-prompt";
 import { aiSceneLabel, normalizeOrder, secondViewFor, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 import { rotateImage } from "@/server/products/images-service";
 
 export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 
-export type DraftImage = { key: string; width: number; height: number };
+export type DraftImage = {
+  key: string;
+  width: number;
+  height: number;
+  /** « contents » : photo HYBRIDE — emballage d'origine (non redessiné) + échantillon du contenu généré par l'IA. */
+  composite?: "contents";
+};
 export type DraftPart<T> = { ok: true; value: T } | { ok: false; message: string; accountAction: boolean };
-export type DraftText = { name: string; description: string; category: CategorySuggestion | null };
+export type DraftText = { name: string; description: string; category: CategorySuggestion | null; contents?: ContentsSample | null };
 /** Photo supplémentaire générée par l'IA (redessinée). */
 export type DraftExtra = { slot: ExtraSlot; label: string; part: DraftPart<DraftImage> };
 export type DraftResult =
@@ -210,27 +218,47 @@ export async function createProductDraft(
   const full = keepOriginal ? null : await localStorage.read(`${original.key}-orig.webp`);
   if (!keepOriginal && !full) return { ok: false, message: "Photo introuvable après l'envoi. Réessayez." };
 
+  // Détourage de la photo (≈ 2,5 s) fait UNE fois : photo fond blanc + emballage de la photo hybride.
+  const cutout = keepOriginal ? null : cutoutProduct(full!, { singleItem });
+  cutout?.catch(() => {}); // erreur traitée par chaque partie qui l'utilise
   const studio = keepOriginal
     ? Promise.resolve(null)
     : timed("fond blanc", runPart<DraftImage>(ctx, "IMAGE_STUDIO", "local", "isnet-general-use", async () => {
-        const image = toDraftImage(await storePng(await composeWhite(await cutoutProduct(full!, { singleItem })), draftId, "studio.png"));
+        const image = toDraftImage(await storePng(await composeWhite(await cutout!), draftId, "studio.png"));
         return { value: image, output: { ...image, role: "studio" }, model: "isnet-general-use", costUsd: 0 };
       }));
   // Repli (copie en mémoire illisible, cas très rare) : texte à partir de la taille 800 enregistrée.
   const text = earlyText ?? timed("texte", textPart(localStorage.read(`${original.key}-800.webp`)));
   // Photos IA : nom proposé par l'IA texte (≈ 3 s, bien avant la fin d'une photo IA ≈ 20 s) — il dit au générateur
   // d'image ce qu'est le produit (ex. « Agrafes … » → emballage + échantillon d'agrafes). Nom saisi si le texte échoue.
-  const nameForImages = () =>
-    Promise.race([text.then((t) => (t.ok ? t.value.name : "")), new Promise<string>((resolve) => setTimeout(() => resolve(""), 20_000))]).then(
-      (proposed) => proposed || hints.name,
-    );
+  // + détection « lot de petits articles » (contents : pièce, nombre, échelle) qui décide de la photo hybride.
+  const textForImages = () =>
+    Promise.race([
+      text.then((t) => (t.ok ? { name: t.value.name, contents: t.value.contents ?? null } : null)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
+    ]).then((t) => ({ name: t?.name || hints.name, contents: t?.contents ?? null }));
+  /** Photo HYBRIDE : emballage détouré d'origine + échantillon du contenu généré seul, composés par le code. */
+  const hybridPhoto = async (sample: ContentsSample, slot: ExtraSlot) => {
+    const [pack, generated] = await Promise.all([cutout!, generateContentsSample(sample)]);
+    const image: DraftImage = { ...toDraftImage(await storePng(await composePackWithContents(pack, generated.cut, sample.widthRatio), draftId, `${slot}.png`)), composite: "contents" };
+    return {
+      value: image,
+      output: { ...image, role: "extra", slot, contents: sample },
+      model: generated.model,
+      inputTokens: generated.inputTokens,
+      outputTokens: generated.outputTokens,
+      costUsd: estimateImageCostUsd(generated.model, generated.inputTokens, generated.outputTokens),
+    };
+  };
   const background = options.sceneBackground ?? DEFAULT_SCENE_BACKGROUND;
   const aiScenes = aiSceneCount > 0
     ? ([0, 1] as const).slice(0, aiSceneCount).map((index) => {
         const slot: ExtraSlot = index === 0 ? "ai-0" : "ai-1";
         return timed(`photo IA ${index + 1}`, runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
           guard();
-          const name = await nameForImages();
+          const { name, contents } = await textForImages();
+          // 1re photo IA d'un lot de petits articles (détecté par l'IA texte) : photo hybride, emballage jamais redessiné.
+          if (index === 0 && contents) return hybridPhoto(contents, slot);
           const result = await sceneFromOpenAi(full!, index, background, singleItem, references.map((r) => r.png), { name, notes: hints.notes });
           const image = toDraftImage(await storePng(result.png, draftId, `${slot}.png`));
           return {
@@ -241,7 +269,11 @@ export async function createProductDraft(
             outputTokens: result.outputTokens,
             costUsd: estimateImageCostUsd(result.model, result.inputTokens, result.outputTokens),
           };
-        })).then((part): DraftExtra => ({ slot, label: aiSceneLabel(background, index, secondViewFor(references.length)), part }));
+        })).then((part): DraftExtra => ({
+          slot,
+          label: part.ok && part.value.composite === "contents" ? "Emballage d'origine + contenu (IA)" : aiSceneLabel(background, index, secondViewFor(references.length)),
+          part,
+        }));
       })
     : [];
   const [studioResult, textResult, extras] = await Promise.all([studio, text, Promise.all(aiScenes)]);

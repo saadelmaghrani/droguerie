@@ -385,7 +385,7 @@ export async function cutoutProduct(original: Buffer, options: CutoutOptions = {
 }
 
 /** Ombre de contact floue (ellipse) sous la base du produit. */
-function contactShadow(width: number, height: number, cx: number, baseY: number, productW: number, productH: number, opacity: number): Buffer {
+export function contactShadow(width: number, height: number, cx: number, baseY: number, productW: number, productH: number, opacity: number): Buffer {
   const rx = Math.round(productW * 0.45);
   const ry = Math.max(5, Math.round(productH * 0.025));
   return Buffer.from(

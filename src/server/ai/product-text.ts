@@ -9,6 +9,7 @@ import { keyHint as hintOf } from "./key-check";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, logAiError } from "./errors";
 import {
   buildProductTextPrompt,
+  contentsSampleOf,
   PRODUCT_TEXT_INSTRUCTIONS,
   PRODUCT_TEXT_SCHEMA,
   parseProductTextOutput,
@@ -65,7 +66,7 @@ export async function generateProductText(
   }
   const output = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
   const suggestion: ProductTextSuggestion | null = output
-    ? { name: output.name, description: output.description, category: resolveCategory(output, categories, output.name) }
+    ? { name: output.name, description: output.description, category: resolveCategory(output, categories, output.name), contents: contentsSampleOf(output) }
     : null;
   if (!suggestion) {
     throw new AiError("bad_response", `status=${response.status} ${response.incomplete_details?.reason ?? ""} ${response.output_text.slice(0, 200)}`);

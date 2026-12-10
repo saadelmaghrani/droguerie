@@ -12,6 +12,8 @@ const s = vi.hoisted(() => ({
   generations: [] as Record<string, unknown>[],
   cutouts: 0,
   sceneArgs: [] as unknown[][],
+  contents: null as null | { itemEn: string; count: number; widthRatio: number },
+  hybrid: [] as unknown[],
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -52,8 +54,13 @@ vi.mock("./product-text", () => ({
     s.events.push(`texte : appel OpenAI (${photos[0]!.toString()})`);
     // Débloque l'enregistrement : prouve que le texte a démarré AVANT sa fin.
     s.releaseUpload?.();
-    return { suggestion: { name: "Éponge", description: "Double face.", category: null }, model: "m", inputTokens: 1, outputTokens: 1 };
+    return { suggestion: { name: "Éponge", description: "Double face.", category: null, contents: s.contents }, model: "m", inputTokens: 1, outputTokens: 1 };
   },
+}));
+
+vi.mock("./contents-sample", () => ({
+  generateContentsSample: async (sample: unknown) => (s.hybrid.push(["échantillon", sample]), { cut: { png: Buffer.from("x"), width: 1, height: 1 }, model: "image", inputTokens: 1, outputTokens: 1 }),
+  composePackWithContents: async (_pack: unknown, _cut: unknown, ratio: number) => (s.hybrid.push(["composition", ratio]), Buffer.from("hybride")),
 }));
 
 import { createProductDraft } from "./draft-service";
@@ -63,7 +70,7 @@ const hints = { name: "", description: "", brand: "", reference: "", categoryNam
 const create = (extraCount: 0 | 1 = 0) => createProductDraft(file(), [], hints, "admin", { extraCount });
 
 beforeEach(() => {
-  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0, sceneArgs: [] });
+  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0, sceneArgs: [], contents: null, hybrid: [] });
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
@@ -116,3 +123,29 @@ describe("option « Aucune » photo IA", () => {
     expect(s.sceneArgs[0]!.at(-1)).toEqual({ name: "Éponge", notes: "" });
   });
 });
+
+describe("photo hybride emballage + contenu (détectée par l'IA texte)", () => {
+  const staples = { itemEn: "one strip of galvanized staples", count: 2, widthRatio: 0.45 };
+  it("lot de petits articles : 1re photo IA = emballage d'origine + échantillon généré seul — la boîte n'est PAS redessinée", async () => {
+    s.contents = staples;
+    const result = await create(1);
+    expect(result).toMatchObject({ ok: true, extras: [{ slot: "ai-0", label: "Emballage d'origine + contenu (IA)", part: { ok: true, value: { composite: "contents" } } }] });
+    expect(s.sceneArgs).toEqual([]); // aucun redessin de l'emballage
+    expect(s.hybrid).toEqual([["échantillon", staples], ["composition", 0.45]]);
+    expect(s.cutouts).toBe(1); // détourage partagé : fond blanc + emballage de la photo hybride
+    expect(s.generations.find((g) => g.type === "IMAGE_SCENE")).toMatchObject({ status: "PENDING", output: expect.objectContaining({ composite: "contents", contents: staples }) });
+  });
+  it("produit ordinaire (pas de contenu détecté) : photo IA classique, comme avant", async () => {
+    const result = await create(1);
+    expect(result).toMatchObject({ ok: true, extras: [{ slot: "ai-0", part: { ok: true } }] });
+    expect(s.sceneArgs).toHaveLength(1);
+    expect(s.hybrid).toEqual([]);
+  });
+  it("« Aucune » : ni photo hybride ni détourage, même pour un lot détecté", async () => {
+    s.contents = staples;
+    expect(await create(0)).toMatchObject({ ok: true, studio: null, extras: [] });
+    expect(s.hybrid).toEqual([]);
+    expect(s.cutouts).toBe(0);
+  });
+});
+

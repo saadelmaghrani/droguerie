@@ -44,14 +44,15 @@ export type DraftSelection = {
 };
 
 /** `full` : version la plus grande (aperçu en grand, téléchargement). */
-type Photo = { id: string; label: string; src: string; full: string; ai: boolean; generated: boolean; file?: File };
+/** `hybrid` : emballage d'origine (non redessiné) + échantillon du contenu généré par l'IA (contents-sample.ts). */
+type Photo = { id: string; label: string; src: string; full: string; ai: boolean; hybrid?: boolean; generated: boolean; file?: File };
 
 /** Photos générées disponibles (générations réussies uniquement). */
 function generatedPhotos(draft: ProductDraft): Map<string, Photo> {
   const photos: Photo[] = [
     ...draft.extras.flatMap((e) =>
       e.part.ok
-        ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), full: mediaUrl(e.part.value.key, "orig"), ai: true, generated: true }]
+        ? [{ id: e.slot, label: e.label, src: mediaUrl(e.part.value.key, 800), full: mediaUrl(e.part.value.key, "orig"), ai: true, hybrid: e.part.value.composite === "contents", generated: true }]
         : [],
     ),
     ...(draft.studio?.ok
@@ -131,6 +132,8 @@ export function DraftPhotos({
   const missing = initial.filter((id) => !order.includes(id));
   const room = MAX_PRODUCT_PHOTOS - order.length;
   const hasAiInOrder = order.some((id) => photos.get(id)?.ai);
+  // Seules des photos hybrides (emballage d'origine + contenu généré) : rien n'a été redessiné sur l'emballage.
+  const onlyHybridAi = hasAiInOrder && order.every((id) => !photos.get(id)?.ai || photos.get(id)?.hybrid);
 
   // Libère les aperçus locaux (blob:) en quittant la page.
   const latest = useRef(selection);
@@ -292,7 +295,9 @@ export function DraftPhotos({
         // Information (pas une erreur) : style neutre.
         <p className="flex items-start gap-1.5 rounded-md bg-muted/50 px-2.5 py-2 text-xs text-muted-foreground" data-ai-notice>
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          Image redessinée par l&apos;IA : comparez la marque, le logo, les inscriptions et les couleurs avec le produit réel.
+          {onlyHybridAi
+            ? "Emballage d'origine (votre photo, non redessinée) ; seul le contenu posé devant est généré par l'IA : vérifiez qu'il correspond au produit réel."
+            : "Image redessinée par l'IA : comparez la marque, le logo, les inscriptions et les couleurs avec le produit réel."}{" "}
           Votre photo d&apos;origine reste disponible après la création (« Revenir à la photo d&apos;origine »).
         </p>
       ) : (
@@ -319,7 +324,9 @@ export function DraftPhotos({
             title: `${index === 0 ? "Photo principale" : `Photo ${index + 1}`} — ${photo.label}`,
             description: rotation
               ? `Rotation de ${rotation}° en attente : appliquée à la création du produit.`
-              : photo.ai
+              : photo.hybrid
+                ? "Emballage d'origine (non redessiné) ; contenu généré par l'IA : vérifiez qu'il correspond au produit."
+                : photo.ai
                 ? "Image redessinée par l'IA : vérifiez la marque, le logo, les inscriptions et les couleurs."
                 : "Pas encore enregistrée : rattachée au produit à sa création.",
             alt: `Photo ${index + 1} : ${photo.label}`,
