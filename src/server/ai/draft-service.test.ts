@@ -58,6 +58,7 @@ vi.mock("./product-text", () => ({
   },
 }));
 
+vi.mock("./category-corrections", () => ({ recentCorrections: async () => [] }));
 vi.mock("./contents-sample", () => ({
   generateContentsSample: async (sample: unknown) => (s.hybrid.push(["échantillon", sample]), { cut: { png: Buffer.from("x"), width: 1, height: 1 }, model: "image", inputTokens: 1, outputTokens: 1 }),
   composePackWithContents: async (_pack: unknown, _cut: unknown, ratio: number) => (s.hybrid.push(["composition", ratio]), Buffer.from("hybride")),

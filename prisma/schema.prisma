@@ -219,6 +219,7 @@ model Category {
   products        Product[]
   analyticsEvents AnalyticsEvent[]
   aiGenerations   AiGeneration[] // images de catégorie générées par l'IA
+  corrections     CategoryCorrection[] // corrections du magasin (apprentissage de la catégorisation IA)
 
   @@index([isActive, sortOrder])
   @@map("categories")
@@ -284,6 +285,7 @@ model Product {
 
   images          ProductImage[]
   aiGenerations   AiGeneration[]
+  categoryCorrections CategoryCorrection[]
   analyticsEvents AnalyticsEvent[]
   orders          Order[]
   variants        ProductVariant[]
@@ -425,3 +427,31 @@ enum OrderStatus {
 
   @@map("order_status")
 }
+
+// ═════════════════════════ APPRENTISSAGE DE LA CATÉGORISATION ═════════════════════════
+
+/// D'où vient la correction : catégorie proposée par l'IA non retenue à la création, ou catégorie changée en modification.
+enum CategoryCorrectionSource {
+  AI_SUGGESTION
+  EDIT
+}
+
+/// Correction de catégorie faite par le magasin (src/server/ai/category-corrections.ts) : réinjectée dans le choix de
+/// catégorie de l'IA (consigne + règle serveur) — la plus récente l'emporte pour un produit identique ou très semblable.
+model CategoryCorrection {
+  id                 String                   @id @default(uuid(7)) @db.Uuid
+  /// Nom du produit au moment de la correction (comparé aux nouveaux produits).
+  productName        String                   @map("product_name")
+  categoryId         String                   @map("category_id") @db.Uuid
+  category           Category                 @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  /// Catégorie proposée par l'IA ou catégorie précédente (null : nouvelle catégorie proposée, ou inconnue).
+  previousCategoryId String?                  @map("previous_category_id") @db.Uuid
+  source             CategoryCorrectionSource
+  productId          String?                  @map("product_id") @db.Uuid
+  product            Product?                 @relation(fields: [productId], references: [id], onDelete: SetNull)
+  createdAt          DateTime                 @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("category_corrections")
+}
+

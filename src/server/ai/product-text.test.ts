@@ -17,7 +17,7 @@ vi.mock("./client", async (importOriginal) => {
           if (calls.failFirstWith && calls.requests.length === 1) throw calls.failFirstWith;
           return {
             status: "completed",
-            output_text: JSON.stringify({ name: "Éponge grattoir", description: "Éponge double face.", category_ref: "", new_category: "" }),
+            output_text: JSON.stringify({ name: "Éponge grattoir", description: "Éponge double face.", category_ref: "C1", new_category: "" }),
             usage: { input_tokens: 100, output_tokens: 20 },
           };
         },
@@ -27,7 +27,7 @@ vi.mock("./client", async (importOriginal) => {
 });
 
 import { aiReasoningEffort } from "./client";
-import { generateProductText } from "./product-text";
+import { generateProductText, learnedCategory } from "./product-text";
 
 const run = () => generateProductText([Buffer.from([1])], { name: "", description: "", brand: "", reference: "", categoryName: "", notes: "" });
 const badRequest = (message: string, param: string | null = null) => Object.assign(new Error(message), { status: 400, param });
@@ -73,3 +73,26 @@ describe("réflexion du modèle texte", () => {
     expect(calls.requests).toHaveLength(1);
   });
 });
+
+describe("garantie serveur : la dernière correction du magasin s'applique", () => {
+  const cats = [
+    { id: "id-quinc", name: "Quincaillerie", slug: "quincaillerie" },
+    { id: "id-outil", name: "Outillage", slug: "outillage" },
+  ];
+  const corrections = [{ productName: "Éponge grattoir double face", categoryId: "id-outil", at: new Date() }];
+  it("l'IA répond Quincaillerie, mais le magasin a corrigé ce produit en Outillage → Outillage (avec la mention)", async () => {
+    const result = await generateProductText([Buffer.from([1])], { name: "", description: "", brand: "", reference: "", categoryName: "", notes: "" }, cats, corrections);
+    expect(result.suggestion.category).toEqual({ kind: "existing", id: "id-outil", name: "Outillage", learnedFrom: "Éponge grattoir double face" });
+    expect(String(calls.requests[0]!.input && JSON.stringify(calls.requests[0]!.input))).toContain("Corrections du magasin");
+  });
+  it("sans correction correspondante : la réponse de l'IA (C1 = Quincaillerie) est gardée", async () => {
+    const result = await generateProductText([Buffer.from([1])], { name: "", description: "", brand: "", reference: "", categoryName: "", notes: "" }, cats, []);
+    expect(result.suggestion.category).toEqual({ kind: "existing", id: "id-quinc", name: "Quincaillerie" });
+  });
+  it("nom saisi utilisé si le nom proposé ne ressemble à rien ; catégorie supprimée depuis → ignorée", () => {
+    expect(learnedCategory("Article", "Éponge grattoir double face x10", corrections, cats)).toMatchObject({ id: "id-outil" });
+    expect(learnedCategory("Éponge grattoir", "", [{ ...corrections[0]!, categoryId: "supprimée" }], cats)).toBeNull();
+    expect(learnedCategory("Pinceau plat", "", corrections, cats)).toBeNull();
+  });
+});
+

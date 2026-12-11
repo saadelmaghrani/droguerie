@@ -27,6 +27,7 @@ import { DEFAULT_SCENE_BACKGROUND, type ExtraCount, type SceneBackground } from 
 import { currentKeyHint } from "./client";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, KEY_ERROR_KINDS, logAiError } from "./errors";
 import { generateProductText } from "./product-text";
+import { recentCorrections } from "./category-corrections";
 import { estimateCostUsd, withCategoryExamples, type CategorySuggestion, type ProductTextHints } from "./product-text-prompt";
 import { budgetError, plannedCostUsd } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
@@ -182,9 +183,10 @@ export async function createProductDraft(
     runPart<DraftText>(ctx, "TEXT", "openai", "", async () => {
       guard();
       // Liste COMPLÈTE des catégories (y compris masquées), avec des exemples de produits déjà rangés.
-      const [categories, main] = await Promise.all([categoriesWithExamples(), photo]);
+      // + corrections récentes du magasin (apprentissage : la dernière correction l'emporte).
+      const [categories, corrections, main] = await Promise.all([categoriesWithExamples(), recentCorrections(), photo]);
       if (!main) throw new AiError("bad_response", "photo illisible pour le texte");
-      const result = await generateProductText([main, ...references.map((r) => r.webp)], hints, categories);
+      const result = await generateProductText([main, ...references.map((r) => r.webp)], hints, categories, corrections);
       await uploading; // historique (ai_generations) : rattaché à la photo enregistrée
       return {
         value: result.suggestion,

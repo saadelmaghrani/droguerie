@@ -12,6 +12,8 @@ import { applyPendingRotations } from "./images-service";
 import { isValidSlug, SLUG_MAX_LENGTH, slugify } from "@/lib/slug";
 import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
+import { prisma } from "@/lib/prisma";
+import { recordCategoryCorrection } from "@/server/ai/category-corrections";
 import {
   createProduct,
   deleteProduct,
@@ -153,6 +155,8 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
       submissionId,
     };
   }
+  // Création : catégorie proposée par l'IA NON retenue par le magasin → correction mémorisée (apprentissage de l'IA).
+  if (!id && result.id) await rememberAiCategoryCorrection(text("aiCategorySuggestion", 60), result.id, name, result.createdCategory ? null : categoryId);
   // Catégorie créée automatiquement avec ce produit : AUCUNE image générée (image_key reste vide) ; le magasin
   // l'ajoute lui-même plus tard (Catégories › Modifier). En attendant : photo d'un produit, sinon pictogramme.
   refresh();
@@ -166,6 +170,22 @@ export async function saveProduct(_previous: ProductFormState, formData: FormDat
     createdCategory: result.ok ? result.createdCategory : undefined,
     submissionId,
   };
+}
+
+/**
+ * `suggestion` : catégorie proposée par l'IA (identifiant, « new » pour une nouvelle catégorie, vide sans proposition).
+ * `finalCategoryId` : catégorie existante retenue ; null si la nouvelle catégorie proposée a été créée (proposition suivie).
+ * Au mieux : un échec est journalisé, il ne remet pas en cause la création du produit.
+ */
+async function rememberAiCategoryCorrection(suggestion: string, productId: string, productName: string, finalCategoryId: string | null) {
+  if (!finalCategoryId || !suggestion || suggestion === finalCategoryId) return;
+  const previous = z.uuid().safeParse(suggestion).success ? suggestion : suggestion === "new" ? null : undefined;
+  if (previous === undefined) return; // valeur inattendue : ignorée
+  try {
+    await recordCategoryCorrection(prisma, { productId, productName, categoryId: finalCategoryId, previousCategoryId: previous, source: "AI_SUGGESTION" });
+  } catch (error) {
+    console.error("[IA] correction de catégorie non mémorisée :", error);
+  }
 }
 
 async function runRowAction(id: unknown, operation: (id: string) => Promise<ServiceResult>): Promise<ServiceResult> {

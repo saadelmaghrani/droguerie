@@ -339,3 +339,26 @@ describe("détection du contenu à montrer (photo hybride emballage + contenu)",
   });
 });
 
+describe("corrections du magasin dans la consigne (apprentissage)", () => {
+  const cats = [
+    { id: "id-entretien", name: "Entretien", slug: "entretien" },
+    { id: "id-outillage", name: "Outillage", slug: "outillage" },
+  ];
+  const hints = { name: "", description: "", brand: "", reference: "", categoryName: "", notes: "" };
+  it("section « Corrections du magasin » : produit → code de catégorie, la plus récente en premier", () => {
+    const prompt = buildProductTextPrompt(hints, 1, cats, [
+      { productName: "Agrafes Uni Guard 131/6", categoryId: "id-outillage" },
+      { productName: "Brosse métallique", categoryId: "id-entretien" },
+    ]);
+    expect(prompt).toMatch(/Corrections du magasin[^\n]*la plus récente en premier[^\n]*prioritaires\) :\n- « Agrafes Uni Guard 131\/6 » → C2\n- « Brosse métallique » → C1/);
+  });
+  it("aucune correction, ou catégorie disparue : pas de section / ligne ignorée", () => {
+    expect(buildProductTextPrompt(hints, 1, cats)).not.toContain("Corrections du magasin");
+    expect(buildProductTextPrompt(hints, 1, cats, [{ productName: "X", categoryId: "supprimée" }])).not.toContain("Corrections du magasin");
+  });
+  it("règle 0 : les corrections priment, la plus récente l'emporte", () => {
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/0\. CORRECTIONS DU MAGASIN \(prioritaires sur tout le reste\)/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/la PREMIÈRE de la liste \(la plus récente\) l'emporte/);
+  });
+});
+

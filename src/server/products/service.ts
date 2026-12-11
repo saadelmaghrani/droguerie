@@ -8,6 +8,7 @@ import type { VariantInput } from "@/lib/product-variants";
 import { publishBlockedReason } from "@/lib/product-visibility";
 import { slugify } from "@/lib/slug";
 import { findOrCreateCategory } from "@/server/categories/service";
+import { recordCategoryCorrection } from "@/server/ai/category-corrections";
 import { deleteImageFiles } from "@/server/media/images";
 import { productImageKeys } from "./images-service";
 
@@ -298,7 +299,7 @@ export async function updateProduct(id: string, data: ProductInput): Promise<Ser
   if (invalid) return invalid;
   const current = await prisma.product.findUnique({
     where: { id },
-    select: { publishedAt: true, status: true, _count: { select: { images: { where: { position: 0 } } } } },
+    select: { publishedAt: true, status: true, categoryId: true, _count: { select: { images: { where: { position: 0 } } } } },
   });
   if (!current) return NOT_FOUND;
   const blocked = publishBlockedReason({ currentStatus: current.status, nextStatus: data.status, hasPhoto: current._count.images > 0 });
@@ -318,6 +319,8 @@ export async function updateProduct(id: string, data: ProductInput): Promise<Ser
         },
       });
       await syncVariants(tx, id, variants);
+      // Catégorie changée par le magasin : correction mémorisée pour l'IA (apprentissage, category-corrections.ts).
+      await recordCategoryCorrection(tx, { productId: id, productName: data.name, categoryId: data.categoryId, previousCategoryId: current.categoryId, source: "EDIT" });
     });
     return { ok: true, message: `Produit « ${data.name} » enregistré.`, id };
   } catch (error) {

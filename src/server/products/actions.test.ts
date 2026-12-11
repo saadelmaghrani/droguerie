@@ -7,11 +7,16 @@ const state = vi.hoisted(() => ({
   created: [] as { data: Record<string, unknown>; newCategory?: string }[],
   scheduled: [] as string[],
   generated: 0,
+  corrections: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/server/auth/dal", () => ({ requireAdmin: async () => ({ id: "admin-1" }) }));
 vi.mock("next/cache", () => ({ refresh: () => {} }));
 vi.mock("@/server/catalogue/cache", () => ({ invalidateCatalogue: () => {} }));
+vi.mock("@/lib/prisma", () => ({ prisma: {} }));
+vi.mock("@/server/ai/category-corrections", () => ({
+  recordCategoryCorrection: async (_db: unknown, c: Record<string, unknown>) => void state.corrections.push(c),
+}));
 vi.mock("./images-service", () => ({ applyPendingRotations: async () => ({ rotated: 0, errors: [] }) }));
 vi.mock("./service", () => ({
   createProduct: async (data: Record<string, unknown>, newCategory?: string) => {
@@ -41,7 +46,7 @@ function form(fields: Record<string, string>) {
   return data;
 }
 
-beforeEach(() => Object.assign(state, { created: [], scheduled: [], generated: 0 }));
+beforeEach(() => Object.assign(state, { created: [], scheduled: [], generated: 0, corrections: [] }));
 
 describe("nouvelle catégorie créée avec un produit (IA)", () => {
   it("produit et catégorie créés, AUCUNE image de catégorie générée ni programmée", async () => {
@@ -57,3 +62,25 @@ describe("nouvelle catégorie créée avec un produit (IA)", () => {
     expect(result?.message).not.toMatch(/image/i);
   });
 });
+
+describe("apprentissage : catégorie proposée par l'IA non retenue à la création", () => {
+  const AI = "11111111-1111-7111-8111-111111111111";
+  const CHOSEN = "22222222-2222-7222-8222-222222222222";
+  it("le magasin choisit une autre catégorie que celle proposée → correction mémorisée (proposée → choisie)", async () => {
+    await saveProduct(undefined, form({ name: "Agrafes Uni Guard 131/6", categoryId: CHOSEN, aiCategorySuggestion: AI }));
+    expect(state.corrections).toEqual([{ productId: "p1", productName: "Agrafes Uni Guard 131/6", categoryId: CHOSEN, previousCategoryId: AI, source: "AI_SUGGESTION" }]);
+  });
+  it("catégorie proposée gardée, ou aucune proposition : rien n'est mémorisé", async () => {
+    await saveProduct(undefined, form({ categoryId: AI, aiCategorySuggestion: AI }));
+    await saveProduct(undefined, form({ categoryId: CHOSEN, aiCategorySuggestion: "" }));
+    await saveProduct(undefined, form({ categoryId: CHOSEN, aiCategorySuggestion: "n'importe quoi" }));
+    expect(state.corrections).toEqual([]);
+  });
+  it("nouvelle catégorie proposée : créée (suivie) → rien ; remplacée par une existante → correction (précédente inconnue)", async () => {
+    await saveProduct(undefined, form({ newCategoryName: "Jardinage", aiCategorySuggestion: "new" }));
+    expect(state.corrections).toEqual([]);
+    await saveProduct(undefined, form({ categoryId: CHOSEN, aiCategorySuggestion: "new" }));
+    expect(state.corrections).toEqual([expect.objectContaining({ categoryId: CHOSEN, previousCategoryId: null, source: "AI_SUGGESTION" })]);
+  });
+});
+

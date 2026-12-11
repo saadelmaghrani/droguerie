@@ -374,3 +374,23 @@ Sinon (pas de lot détecté, texte en échec) : photo IA classique. La 2e photo 
 redessin ne montre jamais de contenu (boîte fermée seule). **« Aucune »** : photo d'origine telle quelle.
 Coût identique (une image par photo IA).
 
+## Apprentissage des corrections de catégorie (11/12/2026)
+
+Le magasin corrige l'IA, l'IA s'en souvient (`src/server/ai/category-corrections.ts`, testé ; table
+`category_corrections`).
+
+**Enregistrement** d'une correction (nom du produit → catégorie finale, catégorie précédente, origine, date) :
+- **création** : catégorie proposée par l'IA (champ caché `aiCategorySuggestion` du formulaire) **non retenue** —
+  autre catégorie existante choisie, ou catégorie existante préférée à la nouvelle catégorie proposée (`AI_SUGGESTION`) ;
+- **modification** : catégorie d'un produit changée, quel que soit le produit (`EDIT`, dans la transaction).
+Rien si la catégorie ne change pas. 500 corrections gardées au plus ; supprimer une catégorie supprime ses corrections.
+
+**Utilisation** à chaque « Générer avec l'IA » :
+1. **Consigne** : section « Corrections du magasin » (30 plus récentes, une par produit — même nom : la plus récente
+   gagne), produit → code de catégorie ; règle **0, prioritaire** : même produit ou même type et usage → ce code.
+2. **Garantie serveur** (`learnedCategory`) : nom proposé (ou saisi) **nettement semblable** à un produit corrigé —
+   mêmes mots significatifs, ou même type (1er mot) + 2 mots communs, ou ≥ 60 % de mots communs — → catégorie de la
+   correction la plus récente, quelle que soit la réponse de l'IA. Simple ressemblance de famille : l'IA décide (règle 0).
+3. Écran : « **Catégorie appliquée d'après vos corrections** (comme « … ») ». La modifier enregistre une nouvelle
+   correction, qui l'emporte ensuite.
+

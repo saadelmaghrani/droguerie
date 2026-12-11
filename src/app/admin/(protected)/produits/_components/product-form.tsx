@@ -269,6 +269,8 @@ export function ProductForm({
       <input type="hidden" name="directOrderEnabled" value={values.directOrderEnabled ? "on" : ""} />
       <input type="hidden" name="variantLabel" value={values.variantLabel} />
       <input type="hidden" name="variants" value={values.variants} />
+      {/* Création : catégorie proposée par l'IA — si le magasin en garde une autre, la correction est mémorisée. */}
+      <input type="hidden" name="aiCategorySuggestion" value={!product && aiCategory ? (aiCategory.kind === "existing" ? aiCategory.id : "new") : ""} />
       <input type="hidden" name="imageRotations" value={pendingRotations ? JSON.stringify(rotations) : ""} />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
@@ -791,7 +793,16 @@ function CategoryAiNote({
         </div>
       ) : (
         <span>
-          <strong>Catégorie choisie par l&apos;IA</strong> parmi vos catégories existantes. Vous pouvez la modifier.
+          {suggestion.kind === "existing" && suggestion.learnedFrom ? (
+            <>
+              <strong>Catégorie appliquée d&apos;après vos corrections</strong> (comme « {suggestion.learnedFrom} »). Vous pouvez
+              la modifier : votre choix sera retenu pour la suite.
+            </>
+          ) : (
+            <>
+              <strong>Catégorie choisie par l&apos;IA</strong> parmi vos catégories existantes. Vous pouvez la modifier.
+            </>
+          )}
         </span>
       )}
     </div>

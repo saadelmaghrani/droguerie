@@ -6,6 +6,7 @@ import "server-only";
 import { prisma } from "@/lib/prisma";
 import { aiModel, aiReasoningEffort, createOpenAiClient, currentKeyHint, openai } from "./client";
 import { keyHint as hintOf } from "./key-check";
+import { correctionFor, type CategoryCorrectionEntry } from "./category-corrections";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, logAiError } from "./errors";
 import {
   buildProductTextPrompt,
@@ -28,6 +29,8 @@ export async function generateProductText(
   photosWebp: readonly Buffer[],
   hints: ProductTextHints,
   categories: readonly CategoryOption[] = [],
+  /** Corrections du magasin (de la plus récente à la plus ancienne) : citées dans la consigne et appliquées ensuite. */
+  corrections: readonly CategoryCorrectionEntry[] = [],
 ): Promise<{ suggestion: ProductTextSuggestion; model: string; inputTokens: number; outputTokens: number }> {
   const model = aiModel();
   const client = await openai();
@@ -42,7 +45,7 @@ export async function generateProductText(
         {
           role: "user",
           content: [
-            { type: "input_text", text: buildProductTextPrompt(hints, photosWebp.length, categories) },
+            { type: "input_text", text: buildProductTextPrompt(hints, photosWebp.length, categories, corrections) },
             ...photosWebp.map((photo) => ({
               type: "input_image" as const,
               image_url: `data:image/webp;base64,${photo.toString("base64")}`,
@@ -66,12 +69,27 @@ export async function generateProductText(
   }
   const output = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
   const suggestion: ProductTextSuggestion | null = output
-    ? { name: output.name, description: output.description, category: resolveCategory(output, categories, output.name), contents: contentsSampleOf(output) }
+    ? { name: output.name, description: output.description, category: learnedCategory(output.name, hints.name, corrections, categories) ?? resolveCategory(output, categories, output.name), contents: contentsSampleOf(output) }
     : null;
   if (!suggestion) {
     throw new AiError("bad_response", `status=${response.status} ${response.incomplete_details?.reason ?? ""} ${response.output_text.slice(0, 200)}`);
   }
   return { suggestion, model, inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
+}
+
+/**
+ * Garantie serveur : produit nettement semblable à un produit CORRIGÉ par le magasin (nom proposé ou nom saisi) →
+ * catégorie de la correction la plus récente, quelle que soit la réponse de l'IA. Catégorie disparue → ignorée.
+ */
+export function learnedCategory(
+  proposedName: string,
+  typedName: string,
+  corrections: readonly CategoryCorrectionEntry[],
+  categories: readonly CategoryOption[],
+): ProductTextSuggestion["category"] | null {
+  const match = correctionFor(proposedName, corrections) ?? (typedName.trim() ? correctionFor(typedName, corrections) : null);
+  const category = match && categories.find((c) => c.id === match.categoryId);
+  return category ? { kind: "existing", id: category.id, name: category.name, learnedFrom: match!.productName } : null;
 }
 
 /** Requête refusée (400) à cause du paramètre de réflexion (modèle sans « reasoning », ou valeur non prise en charge). */
