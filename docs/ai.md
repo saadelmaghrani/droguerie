@@ -101,6 +101,7 @@ faces jamais photographiées. Les montages et images IA gardent la face visible 
 | `OPENAI_API_KEY` | Clé de **repli**, utilisée seulement si le magasin n'a pas enregistré la sienne dans l'admin. Jamais préfixée `NEXT_PUBLIC_` |
 | `APP_ENCRYPTION_KEY` | Secret (≥ 32 caractères, `openssl rand -base64 32`) qui chiffre la clé saisie dans l'admin. **Obligatoire** pour l'enregistrer. Ne jamais le changer ni le perdre |
 | `OPENAI_MODEL` | Modèle texte + lecture de photo (défaut `gpt-6-luna`, le plus économique) |
+| `OPENAI_IMAGE_QUALITY` | Qualité des photos IA : `medium` (défaut) ou `high` (textes de l'emballage plus nets, ≈ 4 fois plus cher) |
 | `OPENAI_WEB_SEARCH` | Recherche web du modèle texte : `auto` (défaut) ou `off`. Voir « Contexte métier et vérification web » |
 | `OPENAI_REASONING_EFFORT` | Réflexion du modèle texte : `low` (défaut), `none`, `medium`, `high`, ou `default` (réglage du modèle, paramètre non envoyé). Voir « Vitesse » |
 | `OPENAI_IMAGE_MODEL` | Modèle des mises en scène IA optionnelles (défaut `gpt-image-2.5-sunburst`) |
@@ -418,4 +419,25 @@ unités normalisées (« Ø 8 × 160 mm », « 2,5 L ») ; style aligné sur les
   fiche (liens, adresses et « (source : …) » retirés du nom et de la description, `stripWebCitations`) ;
 - **coût** : ≈ 0,01 $ par recherche, ajouté au coût affiché, à l'historique (`ai_generations`) et au plafond du site.
   Durée : quelques secondes de plus pour le texte (les photos IA l'attendent 35 s au plus).
+
+## Photo studio IA : emballage restauré + pièces (12/12/2026)
+
+Rendu visé : photo studio e-commerce soignée, sur blanc pur (`scenes-openai.ts`, testé).
+- **Emballage gardé quand il EST le produit vendu** (`PRODUCT_ONLY_RULE`) : contenant (pot, flacon, tube…), **carte /
+  blister / carte à suspendre / petite boîte de pièces** (injecteurs, vis, chevilles, agrafes, embouts…), boîte fermée
+  seule. Sinon (outil, appareil) : produit seul.
+- **Restauration studio** (`PACKAGING_RESTORE_RULE`, les 2 photos IA) : emballage redessiné **neuf** — à plat, droit,
+  bords nets — sans film froissé, plis, reflets parasites, poussière, étiquette de prix ni coins abîmés ; blister
+  transparent et propre. **Forme, couleurs, mise en page, logo et CHAQUE texte, référence, calibre, diamètre et
+  pictogramme recopiés à l'identique** ; texte illisible → zone neutre (jamais de lettres inventées). ⚠ C'est un
+  redessin : à vérifier (l'écran le rappelle).
+- **Pièces** (`SMALL_PARTS`, image 1) quand l'IA texte a détecté un lot (`contents` : pièce en anglais, nombre) : pièces
+  visibles sur la carte / dans le blister gardées nettes, et **1 à 5 pièces posées devant**, à l'échelle, ombre douce,
+  sans couvrir la marque ni les références ; image non re-détourée (fond seulement blanchi : pièces gardées).
+  Libellé « Studio IA : emballage restauré + pièces ».
+- **Informations produit** transmises comme données : nom (proposé ou saisi), **référence**, notes (jamais écrits dans
+  l'image ; les textes imprimés viennent des photos seulement).
+- **2 photos IA d'un lot de pièces** : la 2e est la **photo hybride** fidèle au pixel (emballage d'origine + échantillon,
+  « Photo hybride emballage + contenu ») pour comparer avec la version restaurée.
+- Qualité : `OPENAI_IMAGE_QUALITY` (`medium` par défaut ; `high` pour des textes d'emballage plus nets, ≈ 4 × le coût).
 

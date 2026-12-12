@@ -31,10 +31,24 @@ describe("génération d'une photo IA (redessin)", () => {
     expect(s.prompts[0]).toContain(`- name: "Visseuse sans fil 18 V"`);
   });
 
-  it("le redessin n'ajoute jamais de contenu (une boîte reste seule ; le contenu passe par la photo hybride)", async () => {
-    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Agrafes 131/6" });
-    expect(s.prompts[0]).not.toMatch(/CONTENTS|sample of its real contents/);
-    expect(s.prompts[0]).toMatch(/with nothing around it — never invent the product that is inside/);
+  it("emballage restauré « comme neuf » (textes recopiés à l'identique) sur les 2 images", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true);
+    await sceneFromOpenAi(await photo(), 1, "white", true);
+    for (const p of s.prompts) expect(p).toContain("PACKAGING RESTORATION (studio quality)");
+  });
+
+  it("pièces détectées (image 1) : bloc SMALL PARTS + référence ; image gardée entière (fond seulement blanchi)", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Injecteurs gaz", reference: "INJ-075", parts: { itemEn: "brass gas injector nozzle, 0.75 mm", count: 3 } });
+    expect(s.prompts[0]).toMatch(/SMALL PARTS: this product contains or consists of small parts — brass gas injector nozzle, 0\.75 mm/);
+    expect(s.prompts[0]).toMatch(/place 3 loose pieces/);
+    expect(s.prompts[0]).toContain(`- reference: "INJ-075"`);
+    expect(s.cutoutOptions).toEqual([]); // pas de re-détourage : les petites pièces détachées sont gardées
+  });
+
+  it("sans pièces détectées, ou image 2 : pas de bloc SMALL PARTS", async () => {
+    await sceneFromOpenAi(await photo(), 0, "white", true, [], { name: "Visseuse 18 V" });
+    await sceneFromOpenAi(await photo(), 1, "white", true, [], { parts: { itemEn: "screw", count: 2 } });
+    expect(s.prompts.every((p) => !p.includes("SMALL PARTS: this product"))).toBe(true);
   });
 
   it("fond blanc : détourage final avec isolement d'un exemplaire unique (comme avant)", async () => {

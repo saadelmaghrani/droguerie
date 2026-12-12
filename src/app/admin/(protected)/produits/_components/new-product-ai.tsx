@@ -325,9 +325,10 @@ export function NewProductAi({
                 <p>
                   En un clic : nom, description et catégorie d&apos;après votre catalogue. Photos : avec « Aucune », votre
                   photo est gardée <strong>telle quelle</strong> (arrière-plan d&apos;origine). Avec 1 ou 2 photos IA, s&apos;y
-                  ajoutent une photo fond blanc (produit identique) et les photos IA : pour un lot de petits articles
-                  (agrafes, vis…), la 1re montre <strong>votre emballage d&apos;origine</strong> avec un peu de son contenu
-                  généré par l&apos;IA ; sinon, le produit est redessiné.
+                  ajoutent une photo fond blanc (produit identique) et des photos studio IA : emballage restauré comme neuf
+                  (textes recopiés, à vérifier). Pour un lot de pièces (agrafes, vis, injecteurs…), la 1re montre aussi
+                  quelques pièces devant ; la 2e garde <strong>votre emballage d&apos;origine</strong> avec un échantillon
+                  du contenu.
                 </p>
 
                 <fieldset className="grid gap-2" disabled={disabled || !configured}>

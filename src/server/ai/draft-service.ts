@@ -254,15 +254,20 @@ export async function createProductDraft(
     };
   };
   const background = options.sceneBackground ?? DEFAULT_SCENE_BACKGROUND;
+  // Libellé de la 1re photo IA : « emballage restauré + pièces » si l'IA texte a détecté un lot de pièces.
+  let restoredWithParts = false;
   const aiScenes = aiSceneCount > 0
     ? ([0, 1] as const).slice(0, aiSceneCount).map((index) => {
         const slot: ExtraSlot = index === 0 ? "ai-0" : "ai-1";
         return timed(`photo IA ${index + 1}`, runPart<DraftImage>(ctx, "IMAGE_SCENE", "openai", "", async () => {
           guard();
           const { name, contents } = await textForImages();
-          // 1re photo IA d'un lot de petits articles (détecté par l'IA texte) : photo hybride, emballage jamais redessiné.
-          if (index === 0 && contents) return hybridPhoto(contents, slot);
-          const result = await sceneFromOpenAi(full!, index, background, singleItem, references.map((r) => r.png), { name, notes: hints.notes });
+          // Lot de pièces détecté par l'IA texte : 1re photo IA = emballage RESTAURÉ par l'IA + pièces posées devant ;
+          // 2e = photo HYBRIDE fidèle au pixel (emballage d'origine + échantillon généré) pour comparer.
+          if (index === 1 && contents) return hybridPhoto(contents, slot);
+          const parts = index === 0 && contents ? { itemEn: contents.itemEn, count: contents.count } : null;
+          if (parts) restoredWithParts = true;
+          const result = await sceneFromOpenAi(full!, index, background, singleItem, references.map((r) => r.png), { name, notes: hints.notes, reference: hints.reference, parts });
           const image = toDraftImage(await storePng(result.png, draftId, `${slot}.png`));
           return {
             value: image,
@@ -274,7 +279,12 @@ export async function createProductDraft(
           };
         })).then((part): DraftExtra => ({
           slot,
-          label: part.ok && part.value.composite === "contents" ? "Emballage d'origine + contenu (IA)" : aiSceneLabel(background, index, secondViewFor(references.length)),
+          label:
+            part.ok && part.value.composite === "contents"
+              ? "Emballage d'origine + contenu (IA)"
+              : index === 0 && restoredWithParts
+                ? "Studio IA : emballage restauré + pièces"
+                : aiSceneLabel(background, index, secondViewFor(references.length)),
           part,
         }));
       })

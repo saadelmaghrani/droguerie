@@ -121,20 +121,32 @@ describe("option « Aucune » photo IA", () => {
     expect(result).toMatchObject({ ok: true, studio: { ok: true }, extras: [{ slot: "ai-0", part: { ok: true } }] });
     expect(s.cutouts).toBe(1);
     // Nom PROPOSÉ par l'IA texte (champ encore vide) transmis au générateur d'image : il sait ce qu'est le produit.
-    expect(s.sceneArgs[0]!.at(-1)).toEqual({ name: "Éponge", notes: "" });
+    expect(s.sceneArgs[0]!.at(-1)).toEqual({ name: "Éponge", notes: "", reference: "", parts: null });
   });
 });
 
 describe("photo hybride emballage + contenu (détectée par l'IA texte)", () => {
   const staples = { itemEn: "one strip of galvanized staples", count: 2, widthRatio: 0.45 };
-  it("lot de petits articles : 1re photo IA = emballage d'origine + échantillon généré seul — la boîte n'est PAS redessinée", async () => {
+  it("lot de pièces, 1 photo IA : emballage RESTAURÉ par l'IA + pièces décrites par l'IA texte (pas de photo hybride)", async () => {
     s.contents = staples;
     const result = await create(1);
-    expect(result).toMatchObject({ ok: true, extras: [{ slot: "ai-0", label: "Emballage d'origine + contenu (IA)", part: { ok: true, value: { composite: "contents" } } }] });
-    expect(s.sceneArgs).toEqual([]); // aucun redessin de l'emballage
+    expect(result).toMatchObject({ ok: true, extras: [{ slot: "ai-0", label: "Studio IA : emballage restauré + pièces", part: { ok: true } }] });
+    expect(s.sceneArgs[0]!.at(-1)).toMatchObject({ parts: { itemEn: staples.itemEn, count: 2 } });
+    expect(s.hybrid).toEqual([]);
+  });
+  it("lot de pièces, 2 photos IA : 1re = restaurée + pièces ; 2e = photo HYBRIDE fidèle (emballage d'origine + échantillon)", async () => {
+    s.contents = staples;
+    const result = await createProductDraft(file(), [], hints, "admin", { extraCount: 2 });
+    expect(result).toMatchObject({
+      ok: true,
+      extras: [
+        { slot: "ai-0", label: "Studio IA : emballage restauré + pièces" },
+        { slot: "ai-1", label: "Emballage d'origine + contenu (IA)", part: { ok: true, value: { composite: "contents" } } },
+      ],
+    });
+    expect(s.sceneArgs).toHaveLength(1); // seule la 1re est redessinée
     expect(s.hybrid).toEqual([["échantillon", staples], ["composition", 0.45]]);
     expect(s.cutouts).toBe(1); // détourage partagé : fond blanc + emballage de la photo hybride
-    expect(s.generations.find((g) => g.type === "IMAGE_SCENE")).toMatchObject({ status: "PENDING", output: expect.objectContaining({ composite: "contents", contents: staples }) });
   });
   it("produit ordinaire (pas de contenu détecté) : photo IA classique, comme avant", async () => {
     const result = await create(1);
