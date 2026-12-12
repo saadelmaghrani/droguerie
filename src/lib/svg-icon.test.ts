@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanIconLabel, sanitizeSvgIcon, SVG_ICON_MAX_BYTES } from "./svg-icon";
-import { BACKGROUND_TINT, luminance, normalizeColor, resolveLength } from "./svg-icon";
+import { luminance, normalizeColor, resolveLength } from "./svg-icon";
 
 const ok = (source: string) => {
   const result = sanitizeSvgIcon(source);
@@ -165,36 +165,48 @@ describe("style de la balise <svg> et unités em (exports Iconfont, Flaticon, SV
   });
 });
 
-describe("conversion monochrome (icônes SVGRepo à fond plein : plus de disque noir)", () => {
+describe("conversion monochrome (icônes SVGRepo à fond plein : une seule couleur unie, nette, sans gris)", () => {
   const ok = (source: string) => {
     const r = sanitizeSvgIcon(source);
     if (!r.ok) throw new Error(r.error);
     return r.svg;
   };
-  const tint = Math.round(BACKGROUND_TINT * 255).toString(16).padStart(2, "0");
-  const CASH = `<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" xml:space="preserve"><circle style="fill:#88C057;" cx="256" cy="256" r="256"/><rect x="88" y="152" width="336" height="208" rx="14" style="fill:#FFFFFF;"/><circle style="fill:#88C057;" cx="256" cy="256" r="56"/><path style="fill:#2E7D32;" d="M248 220h16v72h-16z"/></svg>`;
+  const fills = (svg: string) => new Set([...svg.matchAll(/(?:fill|stroke)="(#[0-9a-f]+)"/gi)].map((m) => m[1]!.toLowerCase()));
+  // Type SVGRepo « cash money » : cercle de fond vert, billet arrière vert clair, billet avant blanc, médaillon vert, « $ » vert foncé.
+  const CASH = `<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" xml:space="preserve"><circle style="fill:#88C057;" cx="256" cy="256" r="256"/><rect x="64" y="120" width="320" height="200" rx="14" style="fill:#E8F5E9;"/><rect x="128" y="192" width="320" height="200" rx="14" style="fill:#FFFFFF;"/><circle style="fill:#88C057;" cx="288" cy="292" r="56"/><path style="fill:#2E7D32;" d="M280 256h16v72h-16z"/></svg>`;
 
-  it("SVGRepo « cash money » (cercle de fond vert + billet blanc + médaillon vert + dessin vert foncé) : fond en teinte légère, dessin plein", () => {
+  it("SVGRepo « cash money » : fond retiré, billets en encre pleine séparés par un liseré, médaillon découpé, « $ » plein", () => {
     const svg = ok(CASH);
     expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">')).toBe(true);
-    expect(svg).toContain(`<circle fill="#${tint}${tint}${tint}" cx="256" cy="256" r="256"/>`); // fond : discret
-    expect(svg).toContain('<rect fill="#ffffff" x="88" y="152" width="336" height="208" rx="14"/>'); // billet : plein
-    expect(svg).toContain(`<circle fill="#${tint}${tint}${tint}" cx="256" cy="256" r="56"/>`); // même couleur que le fond : discret
-    expect(svg).toContain('<path fill="#ffffff" d="M248 220h16v72h-16z"/>'); // dessin contrasté : plein
+    expect(svg).toContain('<circle fill="#000" cx="256" cy="256" r="256"/>'); // fond : découpé (plus de disque ni de gris)
+    expect(svg).toContain('<rect fill="#fff" x="64" y="120" width="320" height="200" rx="14"/>'); // billet arrière : encre
+    expect(svg).toContain('<rect fill="#fff" x="128" y="192" width="320" height="200" rx="14" stroke="#000" stroke-width="12.8" stroke-linejoin="round"/>'); // billet avant : liseré
+    expect(svg).toContain('<circle fill="#000" cx="288" cy="292" r="56"/>'); // médaillon couleur du fond : découpé
+    expect(svg).toContain('<path fill="#fff" d="M280 256h16v72h-16z"/>'); // « $ » contrasté : encre
     expect(svg.endsWith('<rect x="0" y="0" width="512" height="512" fill="#000" mask="url(#m)"/></svg>')).toBe(true);
   });
 
-  it("symbole BLANC sur disque sombre : le symbole ressort plein, le disque devient léger (pas un rond noir)", () => {
-    const svg = ok('<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#333"/><path fill="#fff" d="M20 30h24v6H20z"/></svg>');
-    expect(svg).toContain(`<circle cx="32" cy="32" r="31" fill="#${tint}${tint}${tint}"/>`);
-    expect(svg).toContain('<path fill="#ffffff" d="M20 30h24v6H20z"/>');
+  it("aucun niveau de gris : seulement encre (#fff) et découpe (#000) dans le masque", () => {
+    for (const source of [CASH, '<svg viewBox="0 0 24 24"><rect x="2" y="2" width="12" height="12" fill="#777"/><circle cx="8" cy="8" r="3" fill="#ddd"/></svg>']) {
+      expect([...fills(ok(source))].every((c) => c === "#fff" || c === "#000")).toBe(true);
+    }
   });
 
-  it("sans fond : formes blanches par-dessus des formes sombres → DÉCOUPE réelle (niveau 0 dans le masque)", () => {
+  it("symbole BLANC sur disque sombre : disque retiré, symbole en encre pleine", () => {
+    const svg = ok('<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#333"/><path fill="#fff" d="M20 30h24v6H20z"/></svg>');
+    expect(svg).toContain('<circle cx="32" cy="32" r="31" fill="#000"/>');
+    expect(svg).toContain('<path fill="#fff" d="M20 30h24v6H20z"/>');
+  });
+
+  it("sans fond : formes blanches par-dessus des formes sombres → DÉCOUPE réelle", () => {
     const svg = ok('<svg viewBox="0 0 24 24"><rect x="2" y="2" width="12" height="12" fill="#111"/><circle cx="8" cy="8" r="3" fill="white"/></svg>');
-    expect(svg).toContain("<mask");
-    expect(svg).toContain('<rect x="2" y="2" width="12" height="12" fill="#eeeeee"/>');
-    expect(svg).toContain('<circle cx="8" cy="8" r="3" fill="#000000"/>'); // trou
+    expect(svg).toContain('<rect x="2" y="2" width="12" height="12" fill="#fff"/>');
+    expect(svg).toContain('<circle cx="8" cy="8" r="3" fill="#000"/>'); // trou
+  });
+
+  it("petites formes (détails) : pas de liseré qui les rongerait", () => {
+    const svg = ok('<svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#0a0"/><rect x="10" y="10" width="60" height="40" fill="#fff"/><rect x="20" y="20" width="5" height="5" fill="#eee"/></svg>');
+    expect(svg).toContain('<rect x="20" y="20" width="5" height="5" fill="#fff"/>');
   });
 
   it("icône toute sombre, ou toute claire (dessinée pour fond sombre) : formes pleines, rendu inchangé", () => {
@@ -203,7 +215,7 @@ describe("conversion monochrome (icônes SVGRepo à fond plein : plus de disque 
   });
 
   it("sortie avec masque : seuls id=\"m\" et url(#m) générés par le site, aucun identifiant ni lien du fichier", () => {
-    const svg = ok(CASH.replace("<circle", '<circle id="evil" class="x" onclick=""'.replace(' onclick=""', "")));
+    const svg = ok(CASH.replace("<circle", '<circle id="evil" class="x"'));
     expect(svg.match(/id="/g)).toHaveLength(1);
     expect(svg.match(/url\(/g)).toEqual(["url("]);
     expect(svg).not.toMatch(/evil|class=|style=/);

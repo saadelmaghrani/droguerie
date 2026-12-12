@@ -379,34 +379,48 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
     return { ok: true, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${attrText(attrs)}>${serialize(body.out)}</svg>` };
   }
 
-  // Masque interne en niveaux de gris (blanc = encre pleine, noir = découpe), appliqué à un rectangle noir :
-  // en image comme en masque CSS, le dessin garde ses découpes et ses nuances.
-  const level = (paint: string, isBackground: boolean): string => {
-    if (paint === "none") return "none";
+  // Masque interne STRICTEMENT BINAIRE (blanc = encre pleine, noir = découpe ; aucun gris), appliqué à un rectangle
+  // noir : en image comme en masque CSS, le dessin est d'une seule couleur unie (celle du site), net, avec ses
+  // découpes. Fond plein : retiré (découpé) ; formes proches du fond : découpées ; formes contrastées : encre.
+  const isInk = (paint: string, isBackground: boolean): boolean => {
     const l = luminance(paint);
-    let v: number;
-    if (mode.kind === "background") {
-      if (isBackground) v = BACKGROUND_TINT;
-      else {
-        const contrast = Math.abs(l - mode.backgroundLuminance);
-        v = contrast >= 0.25 ? 1 : Math.max(BACKGROUND_TINT, contrast / 0.25);
-      }
-    } else v = l >= 0.9 ? 0 : Math.min(1, Math.max(0.35, 1 - l));
-    const g = Math.round(v * 255).toString(16).padStart(2, "0");
-    return `#${g}${g}${g}`;
+    if (mode.kind === "background") return !isBackground && Math.abs(l - mode.backgroundLuminance) >= INK_CONTRAST;
+    return l < 0.6;
   };
+  const level = (paint: string, isBackground: boolean): string => (paint === "none" ? "none" : isInk(paint, isBackground) ? INK : CUT);
   const toLevels = (m: Map<string, string>, isBackground: boolean) => {
     for (const k of ["fill", "stroke"]) if (m.has(k)) m.set(k, level(m.get(k)!, isBackground));
   };
   // Remplissage par défaut (noir) rendu explicite, sur le groupe qui reprend les attributs de la balise <svg>.
   if (!attrs.has("fill")) attrs.set("fill", "#000000");
+  const rootFill = attrs.get("fill")!;
   toLevels(attrs, false);
-  walkNodes(body.out, (n) => {
-    const isBackground = mode.kind === "background" && n === mode.node;
-    // Le fond porte sa propre teinte (pas celle héritée du groupe).
-    if (isBackground && !n.attrs.has("fill")) n.attrs.set("fill", mode.backgroundFill);
-    toLevels(n.attrs, isBackground);
-  });
+  // Couleur effective (héritage des groupes) avant conversion : sert à repérer les formes d'encre superposées.
+  let inkShapes = 0;
+  const gap = fmt(Math.min(boxW!, boxH!) * SEPARATION_GAP);
+  const convert = (nodes: readonly OutNode[], inheritedFill: string) => {
+    for (const n of nodes) {
+      const isBackground = mode.kind === "background" && n === mode.node;
+      // Le fond porte sa propre couleur (pas celle héritée du groupe).
+      if (isBackground && !n.attrs.has("fill")) n.attrs.set("fill", mode.backgroundFill);
+      const fill = n.attrs.get("fill") ?? inheritedFill;
+      if (n.name === "g") {
+        toLevels(n.attrs, false);
+        convert(n.children, fill);
+        continue;
+      }
+      const ink = fill !== "none" && isInk(fill, isBackground);
+      toLevels(n.attrs, isBackground);
+      // Grande forme d'encre posée sur une autre (2e billet sur le 1er…) : liseré découpé autour, sinon les deux
+      // se fondraient en une seule tache unie et le détail serait perdu.
+      if (ink && !n.attrs.has("stroke") && inkShapes++ > 0 && isLargeShape(n, box)) {
+        n.attrs.set("stroke", CUT);
+        n.attrs.set("stroke-width", gap);
+        n.attrs.set("stroke-linejoin", "round");
+      }
+    }
+  };
+  convert(body.out, rootFill);
   const [minX, minY] = viewBox.split(" ");
   const area = `x="${minX}" y="${minY}" width="${boxW}" height="${boxH}"`;
   return {
@@ -431,8 +445,30 @@ function walkNodes(nodes: readonly OutNode[], visit: (n: OutNode) => void): void
   }
 }
 
-/** Teinte du fond plein dans le masque (≈ 22 % d'encre) : présent mais discret, le dessin ressort. */
-export const BACKGROUND_TINT = 0.22;
+/** Niveaux du masque interne : encre pleine ou découpe, rien entre les deux (rendu monochrome net). */
+const INK = "#fff";
+const CUT = "#000";
+/** Écart de luminosité avec le fond au-delà duquel une forme est de l'encre (sinon : découpée, comme le fond). */
+export const INK_CONTRAST = 0.15;
+/** Liseré de séparation entre grandes formes d'encre superposées : 2,5 % du côté du dessin. */
+export const SEPARATION_GAP = 0.025;
+
+/** Grande forme simple (≥ 30 % du dessin sur ses deux côtés) : candidate au liseré de séparation. */
+function isLargeShape(n: OutNode, box: Box): boolean {
+  const num = (k: string) => Number(n.attrs.get(k) ?? 0) || 0;
+  const minW = box.w * 0.3;
+  const minH = box.h * 0.3;
+  if (n.name === "rect") return num("width") >= minW && num("height") >= minH;
+  if (n.name === "circle") return num("r") * 2 >= Math.min(minW, minH);
+  if (n.name === "ellipse") return num("rx") * 2 >= minW && num("ry") * 2 >= minH;
+  if (n.name === "polygon") {
+    const v = (n.attrs.get("points") ?? "").split(/[\s,]+/).filter(Boolean).map(Number);
+    const xs = v.filter((_, i) => i % 2 === 0);
+    const ys = v.filter((_, i) => i % 2 === 1);
+    return xs.length > 2 && Math.max(...xs) - Math.min(...xs) >= minW && Math.max(...ys) - Math.min(...ys) >= minH;
+  }
+  return false;
+}
 
 type MonochromeMode =
   | { kind: "solid" }
