@@ -199,3 +199,16 @@ Les pictogrammes intégrés (`src/lib/category-icons.tsx`, y compris les pictogr
 - **Suppression** (pictogramme sélectionné → « Supprimer ce pictogramme », confirmation avec le nombre de catégories
   concernées) : les catégories qui l'utilisaient reviennent sur « Automatique » dans la même transaction, puis le
   fichier est supprimé. Maximum 60 pictogrammes ajoutés ; noms uniques (y compris face aux intégrés).
+
+## Détourage d'un emballage imprimé (silhouette pleine, 12/12/2026)
+
+Le détourage local (ISNet, `studio-cutout.ts`) refuse une photo quand le contour est trop **incertain** (plus de 35 % de
+la silhouette ni fond ni produit, `MAX_UNCERTAIN_RATIO`) — les photos détourées normalement montent au plus à 30 %.
+Cas typique : une **boîte qui porte la photo imprimée de son produit** (le modèle « voit » le produit imprimé et doute du
+carton). Dans ce seul cas, `solidSilhouette` remplit les trous de la silhouette et, si elle forme un **bloc compact**
+(au moins 85 % de son rectangle englobant, `MIN_SOLID_FILL`), la rend **entièrement opaque**, bord adouci d'environ
+1 px : la boîte est détourée entière, **pixels d'origine** (textes et logo intacts). Sinon (fond chargé, objet flou,
+forme éparse) : refus, avec le message « Détourage automatique impossible sur cette photo (…) : votre photo d'origine
+reste disponible ». Mesuré sur les photos du magasin : la boîte « Blender Jar » (55 % d'incertitude, silhouette remplie
+à 89 %) est désormais détourée ; les 22 autres photos, inchangées.
+

@@ -47,7 +47,8 @@ export const AI_MESSAGES: Record<AiErrorKind, string> = {
   unavailable: `Service IA temporairement indisponible. Veuillez réessayer dans quelques minutes ou remplir la fiche manuellement.`,
   network: `Service IA temporairement injoignable. Veuillez réessayer dans quelques minutes ou remplir la fiche manuellement.`,
   bad_response: `L'IA n'a pas pu proposer de résultat cette fois-ci. Réessayez, ou remplissez la fiche manuellement.`,
-  no_subject: "Aucun produit net n'a été détecté sur la photo principale. Essayez avec une photo où le produit est bien visible et centré.",
+  no_subject:
+    "Détourage automatique impossible sur cette photo (emballage imprimé ou transparent, fond chargé ou produit peu net) : votre photo d'origine reste disponible. Pour une photo fond blanc, reprenez le produit seul, bien centré, sur un fond uni.",
 };
 
 const KEYS_URL = "https://platform.openai.com/api-keys";

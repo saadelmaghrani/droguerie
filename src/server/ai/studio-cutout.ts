@@ -182,6 +182,72 @@ export function uncertainRatio(alpha: Buffer): number {
 }
 
 /**
+ * SILHOUETTE PLEINE (emballage imprimé / complexe) : quand le contour est trop incertain (> MAX_UNCERTAIN_RATIO), le
+ * modèle hésite souvent À L'INTÉRIEUR d'un objet compact — typiquement une boîte qui porte la photo imprimée de son
+ * produit (il « voit » le produit imprimé et doute du carton). Si la silhouette, trous remplis, forme un bloc compact
+ * (≥ MIN_SOLID_FILL de son rectangle englobant), on la rend ENTIÈREMENT opaque (les pixels gardés restent ceux de la
+ * photo d'origine). Sinon null : vraie ambiguïté (fond chargé, objet flou), le détourage est refusé.
+ * Mesuré sur les photos du magasin (pleine résolution) : boîte « Blender Jar » 55 % d'incertitude, silhouette remplie à
+ * 89 % de son cadre (perspective, coins) ; une forme non compacte (L, objets épars) reste vers 40 %. Ne s'applique
+ * qu'aux photos déjà refusées (incertitude > 35 % ; les photos détourées normalement montent au plus à 30 %).
+ */
+export const MIN_SOLID_FILL = 0.85;
+export function solidSilhouette(alpha: Buffer, width: number, height: number): Buffer | null {
+  const size = width * height;
+  // « Dehors » = fond atteignable depuis les bords sans traverser la silhouette (tout le reste est rempli : trous compris).
+  const outside = new Uint8Array(size);
+  const stack = new Int32Array(size);
+  let top = 0;
+  const seed = (i: number) => {
+    if (!outside[i] && alpha[i]! <= 16) {
+      outside[i] = 1;
+      stack[top++] = i;
+    }
+  };
+  for (let x = 0; x < width; x++) {
+    seed(x);
+    seed((height - 1) * width + x);
+  }
+  for (let y = 0; y < height; y++) {
+    seed(y * width);
+    seed(y * width + width - 1);
+  }
+  while (top > 0) {
+    const i = stack[--top]!;
+    const x = i % width;
+    if (x > 0) seed(i - 1);
+    if (x < width - 1) seed(i + 1);
+    if (i >= width) seed(i - width);
+    if (i < size - width) seed(i + width);
+  }
+  let filled = 0;
+  let left = width;
+  let right = -1;
+  let up = height;
+  let bottom = -1;
+  const solid = Buffer.alloc(size);
+  for (let i = 0; i < size; i++) {
+    if (outside[i]) continue;
+    solid[i] = 255;
+    filled++;
+    const x = i % width;
+    const y = (i - x) / width;
+    if (x < left) left = x;
+    if (x > right) right = x;
+    if (y < up) up = y;
+    if (y > bottom) bottom = y;
+  }
+  if (right < 0 || filled < size * 0.01) return null;
+  const fill = filled / ((right - left + 1) * (bottom - up + 1));
+  return fill >= MIN_SOLID_FILL ? solid : null;
+}
+
+/** Bord adouci d'une silhouette pleine (≈ 1 px) : pas d'escalier, l'intérieur reste 100 % opaque. */
+async function softenEdges(solid: Buffer, width: number, height: number): Promise<Buffer> {
+  return sharp(solid, { raw: { width, height, channels: 1 } }).blur(1).extractChannel(0).raw().toBuffer();
+}
+
+/**
  * Plusieurs EXEMPLAIRES identiques et séparés sur la photo (≥ 3 silhouettes de même taille et de même
  * forme : présentoir, rangée de pinces…) → masque ne gardant que l'exemplaire principal (le plus grand ;
  * à taille égale, le plus central). null si rien à isoler.
@@ -355,9 +421,16 @@ export async function cutoutProduct(original: Buffer, options: CutoutOptions = {
   let alpha = refineAlpha(await cutoutMask(rgb, width, height));
   if (options.singleItem !== false) alpha = isolateMainCopy(alpha, width, height) ?? alpha;
   alpha = dropGhostFragments(alpha, width, height);
-  const box = alphaBounds(alpha, width, height);
+  let box = alphaBounds(alpha, width, height);
   if (!box) throw new AiError("no_subject");
-  if (uncertainRatio(alpha) > MAX_UNCERTAIN_RATIO) throw new AiError("no_subject", "détourage incertain");
+  if (uncertainRatio(alpha) > MAX_UNCERTAIN_RATIO) {
+    // Contour incertain : emballage imprimé / complexe compact → silhouette pleine ; sinon refus (fond ambigu…).
+    const solid = solidSilhouette(alpha, width, height);
+    if (!solid) throw new AiError("no_subject", "détourage incertain");
+    alpha = await softenEdges(solid, width, height);
+    box = alphaBounds(alpha, width, height);
+    if (!box) throw new AiError("no_subject", "détourage incertain");
+  }
   // Deux étapes : dans une même chaîne sharp, extract() serait appliqué AVANT joinChannel() (et ignoré).
   const rgba = await sharp(rgb, { raw: { width, height, channels: 3 } })
     .joinChannel(alpha, { raw: { width, height, channels: 1 } })

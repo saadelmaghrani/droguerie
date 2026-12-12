@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { alphaBounds, dropGhostFragments, isolateMainCopy, composeMontage, composeWhite, MIN_STUDIO_SIDE, cutoutMask, cutoutModelPath, cutoutProduct, FILL_RATIO, MAX_UNCERTAIN_RATIO, montageLayout, refineAlpha, STUDIO_BACKGROUND, straightenAngle, studioFromCutout, uncertainRatio } from "./studio-cutout";
+import { alphaBounds, dropGhostFragments, isolateMainCopy, composeMontage, composeWhite, MIN_STUDIO_SIDE, cutoutMask, cutoutModelPath, cutoutProduct, FILL_RATIO, MAX_UNCERTAIN_RATIO, MIN_SOLID_FILL, solidSilhouette, montageLayout, refineAlpha, STUDIO_BACKGROUND, straightenAngle, studioFromCutout, uncertainRatio } from "./studio-cutout";
 
 // Photo « amateur » synthétique : produit (flacon bleu + étiquette avec texte) sur un fond beige dégradé.
 async function fakeProductPhoto(): Promise<Buffer> {
@@ -211,3 +211,39 @@ describe("fragments fantômes", () => {
     expect(out[200 * 600 + 200]).toBe(255); // produit intact
   });
 });
+
+describe("silhouette pleine (emballage imprimé : contour incertain mais objet compact)", () => {
+  /** Masque w × h : `paint(x, y)` donne la valeur (0 = fond, 255 = sûr, entre les deux = incertain). */
+  const mask = (w: number, h: number, paint: (x: number, y: number) => number) => {
+    const m = Buffer.alloc(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) m[y * w + x] = paint(x, y);
+    return m;
+  };
+  const inBox = (x: number, y: number) => x >= 20 && x < 80 && y >= 10 && y < 90;
+
+  it("boîte : zones incertaines + trous à l'intérieur (produit imprimé) → silhouette entièrement opaque, fond à 0", () => {
+    // Bord net, intérieur à moitié « incertain » (120) avec un trou (0) : ce que donne ISNet sur la boîte « Blender Jar ».
+    const alpha = mask(100, 100, (x, y) => (!inBox(x, y) ? 0 : x < 24 || x > 75 || y < 14 || y > 85 ? 255 : x < 40 && y > 50 ? 0 : 120));
+    const solid = solidSilhouette(alpha, 100, 100)!;
+    expect(solid).not.toBeNull();
+    for (const [x, y] of [[30, 60], [50, 50], [22, 12], [78, 88]]) expect(solid[y! * 100 + x!]).toBe(255); // trou + incertain → plein
+    for (const [x, y] of [[5, 5], [90, 50], [50, 95]]) expect(solid[y! * 100 + x!]).toBe(0); // dehors : fond
+  });
+
+  it("forme NON compacte (moins de 85 % de son rectangle : L, objets épars) → null (détourage refusé)", () => {
+    const l = mask(100, 100, (x, y) => ((x >= 10 && x < 30 && y >= 10 && y < 90) || (x >= 10 && x < 90 && y >= 70 && y < 90) ? 150 : 0));
+    expect(solidSilhouette(l, 100, 100)).toBeNull();
+    expect(MIN_SOLID_FILL).toBe(0.85);
+  });
+
+  it("silhouette vide ou minuscule → null", () => {
+    expect(solidSilhouette(Buffer.alloc(100 * 100), 100, 100)).toBeNull();
+    expect(solidSilhouette(mask(100, 100, (x, y) => (x === 50 && y === 50 ? 255 : 0)), 100, 100)).toBeNull();
+  });
+
+  it("anneau (objet creux fermé) : intérieur rempli", () => {
+    const ring = mask(100, 100, (x, y) => (inBox(x, y) && !(x >= 30 && x < 70 && y >= 25 && y < 75) ? 200 : 0));
+    expect(solidSilhouette(ring, 100, 100)![50 * 100 + 50]).toBe(255);
+  });
+});
+
