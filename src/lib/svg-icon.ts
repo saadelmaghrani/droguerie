@@ -30,9 +30,12 @@ const FORBIDDEN = new Set(["script", "foreignobject", "iframe", "a", "image", "u
 const NUMBER = String.raw`[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`;
 const NUMBER_RE = new RegExp(`^\\s*${NUMBER}\\s*$`);
 const LENGTH_RE = new RegExp(`^\\s*${NUMBER}\\s*(?:px)?\\s*$`);
-/** Longueur avec unité CSS (px, pt, pc, mm, cm, in) ou pourcentage : convertie en unités du dessin. */
-const UNIT_LENGTH_RE = new RegExp(`^\\s*(${NUMBER})\\s*(px|pt|pc|mm|cm|in|%)?\\s*$`, "i");
-const UNIT_TO_PX: Record<string, number> = { px: 1, pt: 96 / 72, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 };
+/** Longueur avec unité CSS (px, pt, pc, mm, cm, in, em, rem, ex) ou pourcentage : convertie en unités du dessin. */
+const UNIT_LENGTH_RE = new RegExp(`^\\s*(${NUMBER})\\s*(px|pt|pc|mm|cm|in|em|rem|ex|%)?\\s*$`, "i");
+/** em / rem : taille de police CSS par défaut (16 px) ; ex : la moitié. */
+const UNIT_TO_PX: Record<string, number> = { px: 1, pt: 96 / 72, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96, em: 16, rem: 16, ex: 8 };
+/** Dimensions géométriques : « auto » = valeur par défaut (attribut ignoré) ; sur <svg>, seulement la taille d'affichage. */
+const GEOMETRY = new Set(["x", "y", "width", "height"]);
 /** Axe de référence d'un pourcentage (SVG) : largeur, hauteur, ou diagonale normalisée (r, stroke-width). */
 const PERCENT_AXIS: Record<string, "w" | "h" | "d"> = {
   x: "w", width: "w", cx: "w", rx: "w", x1: "w", x2: "w",
@@ -210,17 +213,26 @@ function styleDeclarations(style: string): [string, string][] {
     .filter(([k]) => k in ATTRIBUTES && k !== "d" && k !== "transform");
 }
 
-function cleanAttributes(node: Node, box: Box | null = null): { ok: true; attrs: [string, string][] } | { ok: false; error: string } {
+/**
+ * `root` : balise <svg> — ses dimensions (attributs ET style : « width: 1em », « max-width: 100% ; height: auto »)
+ * ne règlent que la taille d'affichage ; le SVG reconstruit prend la sienne du viewBox : ignorées.
+ */
+function cleanAttributes(node: Node, box: Box | null = null, root = false): { ok: true; attrs: [string, string][] } | { ok: false; error: string } {
   const style = node.attrs.find(([n]) => n === "style")?.[1];
-  const merged = [...(style ? styleDeclarations(style) : []), ...node.attrs.filter(([n]) => n !== "style")];
+  const fromStyle = (style ? styleDeclarations(style) : []).filter(([n]) => !(root && GEOMETRY.has(n)));
+  const merged = [...fromStyle.map(([n, v]) => [n, v, true] as const), ...node.attrs.filter(([n]) => n !== "style").map(([n, v]) => [n, v, false] as const)];
   const result = new Map<string, string>();
-  for (const [name, raw] of merged) {
+  for (const [name, raw, inStyle] of merged) {
+    // « auto » sur une dimension : valeur par défaut (SVG 2) — l'attribut est simplement omis.
+    if (GEOMETRY.has(name) && raw.trim().toLowerCase() === "auto") continue;
     const kind = ATTRIBUTES[name];
     if (!kind) {
       if (IGNORED_ATTRIBUTE.test(name) || name === "viewbox") continue;
       return { ok: false, error: `Fichier refusé : attribut « ${name} » non pris en charge.` };
     }
     const value = checkValue(name, kind, raw, box);
+    // Dimension en style="" non convertible : propriété d'affichage, ignorée (l'attribut de la forme fait foi).
+    if (value === null && inStyle && kind === "length") continue;
     if (value === null) {
       // Peinture en url(#dégradé) : rendue comme une couleur pleine (le masque ne garde que la forme).
       if (kind === "paint" && /^url\(\s*#[\w-]+\s*\)$/i.test(raw.trim())) {
@@ -308,7 +320,7 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
   if (!body.ok) return body;
   if (drawn === 0) return { ok: false, error: "Fichier refusé : aucun dessin trouvé dans ce SVG." };
 
-  const rootAttrs = cleanAttributes({ ...root, attrs: root.attrs.filter(([n]) => !["width", "height", "x", "y", "viewbox"].includes(n)) }, box);
+  const rootAttrs = cleanAttributes({ ...root, attrs: root.attrs.filter(([n]) => !["width", "height", "x", "y", "viewbox"].includes(n)) }, box, true);
   if (!rootAttrs.ok) return rootAttrs;
   const attrs = new Map(rootAttrs.attrs);
   // Pictogramme au trait en grille 24 (lucide, feather, tabler…) : même épaisseur que les pictogrammes intégrés.

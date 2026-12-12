@@ -144,9 +144,24 @@ describe("longueurs avec unité ou pourcentage (SVG valides autrefois refusés :
 
   it("toujours refusés : pourcentage sans viewBox, unités inconnues, expressions", () => {
     expect(sanitizeSvgIcon(svg('<path d="M4 12h16"/>', 'width="100%" height="100%"'))).toMatchObject({ ok: false, error: expect.stringMatching(/viewBox/) });
-    for (const bad of ["10vw", "calc(10px)", "1em", "auto", "10%%"]) {
+    for (const bad of ["10vw", "calc(10px)", "10%%", "max-content", "1fr"]) {
       expect(sanitizeSvgIcon(svg(`<rect width="${bad}" height="10"/>`)), bad).toMatchObject({ ok: false, error: "Fichier refusé : valeur invalide pour « width »." });
     }
+  });
+});
+
+describe("style de la balise <svg> et unités em (exports Iconfont, Flaticon, SVGRepo)", () => {
+  it("<svg style=\"width: 1em; height: 1em; vertical-align: middle; fill: currentColor; overflow: hidden\"> : accepté (taille d'affichage ignorée)", () => {
+    const r = sanitizeSvgIcon(`<svg class="icon" style="width: 1em;height: 1em;vertical-align: middle;fill: currentColor;overflow: hidden;" viewBox="0 0 1024 1024" version="1.1" xmlns="http://www.w3.org/2000/svg"><path d="M512 64L64 512h128v384h256V640h128v256h256V512h128z"/></svg>`);
+    expect(r).toEqual({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="#000"><path d="M512 64L64 512h128v384h256V640h128v256h256V512h128z"/></svg>' });
+  });
+  it("<svg style=\"max-width: 100%; height: auto\"> et <svg width=\"auto\"> : acceptés", () => {
+    expect(sanitizeSvgIcon('<svg style="max-width:100%;height:auto" viewBox="0 0 24 24"><path d="M4 12h16"/></svg>')).toMatchObject({ ok: true });
+    expect(sanitizeSvgIcon('<svg width="auto" height="auto" viewBox="0 0 24 24"><path d="M4 12h16"/></svg>')).toMatchObject({ ok: true });
+  });
+  it("em / rem (16 px) sur une forme ; « auto » = valeur par défaut (attribut omis) ; style non convertible ignoré", () => {
+    const out = sanitizeSvgIcon('<svg viewBox="0 0 48 48"><rect x="0.5em" width="1em" height="2rem" y="auto"/><circle cx="24" cy="24" r="4" style="width:auto"/></svg>');
+    expect(out).toEqual({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="8" width="16" height="32"/><circle cx="24" cy="24" r="4"/></svg>' });
   });
 });
 
