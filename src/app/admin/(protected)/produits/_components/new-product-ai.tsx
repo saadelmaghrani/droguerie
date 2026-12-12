@@ -26,9 +26,11 @@ import {
   type ExtraCount,
 } from "@/lib/ai-costs";
 import { discardProductDraftAction, generateProductDraftAction } from "@/server/ai/actions";
+import { slugify } from "@/lib/slug";
 import type { DraftPart, DraftResult } from "@/server/ai/draft-service";
 import { ImageDropzone } from "../../_components/image-dropzone";
 import { shrinkImage } from "../../_components/shrink-image";
+import { ProductBannerPreview } from "./product-banner-preview";
 
 export type ProductDraft = Extract<DraftResult, { ok: true }>;
 
@@ -208,6 +210,14 @@ export function NewProductAi({
               <PartLine label={STEPS.text} part={draft.text} />
               {draft.text.ok && draft.text.value.sources?.length ? <WebSources sources={draft.text.value.sources} /> : null}
             </ul>
+            {draft.banner && (
+              <ProductBannerPreview
+                url={draft.banner.url}
+                format={draft.banner.format}
+                bytes={draft.banner.bytes}
+                fileName={draft.text.ok ? slugify(draft.text.value.name) : "banniere"}
+              />
+            )}
             <p className="text-sm text-muted-foreground">
               Relisez le texte, choisissez les photos (montages gratuits dans « Photos »), puis « Créer le produit ».
             </p>

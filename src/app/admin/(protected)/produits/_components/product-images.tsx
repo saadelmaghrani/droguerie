@@ -31,6 +31,7 @@ import {
 } from "@/server/products/image-actions";
 import { ImageDropzone, useImagePicker } from "../../_components/image-dropzone";
 import { loadUrl, MontageTool, type CreatedMontage } from "./montage-tool";
+import { ProductBannerPreview } from "./product-banner-preview";
 import { downloadImage, PhotoPreviewDialog, rotationStyle } from "./photo-preview";
 
 export type ProductImage = {
@@ -55,6 +56,7 @@ export function ProductImages({
   rotations,
   onRotate,
   demo = false,
+  banner = null,
 }: {
   productId: string;
   productName: string;
@@ -66,6 +68,8 @@ export function ProductImages({
   onRotate: (storageKey: string, direction: "left" | "right") => void;
   /** Mode présentation client : aucune mention de l'IA (badges, « Revenir à la photo d'origine »). */
   demo?: boolean;
+  /** Bannière animée créée avec l'IA (dossier des photos), sinon null. */
+  banner?: { url: string; format: "gif" | "webp" } | null;
 }) {
   const [isPending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null); // "upload" ou id de la photo
@@ -182,6 +186,7 @@ export function ProductImages({
         Jusqu&apos;à 3 photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à
         l&apos;enregistrement. Métadonnées (dont GPS) retirées à l&apos;envoi.
       </p>
+      {banner && <ProductBannerPreview url={banner.url} format={banner.format} fileName={productSlug} />}
 
 
       {/* Photo à jour (mêmes id, contenu éventuellement déplacé / remplacé) avec sa rotation en attente. */}

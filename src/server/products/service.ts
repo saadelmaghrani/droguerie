@@ -9,6 +9,7 @@ import { publishBlockedReason } from "@/lib/product-visibility";
 import { slugify } from "@/lib/slug";
 import { findOrCreateCategory } from "@/server/categories/service";
 import { recordCategoryCorrection } from "@/server/ai/category-corrections";
+import { removeProductBanners } from "@/server/media/product-banner";
 import { deleteImageFiles } from "@/server/media/images";
 import { productImageKeys } from "./images-service";
 
@@ -387,7 +388,7 @@ export async function deleteProduct(id: string): Promise<ServiceResult> {
     // une fois la suppression en base confirmée.
     const keys = await productImageKeys(id);
     const product = await prisma.product.delete({ where: { id } });
-    await Promise.all(keys.map((key) => deleteImageFiles(key, "product")));
+    await Promise.all([...keys.map((key) => deleteImageFiles(key, "product")), removeProductBanners(keys)]);
     return { ok: true, message: `Produit « ${product.name} » supprimé.` };
   } catch (error) {
     if (prismaCode(error) === "P2025") return NOT_FOUND;

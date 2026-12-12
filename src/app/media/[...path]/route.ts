@@ -9,6 +9,8 @@ import { localStorage } from "@/server/media/storage";
 
 // Seuls les noms produits par le serveur sont acceptés : aucun « .. », aucune autre extension.
 const ALLOWED = /^(products\/[0-9a-f-]{36}|settings\/(logo|hero)|categories)\/[0-9a-f]{32}-(\d{3,4}|orig)\.webp$/;
+// Bannière animée d'un produit créé avec l'IA (product-banner.ts) : GIF, ou WebP fixe en repli.
+const BANNER = /^products\/[0-9a-f-]{36}\/banner\.(gif|webp)$/;
 const FAVICON = /^settings\/favicon\/[0-9a-f]{32}-(32|180|512)\.png$/;
 const ICON = /^icons\/[0-9a-f]{32}\.svg$/;
 
@@ -17,7 +19,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
   const file = (await params).path.join("/");
   const isIcon = ICON.test(file);
   const isFavicon = FAVICON.test(file);
-  if (!ALLOWED.test(file) && !isIcon && !isFavicon) return new Response("Introuvable", { status: 404 });
+  const banner = BANNER.exec(file)?.[1] as "gif" | "webp" | undefined;
+  if (!ALLOWED.test(file) && !isIcon && !isFavicon && !banner) return new Response("Introuvable", { status: 404 });
 
   const data = await localStorage.read(file);
   if (!data) return new Response("Introuvable", { status: 404 });
@@ -32,6 +35,18 @@ export async function GET(_request: Request, { params }: { params: Promise<{ pat
         // Ouvert seul dans un onglet : aucun script, aucune ressource externe, document isolé.
         "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         "Cross-Origin-Resource-Policy": "same-origin",
+      },
+    });
+  }
+
+  if (banner) {
+    // Nom fixe (un par brouillon) : cache d'un jour, pas « immutable ».
+    return new Response(new Uint8Array(data), {
+      headers: {
+        "Content-Type": banner === "gif" ? "image/gif" : "image/webp",
+        "Content-Length": String(data.length),
+        "Cache-Control": "public, max-age=86400",
+        "X-Content-Type-Options": "nosniff",
       },
     });
   }

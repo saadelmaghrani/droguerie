@@ -212,3 +212,20 @@ forme éparse) : refus, avec le message « Détourage automatique impossible sur
 reste disponible ». Mesuré sur les photos du magasin : la boîte « Blender Jar » (55 % d'incertitude, silhouette remplie
 à 89 %) est désormais détourée ; les 22 autres photos, inchangées.
 
+## Bannière animée (GIF) des produits créés avec l'IA (12/12/2026)
+
+En plus des photos, « Générer avec l'IA » crée une **bannière animée** dès qu'au moins une photo IA réussit
+(`src/server/media/product-banner.ts`, testé) — rien avec « Aucune ».
+- **Contenu** : la photo fond blanc (sinon la photo d'origine) puis la 1re photo IA, centrées (440 px) sur un bandeau
+  blanc **960 × 480**, en boucle : vue tenue 1,8 s, **fondu au blanc** (jamais deux cadrages superposés), vue suivante.
+  Sans texte.
+- **Légère** : 14 images, palette réduite, sans tramage, compression entre images (`interFrameMaxError`) ; mesuré
+  ≈ 510 Ko avec fond blanc, ≈ 830 Ko avec une photo d'origine chargée ; au-delà de 900 Ko, nouvel essai à 64 couleurs.
+- **Repli** : encodage GIF impossible → **bannière fixe en WebP** (1re vue). Un échec de bannière ne fait jamais échouer
+  la proposition (journalisé).
+- **Stockage sans base** : `products/<dossier du brouillon>/banner.gif` (ou `.webp`), à côté des photos du produit ;
+  retrouvée depuis les clés des photos (`findProductBanner`), servie par `/media` (type exact, cache d'un jour),
+  supprimée avec le brouillon abandonné ou le produit (`removeProductBanners`).
+- **Affichage** : aperçu + « Télécharger » (`<slug>.gif`) dans la carte « Générer avec l'IA » et dans la section
+  Photos de la fiche du produit (`product-banner-preview.tsx`). Pas encore affichée sur le site public.
+

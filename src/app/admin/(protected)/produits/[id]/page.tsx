@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/server/auth/dal";
 import { priceToInput } from "@/lib/price";
 import { getProduct, listCategoryOptions } from "@/server/products/service";
+import { findProductBanner } from "@/server/media/product-banner";
 import { StatusBadge } from "../_components/status-badge";
 import { ProductForm } from "../_components/product-form";
 import { isDemoClientStage } from "@/lib/demo-stage";
@@ -21,6 +22,8 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
   if (!UUID.test(id)) notFound();
   const [product, categories] = await Promise.all([getProduct(id), listCategoryOptions()]);
   if (!product) notFound();
+  // Bannière animée créée avec l'IA (rangée avec les photos du brouillon) : affichée dans la section Photos.
+  const banner = await findProductBanner(product.images.map((image) => image.storageKey));
 
   return (
     <>
@@ -56,6 +59,7 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
         }}
         categories={categories}
         demo={isDemoClientStage()}
+        banner={banner}
       />
     </>
   );

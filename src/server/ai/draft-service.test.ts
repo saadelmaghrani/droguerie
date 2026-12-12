@@ -14,6 +14,8 @@ const s = vi.hoisted(() => ({
   sceneArgs: [] as unknown[][],
   contents: null as null | { itemEn: string; count: number; widthRatio: number },
   hybrid: [] as unknown[],
+  banners: [] as unknown[][],
+  bannerFails: false,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -58,6 +60,14 @@ vi.mock("./product-text", () => ({
   },
 }));
 
+vi.mock("@/server/media/product-banner", () => ({
+  createProductBanner: async (folder: string, photos: Buffer[]) => {
+    s.banners.push([folder, photos.map((p) => p.toString())]);
+    if (s.bannerFails) throw new Error("disque plein");
+    return { key: `products/${folder}/banner.gif`, url: `/media/products/${folder}/banner.gif`, format: "gif", bytes: 500_000, width: 960, height: 480 };
+  },
+  removeProductBanners: async () => {},
+}));
 vi.mock("./category-corrections", () => ({ recentCorrections: async () => [] }));
 vi.mock("./contents-sample", () => ({
   generateContentsSample: async (sample: unknown) => (s.hybrid.push(["échantillon", sample]), { cut: { png: Buffer.from("x"), width: 1, height: 1 }, model: "image", inputTokens: 1, outputTokens: 1 }),
@@ -71,7 +81,7 @@ const hints = { name: "", description: "", brand: "", reference: "", categoryNam
 const create = (extraCount: 0 | 1 = 0) => createProductDraft(file(), [], hints, "admin", { extraCount });
 
 beforeEach(() => {
-  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0, sceneArgs: [], contents: null, hybrid: [] });
+  Object.assign(s, { events: [], releaseUpload: null, uploadOk: true, textPhotoOk: true, rejected: 0, generations: [], cutouts: 0, sceneArgs: [], contents: null, hybrid: [], banners: [], bannerFails: false });
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 
@@ -159,6 +169,25 @@ describe("photo hybride emballage + contenu (détectée par l'IA texte)", () => 
     expect(await create(0)).toMatchObject({ ok: true, studio: null, extras: [] });
     expect(s.hybrid).toEqual([]);
     expect(s.cutouts).toBe(0);
+  });
+});
+
+describe("bannière animée (GIF) des produits créés avec l'IA", () => {
+  it("photo IA réussie : bannière créée à partir de la photo fond blanc et de la photo IA, dans le dossier du brouillon", async () => {
+    const result = await create(1);
+    expect(result).toMatchObject({ ok: true, banner: { format: "gif", url: expect.stringMatching(/^\/media\/products\/.+\/banner\.gif$/) } });
+    expect(s.banners).toHaveLength(1);
+    expect(s.banners[0]![1]).toEqual(["products/d/studio.png-800.webp", "products/d/ai-0.png-800.webp"]);
+  });
+  it("« Aucune » photo IA : pas de bannière", async () => {
+    expect(await create(0)).toMatchObject({ ok: true, banner: null });
+    expect(s.banners).toEqual([]);
+  });
+  it("échec de la bannière : proposition intacte (bannière absente, erreur journalisée)", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    s.bannerFails = true;
+    expect(await create(1)).toMatchObject({ ok: true, studio: { ok: true }, extras: [{ part: { ok: true } }], banner: null });
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/bannière non créée/), expect.anything());
   });
 });
 
