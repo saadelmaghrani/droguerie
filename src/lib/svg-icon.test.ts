@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanIconLabel, sanitizeSvgIcon, SVG_ICON_MAX_BYTES } from "./svg-icon";
+import { resolveLength } from "./svg-icon";
 
 const ok = (source: string) => {
   const result = sanitizeSvgIcon(source);
@@ -100,3 +101,52 @@ describe("nom du pictogramme", () => {
     expect(cleanIconLabel(null).ok).toBe(false);
   });
 });
+
+describe("longueurs avec unité ou pourcentage (SVG valides autrefois refusés : « valeur invalide pour width »)", () => {
+  const svg = (inner: string, root = 'viewBox="0 0 24 24"') => `<svg xmlns="http://www.w3.org/2000/svg" ${root}>${inner}</svg>`;
+  const ok = (source: string) => {
+    const r = sanitizeSvgIcon(source);
+    if (!r.ok) throw new Error(r.error);
+    return r.svg;
+  };
+
+  it("« 24px » sur une forme : accepté (unité retirée)", () => {
+    expect(ok(svg('<rect x="2px" y="2px" width="20px" height="20px" rx="2"/>'))).toContain('<rect x="2" y="2" width="20" height="20" rx="2"/>');
+  });
+
+  it("rectangle de FOND « 100% » blanc / transparent (SVGRepo, Iconify…) : retiré — sinon le pictogramme deviendrait un carré noir", () => {
+    for (const fill of ["white", "#fff", "#FFFFFF", "none", "transparent", "rgb(255, 255, 255)"]) {
+      const out = ok(svg(`<rect width="100%" height="100%" fill="${fill}"/><path d="M4 12h16"/>`));
+      expect(out, fill).not.toContain("<rect");
+      expect(out).toContain('<path d="M4 12h16"/>');
+    }
+    // Fond en style="" : idem.
+    expect(ok(svg('<rect width="100%" height="100%" style="fill:#ffffff"/><circle cx="12" cy="12" r="5"/>'))).not.toContain("<rect");
+  });
+
+  it("forme en pourcentage (pas un fond) : convertie d'après le viewBox ; un rectangle noir plein reste un dessin", () => {
+    expect(ok(svg('<rect x="25%" y="25%" width="50%" height="50%"/>'))).toContain('<rect x="6" y="6" width="12" height="12"/>');
+    expect(ok(svg('<circle cx="50%" cy="50%" r="25%"/>'))).toContain('<circle cx="12" cy="12" r="6"/>');
+    expect(ok(svg('<rect width="100%" height="100%" fill="#000"/>'))).toContain('<rect width="24" height="24" fill="#000"/>');
+  });
+
+  it("unités physiques converties (pt, mm, in) ; viewBox non carré : % de la largeur / de la hauteur", () => {
+    expect(ok(svg('<rect x="6pt" y="0.25in" width="5mm" height="1cm"/>', 'viewBox="0 0 100 100"'))).toContain('<rect x="8" y="24" width="18.898" height="37.795"/>');
+    expect(ok(svg('<rect width="50%" height="50%" fill="#000"/>', 'viewBox="0 0 40 20"'))).toContain('width="20" height="10"');
+    expect(resolveLength("stroke-width", "10%", { w: 24, h: 24 })).toBeCloseTo(2.4);
+  });
+
+  it("balise <svg> : width/height « 100% » ou « 24px » avec viewBox → acceptés ; sans viewBox, « 24px » / « 0.25in » donnent les dimensions", () => {
+    expect(ok(svg('<path d="M4 12h16"/>', 'width="100%" height="100%" viewBox="0 0 24 24"'))).toContain('viewBox="0 0 24 24"');
+    expect(ok(svg('<path d="M4 12h16"/>', 'width="24px" height="24px"'))).toContain('viewBox="0 0 24 24"');
+    expect(ok(svg('<path d="M4 12h16"/>', 'width="0.25in" height="0.25in"'))).toContain('viewBox="0 0 24 24"');
+  });
+
+  it("toujours refusés : pourcentage sans viewBox, unités inconnues, expressions", () => {
+    expect(sanitizeSvgIcon(svg('<path d="M4 12h16"/>', 'width="100%" height="100%"'))).toMatchObject({ ok: false, error: expect.stringMatching(/viewBox/) });
+    for (const bad of ["10vw", "calc(10px)", "1em", "auto", "10%%"]) {
+      expect(sanitizeSvgIcon(svg(`<rect width="${bad}" height="10"/>`)), bad).toMatchObject({ ok: false, error: "Fichier refusé : valeur invalide pour « width »." });
+    }
+  });
+});
+

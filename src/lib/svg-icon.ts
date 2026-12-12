@@ -30,6 +30,16 @@ const FORBIDDEN = new Set(["script", "foreignobject", "iframe", "a", "image", "u
 const NUMBER = String.raw`[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`;
 const NUMBER_RE = new RegExp(`^\\s*${NUMBER}\\s*$`);
 const LENGTH_RE = new RegExp(`^\\s*${NUMBER}\\s*(?:px)?\\s*$`);
+/** Longueur avec unité CSS (px, pt, pc, mm, cm, in) ou pourcentage : convertie en unités du dessin. */
+const UNIT_LENGTH_RE = new RegExp(`^\\s*(${NUMBER})\\s*(px|pt|pc|mm|cm|in|%)?\\s*$`, "i");
+const UNIT_TO_PX: Record<string, number> = { px: 1, pt: 96 / 72, pc: 16, mm: 96 / 25.4, cm: 96 / 2.54, in: 96 };
+/** Axe de référence d'un pourcentage (SVG) : largeur, hauteur, ou diagonale normalisée (r, stroke-width). */
+const PERCENT_AXIS: Record<string, "w" | "h" | "d"> = {
+  x: "w", width: "w", cx: "w", rx: "w", x1: "w", x2: "w",
+  y: "h", height: "h", cy: "h", ry: "h", y1: "h", y2: "h",
+  r: "d", "stroke-width": "d",
+};
+type Box = { w: number; h: number };
 const NUMBER_LIST_RE = /^[-+0-9.eE,\s]*$/;
 const PATH_RE = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s+eE-]*$/;
 const TRANSFORM_RE = /^(?:\s*(?:matrix|translate|scale|rotate|skewX|skewY)\s*\([-+0-9.eE,\s]*\)\s*,?)*\s*$/;
@@ -54,13 +64,35 @@ const ATTRIBUTES: Record<string, Kind> = {
 /** Attributs (et propriétés de style) ignorés sans erreur. */
 const IGNORED_ATTRIBUTE = /^(id|class|style|xmlns(:.*)?|version|xml:space|data-.*|(inkscape|sodipodi|sketch|serif|figma|i|x|graph|adobe):.*|clip-path|mask|filter|enable-background|overflow|color|display|visibility|vector-effect|shape-rendering|aria-.*|role|focusable|preserveaspectratio|baseprofile|stroke-dasharray|stroke-dashoffset|font-.*|letter-spacing|paint-order|color-interpolation-filters|mix-blend-mode|isolation)$/;
 
-function checkValue(name: string, kind: Kind, raw: string): string | null {
+/**
+ * Longueur → nombre en unités du dessin : « 24 », « 24px », unités physiques (pt, mm…) converties, pourcentage
+ * résolu d'après le viewBox (largeur, hauteur ou diagonale selon l'attribut). null si invalide.
+ */
+export function resolveLength(name: string, raw: string, box: Box | null): number | null {
+  const m = UNIT_LENGTH_RE.exec(raw);
+  if (!m) return null;
+  const n = Number(m[1]);
+  const unit = (m[2] ?? "px").toLowerCase();
+  if (unit !== "%") return n * UNIT_TO_PX[unit]!;
+  if (!box) return null;
+  const axis = PERCENT_AXIS[name] ?? "d";
+  const ref = axis === "w" ? box.w : axis === "h" ? box.h : Math.sqrt((box.w ** 2 + box.h ** 2) / 2);
+  return (n / 100) * ref;
+}
+
+/** Nombre court et exact pour la sortie (pas de 0.30000000000000004). */
+const fmt = (n: number) => String(Math.round(n * 1000) / 1000);
+
+function checkValue(name: string, kind: Kind, raw: string, box: Box | null = null): string | null {
   const value = raw.trim();
   switch (kind) {
     case "number":
       return NUMBER_RE.test(value) ? value : null;
-    case "length":
-      return LENGTH_RE.test(value) ? value.replace(/px$/, "").trim() : null;
+    case "length": {
+      if (LENGTH_RE.test(value)) return value.replace(/px$/, "").trim();
+      const resolved = resolveLength(name, value, box);
+      return resolved === null || !Number.isFinite(resolved) ? null : fmt(resolved);
+    }
     case "list":
       return NUMBER_LIST_RE.test(value) ? value.replace(/\s+/g, " ") : null;
     case "path":
@@ -178,7 +210,7 @@ function styleDeclarations(style: string): [string, string][] {
     .filter(([k]) => k in ATTRIBUTES && k !== "d" && k !== "transform");
 }
 
-function cleanAttributes(node: Node): { ok: true; attrs: [string, string][] } | { ok: false; error: string } {
+function cleanAttributes(node: Node, box: Box | null = null): { ok: true; attrs: [string, string][] } | { ok: false; error: string } {
   const style = node.attrs.find(([n]) => n === "style")?.[1];
   const merged = [...(style ? styleDeclarations(style) : []), ...node.attrs.filter(([n]) => n !== "style")];
   const result = new Map<string, string>();
@@ -188,7 +220,7 @@ function cleanAttributes(node: Node): { ok: true; attrs: [string, string][] } | 
       if (IGNORED_ATTRIBUTE.test(name) || name === "viewbox") continue;
       return { ok: false, error: `Fichier refusé : attribut « ${name} » non pris en charge.` };
     }
-    const value = checkValue(name, kind, raw);
+    const value = checkValue(name, kind, raw, box);
     if (value === null) {
       // Peinture en url(#dégradé) : rendue comme une couleur pleine (le masque ne garde que la forme).
       if (kind === "paint" && /^url\(\s*#[\w-]+\s*\)$/i.test(raw.trim())) {
@@ -210,10 +242,34 @@ function viewBoxOf(root: Node): string | null {
     const [, , w, h] = parts.map(Number);
     return w! > 0 && h! > 0 ? parts.join(" ") : null;
   }
+  // Sans viewBox : dimensions de la balise <svg> (« 24 », « 24px », « 0.25in »…) ; un pourcentage ne dit rien.
   const w = root.attrs.find(([n]) => n === "width")?.[1];
   const h = root.attrs.find(([n]) => n === "height")?.[1];
-  if (w && h && LENGTH_RE.test(w) && LENGTH_RE.test(h) && parseFloat(w) > 0 && parseFloat(h) > 0) return `0 0 ${parseFloat(w)} ${parseFloat(h)}`;
+  const pw = w && !w.includes("%") ? resolveLength("width", w, null) : null;
+  const ph = h && !h.includes("%") ? resolveLength("height", h, null) : null;
+  if (pw && ph && pw > 0 && ph > 0) return `0 0 ${fmt(pw)} ${fmt(ph)}`;
   return null;
+}
+
+/** Peinture « vide » d'un fond : blanc, transparent ou aucune. */
+const BLANK_PAINT = /^(none|transparent|white|#fff|#ffff|#ffffff|#ffffffff|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*[\d.]+\s*)?\))$/i;
+
+/**
+ * Rectangle de FOND (ajouté par SVGRepo, Iconify, Illustrator…) : couvre tout le dessin, rempli de blanc, de
+ * transparent ou de rien, sans trait. En masque, il deviendrait un carré noir plein qui cacherait le pictogramme :
+ * il est retiré.
+ */
+function isBackgroundRect(node: Node, box: Box): boolean {
+  if (node.name !== "rect") return false;
+  const style = node.attrs.find(([n]) => n === "style")?.[1];
+  const attrs = new Map<string, string>([...(style ? styleDeclarations(style) : []), ...node.attrs.filter(([n]) => n !== "style")]);
+  const len = (name: string, fallback: number) => (attrs.has(name) ? resolveLength(name, attrs.get(name)!, box) : fallback);
+  const [x, y, w, h] = [len("x", 0), len("y", 0), len("width", 0), len("height", 0)];
+  if (x === null || y === null || w === null || h === null) return false;
+  const covers = x <= box.w * 0.01 && y <= box.h * 0.01 && w >= box.w * 0.98 && h >= box.h * 0.98;
+  const fill = (attrs.get("fill") ?? "#000").trim();
+  const stroke = (attrs.get("stroke") ?? "none").trim();
+  return covers && BLANK_PAINT.test(fill) && /^(none|transparent)$/i.test(stroke);
 }
 
 /**
@@ -228,6 +284,8 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
   const { root } = parsed;
   const viewBox = viewBoxOf(root);
   if (!viewBox) return { ok: false, error: "Fichier refusé : dimensions (viewBox) absentes ou invalides." };
+  const [, , boxW, boxH] = viewBox.split(" ").map(Number);
+  const box: Box = { w: boxW!, h: boxH! };
 
   let elements = 0;
   let drawn = 0;
@@ -235,7 +293,8 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
     let out = "";
     for (const child of node.children) {
       if (++elements > SVG_ICON_MAX_ELEMENTS) return { ok: false, error: `Pictogramme trop complexe (${SVG_ICON_MAX_ELEMENTS} éléments maximum).` };
-      const attrs = cleanAttributes(child);
+      if (isBackgroundRect(child, box)) continue; // fond blanc / transparent : retiré (sinon carré noir)
+      const attrs = cleanAttributes(child, box);
       if (!attrs.ok) return attrs;
       const inner = write(child);
       if (!inner.ok) return inner;
@@ -249,7 +308,7 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
   if (!body.ok) return body;
   if (drawn === 0) return { ok: false, error: "Fichier refusé : aucun dessin trouvé dans ce SVG." };
 
-  const rootAttrs = cleanAttributes({ ...root, attrs: root.attrs.filter(([n]) => !["width", "height", "x", "y", "viewbox"].includes(n)) });
+  const rootAttrs = cleanAttributes({ ...root, attrs: root.attrs.filter(([n]) => !["width", "height", "x", "y", "viewbox"].includes(n)) }, box);
   if (!rootAttrs.ok) return rootAttrs;
   const attrs = new Map(rootAttrs.attrs);
   // Pictogramme au trait en grille 24 (lucide, feather, tabler…) : même épaisseur que les pictogrammes intégrés.
