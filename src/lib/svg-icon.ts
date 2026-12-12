@@ -9,7 +9,11 @@
 //  - ignorés sans danger : title/desc/metadata/defs/style (et leur contenu), clip-path/mask/filter, id/class,
 //    attributs propres aux éditeurs (Inkscape, Illustrator, Figma…).
 // Couleurs : le pictogramme est affiché comme un MASQUE rempli de la couleur du texte (même rendu que les
-// pictogrammes intégrés) ; seules comptent les formes. Toute couleur devient donc noire (« none » est gardé).
+// pictogrammes intégrés). Conversion MONOCHROME d'après la luminosité (monochromeMode) :
+//  - icône toute sombre (lucide, feather…) : formes pleines, toute couleur → noir (« none » gardé) ;
+//  - formes claires sur formes sombres : le clair DÉCOUPE (masque interne), les teintes donnent des nuances ;
+//  - fond plein (cercle / ellipse / rectangle couvrant le dessin, ex. SVGRepo) : fond en teinte légère, dessin
+//    intérieur plein d'après son contraste avec le fond — au lieu d'un disque noir.
 // Trait : un pictogramme « au trait » en grille 24 (style lucide) reçoit l'épaisseur des pictogrammes intégrés.
 // Logique pure (aucune dépendance), testée par svg-icon.test.ts.
 
@@ -109,11 +113,48 @@ function checkValue(name: string, kind: Kind, raw: string, box: Box | null = nul
     case "enum":
       return ENUMS[name]!.has(value.toLowerCase()) ? value.toLowerCase() : null;
     case "paint": {
-      // Masque : seule la présence de peinture compte. url(…) (dégradés, motifs) refusé.
+      // url(…) (dégradés, motifs) : traité par l'appelant. Sinon couleur normalisée « #rrggbb » ou « none ».
       if (/url\s*\(/i.test(value)) return null;
-      return /^(none|transparent)$/i.test(value) ? "none" : "#000";
+      return normalizeColor(value);
     }
   }
+}
+
+const NAMED_COLORS: Record<string, string> = {
+  black: "000000", white: "ffffff", red: "ff0000", green: "008000", blue: "0000ff", yellow: "ffff00", orange: "ffa500",
+  gray: "808080", grey: "808080", silver: "c0c0c0", maroon: "800000", navy: "000080", purple: "800080", teal: "008080",
+  olive: "808000", lime: "00ff00", aqua: "00ffff", cyan: "00ffff", fuchsia: "ff00ff", magenta: "ff00ff", brown: "a52a2a",
+  pink: "ffc0cb", gold: "ffd700", beige: "f5f5dc", ivory: "fffff0", whitesmoke: "f5f5f5", gainsboro: "dcdcdc",
+  lightgray: "d3d3d3", lightgrey: "d3d3d3", darkgray: "a9a9a9", darkgrey: "a9a9a9", snow: "fffafa", ghostwhite: "f8f8ff",
+};
+
+/**
+ * Peinture → « #rrggbb » ou « none ». Hexa (3, 4, 6, 8 chiffres), rgb()/rgba(), noms courants. Transparent (ou alpha
+ * nul) → « none ». currentColor, nom inconnu, hsl()… → noir (encre pleine, comme avant).
+ */
+export function normalizeColor(raw: string): string {
+  const value = raw.trim().toLowerCase();
+  if (value === "none" || value === "transparent") return "none";
+  let hex = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.exec(value)?.[1];
+  if (hex) {
+    if (hex.length <= 4) hex = [...hex].map((c) => c + c).join("");
+    if (hex.length === 8 && hex.slice(6) === "00") return "none";
+    return `#${hex.slice(0, 6)}`;
+  }
+  const rgb = /^rgba?\(\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*(?:,\s*([\d.]+%?)\s*)?\)$/.exec(value);
+  if (rgb) {
+    const channel = (c: string) => Math.max(0, Math.min(255, Math.round(c.endsWith("%") ? (parseFloat(c) * 255) / 100 : parseFloat(c))));
+    if (rgb[4] !== undefined && parseFloat(rgb[4]) === 0) return "none";
+    return `#${[rgb[1]!, rgb[2]!, rgb[3]!].map((c) => channel(c).toString(16).padStart(2, "0")).join("")}`;
+  }
+  const named = NAMED_COLORS[value];
+  return named ? `#${named}` : "#000000";
+}
+
+/** Luminosité perçue d'une couleur « #rrggbb » (0 = noir, 1 = blanc). */
+export function luminance(hex: string): number {
+  const n = parseInt(hex.slice(1), 16);
+  return (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
 }
 
 /** Décode les seules entités XML de base dans une valeur ; refuse toute autre entité (aucune expansion). */
@@ -236,7 +277,7 @@ function cleanAttributes(node: Node, box: Box | null = null, root = false): { ok
     if (value === null) {
       // Peinture en url(#dégradé) : rendue comme une couleur pleine (le masque ne garde que la forme).
       if (kind === "paint" && /^url\(\s*#[\w-]+\s*\)$/i.test(raw.trim())) {
-        result.set(name, "#000");
+        result.set(name, "#000000");
         continue;
       }
       return { ok: false, error: `Fichier refusé : valeur invalide pour « ${name} ».` };
@@ -301,22 +342,21 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
 
   let elements = 0;
   let drawn = 0;
-  const write = (node: Node): { ok: true; out: string } | { ok: false; error: string } => {
-    let out = "";
+  const build = (node: Node): { ok: true; out: OutNode[] } | { ok: false; error: string } => {
+    const out: OutNode[] = [];
     for (const child of node.children) {
       if (++elements > SVG_ICON_MAX_ELEMENTS) return { ok: false, error: `Pictogramme trop complexe (${SVG_ICON_MAX_ELEMENTS} éléments maximum).` };
       if (isBackgroundRect(child, box)) continue; // fond blanc / transparent : retiré (sinon carré noir)
       const attrs = cleanAttributes(child, box);
       if (!attrs.ok) return attrs;
-      const inner = write(child);
+      const inner = build(child);
       if (!inner.ok) return inner;
       if (child.name !== "g") drawn++;
-      const attrText = attrs.attrs.map(([n, v]) => ` ${n}="${v}"`).join("");
-      out += child.name === "g" ? `<g${attrText}>${inner.out}</g>` : `<${child.name}${attrText}/>`;
+      out.push({ name: child.name, attrs: new Map(attrs.attrs), children: inner.out });
     }
     return { ok: true, out };
   };
-  const body = write(root);
+  const body = build(root);
   if (!body.ok) return body;
   if (drawn === 0) return { ok: false, error: "Fichier refusé : aucun dessin trouvé dans ce SVG." };
 
@@ -327,8 +367,118 @@ export function sanitizeSvgIcon(source: string, bytes = new TextEncoder().encode
   if (viewBox === "0 0 24 24" && attrs.has("stroke") && attrs.get("stroke") !== "none" && attrs.get("fill") === "none") {
     attrs.set("stroke-width", BUILTIN_STROKE_WIDTH);
   }
-  const rootText = [...attrs].map(([n, v]) => ` ${n}="${v}"`).join("");
-  return { ok: true, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${rootText}>${body.out}</svg>` };
+
+  const mode = monochromeMode(body.out, attrs, box);
+  if (mode.kind === "solid") {
+    // Toute peinture → noir : même rendu qu'avant pour les pictogrammes simples.
+    const ink = (m: Map<string, string>) => {
+      for (const k of ["fill", "stroke"]) if (m.has(k) && m.get(k) !== "none") m.set(k, "#000");
+    };
+    ink(attrs);
+    walkNodes(body.out, (n) => ink(n.attrs));
+    return { ok: true, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"${attrText(attrs)}>${serialize(body.out)}</svg>` };
+  }
+
+  // Masque interne en niveaux de gris (blanc = encre pleine, noir = découpe), appliqué à un rectangle noir :
+  // en image comme en masque CSS, le dessin garde ses découpes et ses nuances.
+  const level = (paint: string, isBackground: boolean): string => {
+    if (paint === "none") return "none";
+    const l = luminance(paint);
+    let v: number;
+    if (mode.kind === "background") {
+      if (isBackground) v = BACKGROUND_TINT;
+      else {
+        const contrast = Math.abs(l - mode.backgroundLuminance);
+        v = contrast >= 0.25 ? 1 : Math.max(BACKGROUND_TINT, contrast / 0.25);
+      }
+    } else v = l >= 0.9 ? 0 : Math.min(1, Math.max(0.35, 1 - l));
+    const g = Math.round(v * 255).toString(16).padStart(2, "0");
+    return `#${g}${g}${g}`;
+  };
+  const toLevels = (m: Map<string, string>, isBackground: boolean) => {
+    for (const k of ["fill", "stroke"]) if (m.has(k)) m.set(k, level(m.get(k)!, isBackground));
+  };
+  // Remplissage par défaut (noir) rendu explicite, sur le groupe qui reprend les attributs de la balise <svg>.
+  if (!attrs.has("fill")) attrs.set("fill", "#000000");
+  toLevels(attrs, false);
+  walkNodes(body.out, (n) => {
+    const isBackground = mode.kind === "background" && n === mode.node;
+    // Le fond porte sa propre teinte (pas celle héritée du groupe).
+    if (isBackground && !n.attrs.has("fill")) n.attrs.set("fill", mode.backgroundFill);
+    toLevels(n.attrs, isBackground);
+  });
+  const [minX, minY] = viewBox.split(" ");
+  const area = `x="${minX}" y="${minY}" width="${boxW}" height="${boxH}"`;
+  return {
+    ok: true,
+    svg:
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}">` +
+      `<mask id="m" maskUnits="userSpaceOnUse" ${area}><g${attrText(attrs)}>${serialize(body.out)}</g></mask>` +
+      `<rect ${area} fill="#000" mask="url(#m)"/></svg>`,
+  };
+}
+
+/** Élément reconstruit (attributs déjà vérifiés). */
+type OutNode = { name: string; attrs: Map<string, string>; children: OutNode[] };
+
+const attrText = (m: Map<string, string>) => [...m].map(([n, v]) => ` ${n}="${v}"`).join("");
+const serialize = (nodes: readonly OutNode[]): string =>
+  nodes.map((n) => (n.name === "g" ? `<g${attrText(n.attrs)}>${serialize(n.children)}</g>` : `<${n.name}${attrText(n.attrs)}/>`)).join("");
+function walkNodes(nodes: readonly OutNode[], visit: (n: OutNode) => void): void {
+  for (const n of nodes) {
+    visit(n);
+    walkNodes(n.children, visit);
+  }
+}
+
+/** Teinte du fond plein dans le masque (≈ 22 % d'encre) : présent mais discret, le dessin ressort. */
+export const BACKGROUND_TINT = 0.22;
+
+type MonochromeMode =
+  | { kind: "solid" }
+  | { kind: "knockout" }
+  | { kind: "background"; node: OutNode; backgroundFill: string; backgroundLuminance: number };
+
+/**
+ * Choix de la conversion monochrome, d'après les couleurs EFFECTIVES (héritage des groupes compris) :
+ *  - « background » : la 1re forme dessinée est un fond plein (cercle / ellipse / rectangle couvrant ≥ 90 % du dessin,
+ *    peinture non vide) suivi d'autres formes ;
+ *  - « knockout » : formes claires (luminosité ≥ 0,6) ET sombres mêlées ;
+ *  - « solid » : sinon (toutes sombres, ou toutes claires : icône dessinée pour fond sombre → encre pleine).
+ */
+function monochromeMode(nodes: readonly OutNode[], rootAttrs: Map<string, string>, box: Box): MonochromeMode {
+  const leaves: { node: OutNode; fill: string; stroke: string }[] = [];
+  const visit = (list: readonly OutNode[], fill: string, stroke: string) => {
+    for (const n of list) {
+      const f = n.attrs.get("fill") ?? fill;
+      const s = n.attrs.get("stroke") ?? stroke;
+      if (n.name === "g") visit(n.children, f, s);
+      else leaves.push({ node: n, fill: f, stroke: s });
+    }
+  };
+  visit(nodes, rootAttrs.get("fill") ?? "#000000", rootAttrs.get("stroke") ?? "none");
+  const first = leaves[0];
+  if (first && leaves.length > 1 && first.fill !== "none" && coversBox(first.node, box)) {
+    return { kind: "background", node: first.node, backgroundFill: first.fill, backgroundLuminance: luminance(first.fill) };
+  }
+  const paints = leaves.flatMap((l) => [l.fill, l.stroke]).filter((p) => p !== "none");
+  const light = paints.some((p) => luminance(p) >= 0.6);
+  const dark = paints.some((p) => luminance(p) < 0.6);
+  return light && dark ? { kind: "knockout" } : { kind: "solid" };
+}
+
+/** Forme simple (cercle, ellipse, rectangle) couvrant le dessin : un FOND. */
+function coversBox(n: OutNode, box: Box): boolean {
+  const num = (k: string, d = 0) => {
+    const v = Number(n.attrs.get(k) ?? d);
+    return Number.isFinite(v) ? v : d;
+  };
+  if (n.attrs.has("transform")) return false;
+  const min = Math.min(box.w, box.h);
+  if (n.name === "circle") return num("r") >= min * 0.45;
+  if (n.name === "ellipse") return num("rx") >= box.w * 0.45 && num("ry") >= box.h * 0.45;
+  if (n.name === "rect") return num("width") >= box.w * 0.9 && num("height") >= box.h * 0.9;
+  return false;
 }
 
 /** Libellé saisi : espaces normalisés, 2 à 40 caractères. */

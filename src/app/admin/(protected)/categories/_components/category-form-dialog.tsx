@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORY_ICON_KEYS, CATEGORY_ICONS, CategoryIcon, isCustomIconKey, suggestCategoryIcon, type IconKey } from "@/lib/category-icons";
-import { CUSTOM_ICON_LABEL_MAX, SVG_ICON_MAX_BYTES } from "@/lib/svg-icon";
+import { CUSTOM_ICON_LABEL_MAX, sanitizeSvgIcon, SVG_ICON_MAX_BYTES } from "@/lib/svg-icon";
 import { submitWithoutReset } from "@/lib/forms";
 import { cn } from "@/lib/utils";
 import { formatPhone } from "@/lib/phone";
@@ -427,7 +427,7 @@ function AddIconPanel({ disabled, onCancel, onAdded }: { disabled: boolean; onCa
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
 
-  function choose(next: File | undefined) {
+  async function choose(next: File | undefined) {
     setError(null);
     if (!next) return;
     if (next.size > SVG_ICON_MAX_BYTES) {
@@ -438,8 +438,15 @@ function AddIconPanel({ disabled, onCancel, onAdded }: { disabled: boolean; onCa
       setError("Format non accepté : choisissez un fichier SVG.");
       return;
     }
+    // Aperçu = le SVG NETTOYÉ (même conversion monochrome que le serveur), pas le fichier brut : sinon une icône à
+    // fond plein (SVGRepo…) s'afficherait en disque noir. Fichier refusé : message tout de suite.
+    const clean = sanitizeSvgIcon(await next.text(), next.size);
+    if (!clean.ok) {
+      setError(clean.error);
+      return;
+    }
     setFile(next);
-    setPreview(URL.createObjectURL(next));
+    setPreview(URL.createObjectURL(new Blob([clean.svg], { type: "image/svg+xml" })));
     if (!labelTyped || !label.trim()) setLabel(next.name.replace(/\.svg$/i, "").replace(/[-_]+/g, " ").trim().slice(0, CUSTOM_ICON_LABEL_MAX));
   }
 
@@ -484,7 +491,7 @@ function AddIconPanel({ disabled, onCancel, onAdded }: { disabled: boolean; onCa
             <Plus className="size-6" aria-hidden strokeWidth={1.75} />
           )}
         </button>
-        <input ref={inputRef} type="file" accept=".svg,image/svg+xml" className="sr-only" tabIndex={-1} onChange={(e) => choose(e.target.files?.[0])} />
+        <input ref={inputRef} type="file" accept=".svg,image/svg+xml" className="sr-only" tabIndex={-1} onChange={(e) => void choose(e.target.files?.[0])} />
         <div className="grid min-w-0 flex-1 gap-1.5">
           <Label htmlFor="cat-icon-label">Nom</Label>
           <Input

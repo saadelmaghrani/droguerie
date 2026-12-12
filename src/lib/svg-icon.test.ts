@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cleanIconLabel, sanitizeSvgIcon, SVG_ICON_MAX_BYTES } from "./svg-icon";
-import { resolveLength } from "./svg-icon";
+import { BACKGROUND_TINT, luminance, normalizeColor, resolveLength } from "./svg-icon";
 
 const ok = (source: string) => {
   const result = sanitizeSvgIcon(source);
@@ -35,7 +35,7 @@ describe("pictogrammes SVG ajoutés par l'admin : fichiers acceptés", () => {
     expect(svg).toBe('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><g><path fill="#000" stroke="none" fill-rule="evenodd" d="M4 4h40v40H4z"/><polygon fill="#000" points="10,10 20,30 30,10"/></g></svg>');
   });
   it("toutes les formes de dessin, transform et opacité conservées (valeurs vérifiées)", () => {
-    const svg = ok(`<svg viewBox="0 0 100 100"><g transform="translate(10 10) rotate(45)"><rect x="1" y="2" width="3" height="4" rx=".5"/><ellipse cx="5" cy="5" rx="2" ry="1" opacity="1.5"/><line x1="0" y1="0" x2="9" y2="9" stroke="red"/><polyline points="1 2 3 4" fill="none" stroke="#fff"/></g></svg>`);
+    const svg = ok(`<svg viewBox="0 0 100 100"><g transform="translate(10 10) rotate(45)"><rect x="1" y="2" width="3" height="4" rx=".5"/><ellipse cx="5" cy="5" rx="2" ry="1" opacity="1.5"/><line x1="0" y1="0" x2="9" y2="9" stroke="red"/><polyline points="1 2 3 4" fill="none" stroke="#333"/></g></svg>`);
     expect(svg).toContain('<g transform="translate(10 10) rotate(45)">');
     expect(svg).toContain('opacity="1"'); // borné à 1
     expect(svg).toContain('<line x1="0" y1="0" x2="9" y2="9" stroke="#000"/>');
@@ -162,6 +162,64 @@ describe("style de la balise <svg> et unités em (exports Iconfont, Flaticon, SV
   it("em / rem (16 px) sur une forme ; « auto » = valeur par défaut (attribut omis) ; style non convertible ignoré", () => {
     const out = sanitizeSvgIcon('<svg viewBox="0 0 48 48"><rect x="0.5em" width="1em" height="2rem" y="auto"/><circle cx="24" cy="24" r="4" style="width:auto"/></svg>');
     expect(out).toEqual({ ok: true, svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect x="8" width="16" height="32"/><circle cx="24" cy="24" r="4"/></svg>' });
+  });
+});
+
+describe("conversion monochrome (icônes SVGRepo à fond plein : plus de disque noir)", () => {
+  const ok = (source: string) => {
+    const r = sanitizeSvgIcon(source);
+    if (!r.ok) throw new Error(r.error);
+    return r.svg;
+  };
+  const tint = Math.round(BACKGROUND_TINT * 255).toString(16).padStart(2, "0");
+  const CASH = `<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" xml:space="preserve"><circle style="fill:#88C057;" cx="256" cy="256" r="256"/><rect x="88" y="152" width="336" height="208" rx="14" style="fill:#FFFFFF;"/><circle style="fill:#88C057;" cx="256" cy="256" r="56"/><path style="fill:#2E7D32;" d="M248 220h16v72h-16z"/></svg>`;
+
+  it("SVGRepo « cash money » (cercle de fond vert + billet blanc + médaillon vert + dessin vert foncé) : fond en teinte légère, dessin plein", () => {
+    const svg = ok(CASH);
+    expect(svg.startsWith('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">')).toBe(true);
+    expect(svg).toContain(`<circle fill="#${tint}${tint}${tint}" cx="256" cy="256" r="256"/>`); // fond : discret
+    expect(svg).toContain('<rect fill="#ffffff" x="88" y="152" width="336" height="208" rx="14"/>'); // billet : plein
+    expect(svg).toContain(`<circle fill="#${tint}${tint}${tint}" cx="256" cy="256" r="56"/>`); // même couleur que le fond : discret
+    expect(svg).toContain('<path fill="#ffffff" d="M248 220h16v72h-16z"/>'); // dessin contrasté : plein
+    expect(svg.endsWith('<rect x="0" y="0" width="512" height="512" fill="#000" mask="url(#m)"/></svg>')).toBe(true);
+  });
+
+  it("symbole BLANC sur disque sombre : le symbole ressort plein, le disque devient léger (pas un rond noir)", () => {
+    const svg = ok('<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="31" fill="#333"/><path fill="#fff" d="M20 30h24v6H20z"/></svg>');
+    expect(svg).toContain(`<circle cx="32" cy="32" r="31" fill="#${tint}${tint}${tint}"/>`);
+    expect(svg).toContain('<path fill="#ffffff" d="M20 30h24v6H20z"/>');
+  });
+
+  it("sans fond : formes blanches par-dessus des formes sombres → DÉCOUPE réelle (niveau 0 dans le masque)", () => {
+    const svg = ok('<svg viewBox="0 0 24 24"><rect x="2" y="2" width="12" height="12" fill="#111"/><circle cx="8" cy="8" r="3" fill="white"/></svg>');
+    expect(svg).toContain("<mask");
+    expect(svg).toContain('<rect x="2" y="2" width="12" height="12" fill="#eeeeee"/>');
+    expect(svg).toContain('<circle cx="8" cy="8" r="3" fill="#000000"/>'); // trou
+  });
+
+  it("icône toute sombre, ou toute claire (dessinée pour fond sombre) : formes pleines, rendu inchangé", () => {
+    expect(ok('<svg viewBox="0 0 24 24"><path fill="#1d4ed8" d="M2 2h20v20H2z"/></svg>')).toBe('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M2 2h20v20H2z"/></svg>');
+    expect(ok('<svg viewBox="0 0 24 24"><path fill="#fff" d="M2 2h4v4H2z"/><path fill="#eee" d="M8 8h4v4H8z"/></svg>')).not.toContain("<mask");
+  });
+
+  it("sortie avec masque : seuls id=\"m\" et url(#m) générés par le site, aucun identifiant ni lien du fichier", () => {
+    const svg = ok(CASH.replace("<circle", '<circle id="evil" class="x" onclick=""'.replace(' onclick=""', "")));
+    expect(svg.match(/id="/g)).toHaveLength(1);
+    expect(svg.match(/url\(/g)).toEqual(["url("]);
+    expect(svg).not.toMatch(/evil|class=|style=/);
+  });
+
+  it("couleurs lues : hexa 3 / 6 / 8, rgb(), noms ; transparent → none ; currentColor / inconnu → noir", () => {
+    expect(normalizeColor("#FFF")).toBe("#ffffff");
+    expect(normalizeColor("#88c05780")).toBe("#88c057");
+    expect(normalizeColor("#88c05700")).toBe("none");
+    expect(normalizeColor("rgb(255, 0, 0)")).toBe("#ff0000");
+    expect(normalizeColor("rgba(0,0,0,0)")).toBe("none");
+    expect(normalizeColor("White")).toBe("#ffffff");
+    expect(normalizeColor("currentColor")).toBe("#000000");
+    expect(normalizeColor("hsl(10, 50%, 50%)")).toBe("#000000");
+    expect(luminance("#ffffff")).toBeCloseTo(1);
+    expect(luminance("#000000")).toBe(0);
   });
 });
 
