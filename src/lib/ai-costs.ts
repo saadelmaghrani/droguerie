@@ -5,6 +5,8 @@
 export const TYPICAL_COST_USD = {
   /** Nom + description par le petit modèle « vision » (photo 800 px + texte). */
   text: 0.001,
+  /** Vérification web du nom et des caractéristiques (outil de recherche OpenAI) : ≈ une recherche par fiche. */
+  webSearch: 0.01,
   /** Chaque photo de référence en plus, lue par le modèle texte (≈ 1 000 jetons d'image). */
   textPerExtraPhoto: 0.0002,
   /** Une mise en scène IA (OpenAI images.edit, qualité « medium »). */
@@ -56,12 +58,14 @@ export function parseDraftOptions(extraCount: unknown): { extraCount: ExtraCount
  * Coût estimé d'une génération : texte (si OpenAI est configuré) + photos IA éventuelles (`extraCount`). Chaque photo de
  * référence en plus (`photoCount` > 1) est lue par le modèle texte ET envoyée avec chaque mise en scène.
  */
-export function estimateGenerationUsd(options: { extraCount: ExtraCount; openAiConfigured: boolean; photoCount?: number }): number {
+export function estimateGenerationUsd(options: { extraCount: ExtraCount; openAiConfigured: boolean; photoCount?: number; webSearch?: boolean }): number {
   if (!options.openAiConfigured) return 0;
+  const web = options.webSearch ? TYPICAL_COST_USD.webSearch : 0;
   const scenes = options.extraCount;
   const extraPhotos = Math.max(0, Math.min(options.photoCount ?? 1, MAX_AI_PHOTOS) - 1);
   return (
     TYPICAL_COST_USD.text +
+    web +
     extraPhotos * TYPICAL_COST_USD.textPerExtraPhoto +
     scenes * (TYPICAL_COST_USD.aiScene + extraPhotos * TYPICAL_COST_USD.aiScenePerExtraPhoto)
   );

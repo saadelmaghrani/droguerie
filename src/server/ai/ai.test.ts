@@ -302,7 +302,7 @@ describe("texte : informations lues sur l'emballage, l'étiquette ou la notice",
   it("le produit décrit est l'objet, pas son carton ; pas de code-barres ni de numéro de lot ; modèle dans le nom si utile", () => {
     expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/Le produit vendu est l'objet lui-même, pas son carton/);
     expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/N'écris ni le code-barres\s+\(EAN\), ni les numéros de lot/);
-    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/référence modèle si elle\s+aide à l'identifier/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/RÉFÉRENCE \/ modèle \(si elle aide à l'identifier\)/);
     // Règle anti-invention conservée.
     expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/N'invente AUCUNE caractéristique/);
   });

@@ -58,6 +58,7 @@ export function ProductForm({
   categories,
   aiEnabled = false,
   aiConfigured = false,
+  aiWebSearch = false,
   demo = false,
   onCreated,
 }: {
@@ -66,6 +67,8 @@ export function ProductForm({
   /** IA activée (Paramètres › Assistant IA, sinon AI_ENABLED) : affiche « Générer avec l'IA » sur la page Nouveau produit. */
   aiEnabled?: boolean;
   aiConfigured?: boolean;
+  /** Recherche web de l'IA texte active (coût affiché). */
+  aiWebSearch?: boolean;
   /** Mode présentation client (DEMO_CLIENT_STAGE) : interrupteur « Commande directe » et mentions IA masqués. */
   demo?: boolean;
   /** Création terminée (photos envoyées), juste avant d'ouvrir la fiche : voir new-product-form.tsx. */
@@ -279,6 +282,7 @@ export function ProductForm({
           {!product && aiEnabled && (
             <NewProductAi
               configured={aiConfigured}
+              webSearch={aiWebSearch}
               draft={draft}
               hints={{ name: values.name, categoryId: values.categoryId }}
               disabled={pending || uploadProgress !== null}

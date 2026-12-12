@@ -76,6 +76,7 @@ const TYPICAL_SECONDS = { studio: "≈ 3 s", text: "≈ 3 à 6 s", aiScene: "≈
 
 export function NewProductAi({
   configured,
+  webSearch = false,
   draft,
   hints,
   disabled,
@@ -84,6 +85,8 @@ export function NewProductAi({
   onReset,
 }: {
   configured: boolean;
+  /** Recherche web active : nom et caractéristiques vérifiés sur les fiches réelles (coût affiché). */
+  webSearch?: boolean;
   draft: ProductDraft | null;
   hints: { name: string; categoryId: string };
   disabled: boolean;
@@ -113,7 +116,7 @@ export function NewProductAi({
   const [notes, setNotes] = useState("");
   const aiScenes = extraCount > 0;
   const photoCount = Math.max(photos.length, 1);
-  const cost = estimateGenerationUsd({ extraCount, openAiConfigured: configured, photoCount });
+  const cost = estimateGenerationUsd({ extraCount, openAiConfigured: configured, photoCount, webSearch });
   const scenePhotoCost = TYPICAL_COST_USD.aiScene + (photoCount - 1) * TYPICAL_COST_USD.aiScenePerExtraPhoto;
 
   // Aperçus locaux (blob:) libérés en quittant la page.
@@ -203,6 +206,7 @@ export function NewProductAi({
                 <PartLine key={extra.slot} label={`Photo IA : ${extra.label.toLowerCase()}`} part={extra.part} />
               ))}
               <PartLine label={STEPS.text} part={draft.text} />
+              {draft.text.ok && draft.text.value.sources?.length ? <WebSources sources={draft.text.value.sources} /> : null}
             </ul>
             <p className="text-sm text-muted-foreground">
               Relisez le texte, choisissez les photos (montages gratuits dans « Photos »), puis « Créer le produit ».
@@ -366,6 +370,7 @@ export function NewProductAi({
                   />
                   <p className="text-xs text-muted-foreground">
                     Marque, matière, taille, usage… utilisés en priorité pour le texte.
+                    {webSearch && " Une marque ou une référence lisible est vérifiée sur les fiches du fabricant et des quincailleries en ligne."}
                   </p>
                 </div>
 
@@ -373,6 +378,7 @@ export function NewProductAi({
                   Coût estimé : <strong>{formatUsd(cost)}</strong>
                   {aiScenes && <span className="text-muted-foreground"> (dont {extraCount} × {formatUsd(scenePhotoCost).replace("≈ ", "")} de photos IA)</span>}
                   {configured && photoCount > 1 && <span className="text-muted-foreground"> · {photoCount} photos lues par l&apos;IA</span>}
+                  {configured && webSearch && <span className="text-muted-foreground"> · vérification web comprise</span>}
                 </p>
                 {!configured && (
                   <p className="flex items-start gap-1.5 text-amber-800">
@@ -404,6 +410,23 @@ export function NewProductAi({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** Pages consultées par la recherche web : pour vérifier le nom et les caractéristiques (jamais dans la fiche). */
+function WebSources({ sources }: { sources: { url: string; title: string }[] }) {
+  return (
+    <li className="ml-6 text-xs text-muted-foreground" data-web-sources>
+      Vérifié sur le web :{" "}
+      {sources.map((s, i) => (
+        <span key={s.url}>
+          {i > 0 && " · "}
+          <a href={s.url} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2 hover:text-foreground">
+            {s.title}
+          </a>
+        </span>
+      ))}
+    </li>
   );
 }
 

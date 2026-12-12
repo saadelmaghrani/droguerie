@@ -60,3 +60,12 @@ describe("options de génération reçues", () => {
     expect(parseDraftOptions("-1")).toBeNull();
   });
 });
+
+describe("coût de la vérification web", () => {
+  it("ajoutée au texte seulement si active (≈ 0,01 $)", () => {
+    expect(estimateGenerationUsd({ extraCount: 0, openAiConfigured: true, webSearch: true })).toBeCloseTo(0.011);
+    expect(estimateGenerationUsd({ extraCount: 0, openAiConfigured: true, webSearch: false })).toBeCloseTo(0.001);
+    expect(estimateGenerationUsd({ extraCount: 0, openAiConfigured: false, webSearch: true })).toBe(0);
+  });
+});
+

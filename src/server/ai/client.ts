@@ -22,6 +22,14 @@ export function aiModel(): string {
   return process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
 }
 
+/**
+ * Recherche web du modèle texte (outil OpenAI « web_search ») pour aligner nom, dimensions et caractéristiques sur les
+ * fiches réelles quand une marque ou une référence est lisible. OPENAI_WEB_SEARCH=off pour la couper (défaut : auto).
+ */
+export function aiWebSearchEnabled(): boolean {
+  return process.env.OPENAI_WEB_SEARCH?.trim().toLowerCase() !== "off";
+}
+
 export type TextReasoningEffort = "none" | "low" | "medium" | "high";
 /**
  * Effort de « réflexion » du modèle texte (nom, description, catégorie). Par défaut « low » : mesuré 2 fois plus

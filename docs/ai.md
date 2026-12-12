@@ -101,6 +101,7 @@ faces jamais photographiées. Les montages et images IA gardent la face visible 
 | `OPENAI_API_KEY` | Clé de **repli**, utilisée seulement si le magasin n'a pas enregistré la sienne dans l'admin. Jamais préfixée `NEXT_PUBLIC_` |
 | `APP_ENCRYPTION_KEY` | Secret (≥ 32 caractères, `openssl rand -base64 32`) qui chiffre la clé saisie dans l'admin. **Obligatoire** pour l'enregistrer. Ne jamais le changer ni le perdre |
 | `OPENAI_MODEL` | Modèle texte + lecture de photo (défaut `gpt-6-luna`, le plus économique) |
+| `OPENAI_WEB_SEARCH` | Recherche web du modèle texte : `auto` (défaut) ou `off`. Voir « Contexte métier et vérification web » |
 | `OPENAI_REASONING_EFFORT` | Réflexion du modèle texte : `low` (défaut), `none`, `medium`, `high`, ou `default` (réglage du modèle, paramètre non envoyé). Voir « Vitesse » |
 | `OPENAI_IMAGE_MODEL` | Modèle des mises en scène IA optionnelles (défaut `gpt-image-2.5-sunburst`) |
 | `AI_MONTHLY_BUDGET_USD` | Plafond mensuel des dépenses IA du site (défaut 10) |
@@ -393,4 +394,28 @@ Rien si la catégorie ne change pas. 500 corrections gardées au plus ; supprime
    correction la plus récente, quelle que soit la réponse de l'IA. Simple ressemblance de famille : l'IA décide (règle 0).
 3. Écran : « **Catégorie appliquée d'après vos corrections** (comme « … ») ». La modifier enregistre une nouvelle
    correction, qui l'emporte ensuite.
+
+## Contexte métier et vérification web (12/12/2026)
+
+**Consigne** (`PRODUCT_TEXT_INSTRUCTIONS`, testée) : droguerie-quincaillerie **professionnelle** au Maroc et ses rayons
+(quincaillerie, outillage et consommables, droguerie et entretien, peinture, plomberie et sanitaire, électricité, gaz,
+EPI, jardin) ; **terminologie exacte** (foret / mèche, cheville, vis autoforeuse, raccord, flexible, gaine ICTA, H07V-U…) ;
+unités normalisées (« Ø 8 × 160 mm », « 2,5 L ») ; style aligné sur les noms d'exemples du catalogue.
+- **Nom** : TYPE précis + caractéristique principale + MARQUE + RÉFÉRENCE / modèle + dimensions, contenance ou quantité
+  (« Foret béton SDS-Plus Bosch Ø 8 × 160 mm », « Agrafes Uni Guard 131/6 mm (boîte de 5 000) »).
+- **Description** : 2 à 4 phrases factuelles (produit, usage, caractéristiques vérifiées) + points « - » si utile ;
+  rien d'incertain (dimension, norme, compatibilité) ; jamais de lien.
+
+**Recherche web** (outil OpenAI `web_search`, `OPENAI_WEB_SEARCH=auto`) :
+- **permise** à chaque génération : le modèle cherche **seulement si une marque, une référence ou un modèle est
+  lisible**, la fiche du fabricant ou d'un revendeur spécialisé, pour le MÊME modèle ; la photo et les indications du
+  magasin l'emportent en cas de doute ;
+- **imposée** (`tool_choice: required`) si le magasin a saisi une marque, une référence, ou un code produit dans ses
+  indications (`shouldForceWebSearch` : « GSR 18V-55 », « DA-60 », « 131/6 »…) ;
+- réglages : pays de référence Maroc, contexte de recherche réduit (`low`) ; modèle sans recherche web → appel refait
+  sans (journalisé) ;
+- **sources** (https, 5 au plus) affichées sous « Nom et description » : « Vérifié sur le web : … » ; jamais dans la
+  fiche (liens, adresses et « (source : …) » retirés du nom et de la description, `stripWebCitations`) ;
+- **coût** : ≈ 0,01 $ par recherche, ajouté au coût affiché, à l'historique (`ai_generations`) et au plafond du site.
+  Durée : quelques secondes de plus pour le texte (les photos IA l'attendent 35 s au plus).
 

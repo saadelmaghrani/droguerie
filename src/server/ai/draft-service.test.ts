@@ -43,7 +43,7 @@ vi.mock("@/server/media/images", () => ({
 vi.mock("@/server/media/storage", () => ({ localStorage: { read: async (file: string) => Buffer.from(file) } }));
 vi.mock("./studio-cutout", () => ({ cutoutProduct: async () => (s.cutouts++, {}), composeWhite: async () => Buffer.from("blanc") }));
 vi.mock("./budget", () => ({ budgetError: async () => null, plannedCostUsd: () => 0 }));
-vi.mock("./client", () => ({ currentKeyHint: async () => null }));
+vi.mock("./client", () => ({ currentKeyHint: async () => null, aiWebSearchEnabled: () => true }));
 vi.mock("@/server/products/images-service", () => ({ rotateImage: vi.fn() }));
 vi.mock("./scenes-openai", () => ({
   sceneFromOpenAi: async (...args: unknown[]) => (s.sceneArgs.push(args), { png: Buffer.from("scene"), model: "image", inputTokens: 1, outputTokens: 1 }),

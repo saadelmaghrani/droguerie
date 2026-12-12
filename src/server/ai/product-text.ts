@@ -4,13 +4,16 @@
 import "server-only";
 
 import { prisma } from "@/lib/prisma";
-import { aiModel, aiReasoningEffort, createOpenAiClient, currentKeyHint, openai } from "./client";
+import { aiModel, aiReasoningEffort, aiWebSearchEnabled, createOpenAiClient, currentKeyHint, openai } from "./client";
 import { keyHint as hintOf } from "./key-check";
 import { correctionFor, type CategoryCorrectionEntry } from "./category-corrections";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, logAiError } from "./errors";
 import {
   buildProductTextPrompt,
   contentsSampleOf,
+  shouldForceWebSearch,
+  stripWebCitations,
+  type WebSource,
   PRODUCT_TEXT_INSTRUCTIONS,
   PRODUCT_TEXT_SCHEMA,
   parseProductTextOutput,
@@ -31,15 +34,26 @@ export async function generateProductText(
   categories: readonly CategoryOption[] = [],
   /** Corrections du magasin (de la plus récente à la plus ancienne) : citées dans la consigne et appliquées ensuite. */
   corrections: readonly CategoryCorrectionEntry[] = [],
-): Promise<{ suggestion: ProductTextSuggestion; model: string; inputTokens: number; outputTokens: number }> {
+): Promise<{ suggestion: ProductTextSuggestion; model: string; inputTokens: number; outputTokens: number; webSearches: number }> {
   const model = aiModel();
   const client = await openai();
   const effort = aiReasoningEffort();
-  const request = (withEffort: boolean) =>
+  // Recherche web : permise (le modèle cherche si une marque / référence est lisible), IMPOSÉE si le magasin a saisi
+  // une marque, une référence ou un code produit dans ses indications.
+  const webSearch = aiWebSearchEnabled();
+  const forceWebSearch = webSearch && shouldForceWebSearch(hints);
+  const request = (options: { effort: boolean; web: boolean }) =>
     client.responses.create({
       model,
       // Réflexion limitée (« low ») : réponse ≈ 2 fois plus rapide, même qualité de rangement (voir aiReasoningEffort).
-      ...(withEffort && effort ? { reasoning: { effort } } : {}),
+      ...(options.effort && effort ? { reasoning: { effort } } : {}),
+      ...(options.web
+        ? {
+            tools: [{ type: "web_search" as const, search_context_size: "low" as const, user_location: { type: "approximate" as const, country: "MA" } }],
+            tool_choice: forceWebSearch ? ("required" as const) : ("auto" as const),
+            include: ["web_search_call.action.sources" as const],
+          }
+        : {}),
       instructions: PRODUCT_TEXT_INSTRUCTIONS,
       input: [
         {
@@ -55,26 +69,78 @@ export async function generateProductText(
         },
       ],
       text: { format: { type: "json_schema", name: "fiche_produit", schema: PRODUCT_TEXT_SCHEMA, strict: true } },
-      max_output_tokens: 2000,
+      max_output_tokens: 3000,
       store: false, // OpenAI ne conserve pas la conversation
     });
+  // Modèle configuré (OPENAI_MODEL) qui refuse la recherche web ou le réglage de réflexion : nouvel essai sans, plutôt
+  // qu'un échec (au plus une fois chacun).
+  let options = { effort: true, web: webSearch };
   let response;
-  try {
-    response = await request(true);
-  } catch (error) {
-    // Modèle configuré (OPENAI_MODEL) qui ne connaît pas ce réglage : nouvel essai sans, plutôt qu'un échec.
-    if (!effort || !isUnsupportedReasoning(error)) throw error;
-    console.warn(`[IA] Le modèle ${model} refuse reasoning.effort=${effort} : appel refait sans ce réglage (OPENAI_REASONING_EFFORT=default pour ne plus l'envoyer).`);
-    response = await request(false);
+  for (;;) {
+    try {
+      response = await request(options);
+      break;
+    } catch (error) {
+      if (options.web && isUnsupportedWebSearch(error)) {
+        console.warn(`[IA] Le modèle ${model} refuse la recherche web : texte rédigé sans (OPENAI_WEB_SEARCH=off pour ne plus l'essayer).`);
+        options = { ...options, web: false };
+      } else if (options.effort && effort && isUnsupportedReasoning(error)) {
+        console.warn(`[IA] Le modèle ${model} refuse reasoning.effort=${effort} : appel refait sans ce réglage (OPENAI_REASONING_EFFORT=default pour ne plus l'envoyer).`);
+        options = { ...options, effort: false };
+      } else throw error;
+    }
   }
-  const output = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
+  const { sources, searches } = webSearchInfo(response.output as unknown as readonly OutputItem[]);
+  const parsed = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
+  // Aucune trace de source web dans la fiche (liens, adresses, « (source : …) »), même si le modèle en écrit.
+  const output = parsed ? { ...parsed, name: stripWebCitations(parsed.name), description: stripWebCitations(parsed.description) } : null;
   const suggestion: ProductTextSuggestion | null = output
-    ? { name: output.name, description: output.description, category: learnedCategory(output.name, hints.name, corrections, categories) ?? resolveCategory(output, categories, output.name), contents: contentsSampleOf(output) }
+    ? { name: output.name, description: output.description, category: learnedCategory(output.name, hints.name, corrections, categories) ?? resolveCategory(output, categories, output.name), contents: contentsSampleOf(output), ...(sources.length ? { sources } : {}) }
     : null;
   if (!suggestion) {
     throw new AiError("bad_response", `status=${response.status} ${response.incomplete_details?.reason ?? ""} ${response.output_text.slice(0, 200)}`);
   }
-  return { suggestion, model, inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
+  return { suggestion, model, inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0, webSearches: searches };
+}
+
+/** Éléments de la réponse utiles ici (recherches web et citations), typés au plus juste. */
+type OutputItem = {
+  type: string;
+  action?: { sources?: { url?: string; title?: string }[] | null } | null;
+  content?: { type: string; annotations?: { type: string; url?: string; title?: string }[] }[];
+};
+
+/** Pages consultées (https, sans doublon, 5 au plus) et nombre de recherches web, d'après la réponse. */
+export function webSearchInfo(output: readonly OutputItem[] = []): { sources: WebSource[]; searches: number } {
+  const found = new Map<string, WebSource>();
+  const add = (url: string | undefined, title: string | undefined) => {
+    if (!url || found.size >= 5) return;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:") return;
+      parsed.hash = "";
+      for (const key of [...parsed.searchParams.keys()]) if (key.startsWith("utm_")) parsed.searchParams.delete(key);
+      const clean = parsed.toString();
+      if (!found.has(clean)) found.set(clean, { url: clean, title: (title?.trim() || parsed.hostname.replace(/^www\./, "")).slice(0, 120) });
+    } catch {
+      // adresse invalide : ignorée
+    }
+  };
+  let searches = 0;
+  for (const item of output) {
+    if (item.type === "web_search_call") {
+      searches++;
+      for (const source of item.action?.sources ?? []) add(source.url, source.title);
+    }
+    for (const part of item.content ?? []) for (const a of part.annotations ?? []) if (a.type === "url_citation") add(a.url, a.title);
+  }
+  return { sources: [...found.values()], searches };
+}
+
+/** Requête refusée (400) à cause de la recherche web (outil, choix d'outil ou « include » non pris en charge). */
+function isUnsupportedWebSearch(error: unknown): boolean {
+  const e = error as { status?: number; message?: string; param?: string | null } | null;
+  return e?.status === 400 && /web_search|tools?\b|tool_choice|include/i.test(`${e.param ?? ""} ${e.message ?? ""}`);
 }
 
 /**

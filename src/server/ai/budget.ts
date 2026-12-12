@@ -7,12 +7,13 @@ import { aiMonthlyBudgetUsd } from "./client";
 import { AiError } from "./errors";
 
 /** Coûts estimés AVANT l'appel (prudents), pour ne pas dépasser le plafond. `perExtraPhoto` : par photo de référence. */
-export const ESTIMATED_COST_USD = { text: 0.005, textPerExtraPhoto: 0.001, scene: 0.06, scenePerExtraPhoto: 0.015 } as const;
+export const ESTIMATED_COST_USD = { text: 0.005, textPerExtraPhoto: 0.001, webSearch: 0.03, scene: 0.06, scenePerExtraPhoto: 0.015 } as const;
 
 /** Dépense prévue (prudente) d'une génération : texte + mises en scène, photos de référence comprises. */
-export function plannedCostUsd(sceneCount: number, extraPhotos: number): number {
+export function plannedCostUsd(sceneCount: number, extraPhotos: number, webSearch = false): number {
   return (
     ESTIMATED_COST_USD.text +
+    (webSearch ? ESTIMATED_COST_USD.webSearch : 0) +
     extraPhotos * ESTIMATED_COST_USD.textPerExtraPhoto +
     sceneCount * (ESTIMATED_COST_USD.scene + extraPhotos * ESTIMATED_COST_USD.scenePerExtraPhoto)
   );

@@ -24,16 +24,16 @@ import { localStorage } from "@/server/media/storage";
 import type { AiGenerationType } from "@/generated/prisma/client";
 import { isMultiPack } from "@/lib/multi-pack";
 import { DEFAULT_SCENE_BACKGROUND, type ExtraCount, type SceneBackground } from "@/lib/ai-costs";
-import { currentKeyHint } from "./client";
+import { aiWebSearchEnabled, currentKeyHint } from "./client";
 import { ACCOUNT_ACTION_KINDS, AiError, classifyOpenAiError, KEY_ERROR_KINDS, logAiError } from "./errors";
 import { generateProductText } from "./product-text";
 import { recentCorrections } from "./category-corrections";
-import { estimateCostUsd, withCategoryExamples, type CategorySuggestion, type ProductTextHints } from "./product-text-prompt";
+import { estimateCostUsd, WEB_SEARCH_CALL_USD, withCategoryExamples, type CategorySuggestion, type ProductTextHints } from "./product-text-prompt";
 import { budgetError, plannedCostUsd } from "./budget";
 import { estimateImageCostUsd, sceneFromOpenAi } from "./scenes-openai";
 import { composeWhite, cutoutProduct } from "./studio-cutout";
 import { composePackWithContents, generateContentsSample } from "./contents-sample";
-import type { ContentsSample } from "./product-text-prompt";
+import type { ContentsSample, WebSource } from "./product-text-prompt";
 import { aiSceneLabel, normalizeOrder, secondViewFor, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 import { rotateImage } from "@/server/products/images-service";
 
@@ -47,7 +47,7 @@ export type DraftImage = {
   composite?: "contents";
 };
 export type DraftPart<T> = { ok: true; value: T } | { ok: false; message: string; accountAction: boolean };
-export type DraftText = { name: string; description: string; category: CategorySuggestion | null; contents?: ContentsSample | null };
+export type DraftText = { name: string; description: string; category: CategorySuggestion | null; contents?: ContentsSample | null; sources?: WebSource[] };
 /** Photo supplémentaire générée par l'IA (redessinée). */
 export type DraftExtra = { slot: ExtraSlot; label: string; part: DraftPart<DraftImage> };
 export type DraftResult =
@@ -172,7 +172,7 @@ export async function createProductDraft(
   const aiSceneCount = options.extraCount;
   // En même temps : copie 800 px EN MÉMOIRE pour le texte (mêmes contrôles que l'envoi) + plafond du site, vérifié
   // une fois pour toutes les parties payantes demandées.
-  const [textPhoto, overBudget] = await Promise.all([readReferenceImage(file), budgetError(plannedCostUsd(aiSceneCount, references.length))]);
+  const [textPhoto, overBudget] = await Promise.all([readReferenceImage(file), budgetError(plannedCostUsd(aiSceneCount, references.length, aiWebSearchEnabled()))]);
   const guard = () => {
     if (overBudget) throw overBudget;
   };
@@ -194,7 +194,8 @@ export async function createProductDraft(
         model: result.model,
         inputTokens: result.inputTokens,
         outputTokens: result.outputTokens,
-        costUsd: estimateCostUsd(result.model, result.inputTokens, result.outputTokens),
+        // + recherches web éventuelles (outil OpenAI, facturé à l'appel).
+        costUsd: estimateCostUsd(result.model, result.inputTokens, result.outputTokens) + result.webSearches * WEB_SEARCH_CALL_USD,
       };
     });
   // TEXTE : démarré MAINTENANT (n'attend ni l'enregistrement de la photo ni le détourage).
@@ -237,7 +238,7 @@ export async function createProductDraft(
   const textForImages = () =>
     Promise.race([
       text.then((t) => (t.ok ? { name: t.value.name, contents: t.value.contents ?? null } : null)),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 20_000)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 35_000)), // recherche web comprise
     ]).then((t) => ({ name: t?.name || hints.name, contents: t?.contents ?? null }));
   /** Photo HYBRIDE : emballage détouré d'origine + échantillon du contenu généré seul, composés par le code. */
   const hybridPhoto = async (sample: ContentsSample, slot: ExtraSlot) => {

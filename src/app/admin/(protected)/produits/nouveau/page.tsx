@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isDemoClientStage } from "@/lib/demo-stage";
-import { isAiConfigured, isAiFeatureEnabled } from "@/server/ai/client";
+import { aiWebSearchEnabled, isAiConfigured, isAiFeatureEnabled } from "@/server/ai/client";
 import { requireAdmin } from "@/server/auth/dal";
 import { listCategoryOptions } from "@/server/products/service";
 import { PageHeader } from "../../_components/page-header";
@@ -14,7 +14,7 @@ async function NewProductContent() {
   await requireAdmin();
   const categories = await listCategoryOptions();
   // Toujours un formulaire vierge (voir new-product-form.tsx) ; l'édition utilise ProductForm directement.
-  return <NewProductForm categories={categories} aiEnabled={await isAiFeatureEnabled()} aiConfigured={await isAiConfigured()} demo={isDemoClientStage()} />;
+  return <NewProductForm categories={categories} aiEnabled={await isAiFeatureEnabled()} aiConfigured={await isAiConfigured()} aiWebSearch={aiWebSearchEnabled()} demo={isDemoClientStage()} />;
 }
 
 export default function NewProductPage() {
