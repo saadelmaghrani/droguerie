@@ -322,15 +322,6 @@ export function NewProductAi({
                 )}
               </div>
               <div className="grid gap-3 text-sm">
-                <p>
-                  En un clic : nom, description et catégorie d&apos;après votre catalogue. Photos : avec « Aucune », votre
-                  photo est gardée <strong>telle quelle</strong> (arrière-plan d&apos;origine). Avec 1 ou 2 photos IA, s&apos;y
-                  ajoutent une photo fond blanc (produit identique) et des photos studio IA : emballage restauré comme neuf
-                  (textes recopiés, à vérifier). Pour un lot de pièces (agrafes, vis, injecteurs…), la 1re montre aussi
-                  quelques pièces devant ; la 2e garde <strong>votre emballage d&apos;origine</strong> avec un échantillon
-                  du contenu.
-                </p>
-
                 <fieldset className="grid gap-2" disabled={disabled || !configured}>
                   <legend className="mb-1 font-medium">
                     Photos générées par l&apos;IA <span className="font-normal text-muted-foreground">(option payante)</span>
@@ -348,11 +339,6 @@ export function NewProductAi({
                       </label>
                     ))}
                   </div>
-                  <p className="text-xs text-muted-foreground">
-                    {extraCount === 0
-                      ? "Aucune : photo d'origine gardée telle quelle, sans détourage. Décor possible ensuite avec « Créer un montage »."
-                      : `Fond blanc, redessinées (à vérifier) · ${formatUsd(scenePhotoCost)} par photo · ≈ 1 min.`}
-                  </p>
                 </fieldset>
 
                 <div className="grid gap-1.5">
@@ -369,10 +355,6 @@ export function NewProductAi({
                     disabled={disabled || !configured}
                     placeholder="Entrer les précisions ici"
                   />
-                  <p className="text-xs text-muted-foreground">
-                    Marque, matière, taille, usage… utilisés en priorité pour le texte.
-                    {webSearch && " Une marque ou une référence lisible est vérifiée sur les fiches du fabricant et des quincailleries en ligne."}
-                  </p>
                 </div>
 
                 <p className="text-sm" aria-live="polite">
