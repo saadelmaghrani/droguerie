@@ -36,7 +36,7 @@ import { composePackWithContents, generateContentsSample } from "./contents-samp
 import type { ContentsSample, WebSource } from "./product-text-prompt";
 import { aiSceneLabel, normalizeOrder, secondViewFor, UPLOAD_ITEM, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 import { rotateImage } from "@/server/products/images-service";
-import { createProductBanner, removeProductBanners, type ProductBanner } from "@/server/media/product-banner";
+import { removeProductBanners } from "@/server/media/product-banner";
 
 export { EXTRA_SLOTS, type DraftChoice, type DraftSlot, type ExtraSlot } from "./draft-order";
 
@@ -60,8 +60,6 @@ export type DraftResult =
       studio: DraftPart<DraftImage> | null;
       extras: DraftExtra[];
       text: DraftPart<DraftText>;
-      /** Bannière animée (GIF, sinon WebP fixe) : photo fond blanc / d'origine ↔ photo IA ; null sans photo IA. */
-      banner?: ProductBanner | null;
     }
   | { ok: false; message: string };
 
@@ -293,24 +291,10 @@ export async function createProductDraft(
       })
     : [];
   const [studioResult, textResult, extras] = await Promise.all([studio, text, Promise.all(aiScenes)]);
-  // Bannière animée (en plus des photos) : seulement avec au moins une photo IA réussie. Ne fait JAMAIS échouer la proposition.
-  const banner = await timed("bannière GIF", draftBanner(draftId, studioResult?.ok ? studioResult.value.key : original.key, extras));
+  // Plus de bannière ici (15/12/2026) : elle se crée SANS IA, à partir des photos réelles, depuis la fiche du produit.
   // Journal du serveur : où passe le temps (« prêt en 4.2 s — photo enregistrée 1.1 s, texte 3.9 s, fond blanc 4.2 s »).
   console.info(`[IA] Brouillon ${draftId} prêt en ${elapsed()} s — ${timings.join(", ")}`);
-  return { ok: true, draftId, original, studio: studioResult, extras, text: textResult, banner };
-}
-
-/** Photo fond blanc (ou d'origine) + 1re photo IA réussie → bannière animée ; null si impossible (journalisé). */
-async function draftBanner(draftId: string, baseKey: string, extras: readonly DraftExtra[]): Promise<ProductBanner | null> {
-  const ai = extras.find((e) => e.part.ok);
-  if (!ai || !ai.part.ok) return null;
-  try {
-    const photos = await Promise.all([baseKey, ai.part.value.key].map((key) => localStorage.read(`${key}-800.webp`)));
-    return await createProductBanner(draftId, photos.filter((p): p is Buffer => p !== null));
-  } catch (error) {
-    console.error(`[IA] Brouillon ${draftId} : bannière non créée :`, error);
-    return null;
-  }
+  return { ok: true, draftId, original, studio: studioResult, extras, text: textResult };
 }
 
 type ImageOutput = DraftImage & { role: "studio" | "extra"; slot?: ExtraSlot };
@@ -393,7 +377,7 @@ export async function discardDraft(draftId: string): Promise<void> {
   const generations = await prisma.aiGeneration.findMany({ where: { draftId, status: "PENDING", type: { not: "TEXT" } } });
   await Promise.all([
     deleteImageFiles(draft.originalKey, "product"),
-    removeProductBanners([draft.originalKey]),
+    removeProductBanners([draft.originalKey]), // anciennes bannières « photo IA » éventuelles
     ...generations.map((g) => deleteImageFiles((g.output as unknown as ImageOutput).key, "product")),
   ]);
   await prisma.aiGeneration.updateMany({ where: { draftId, status: "PENDING" }, data: { status: "REJECTED", decidedAt: new Date() } });

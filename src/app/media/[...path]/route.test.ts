@@ -47,14 +47,15 @@ describe("/media : favicon", () => {
 });
 
 describe("/media : bannière animée d'un produit", () => {
-  it("banner.gif / banner.webp du dossier d'un produit : servis (type exact, cache d'un jour) ; autre nom refusé", async () => {
+  it("photos-banner.gif / .webp du dossier d'un produit : servis (type exact, cache d'un jour) ; ancienne bannière IA et autre nom refusés", async () => {
     const dir = "products/01a26000-0000-7000-8000-000000000001";
-    put(`${dir}/banner.gif`);
-    put(`${dir}/banner.webp`);
-    const gif = await get(`${dir}/banner.gif`);
+    put(`${dir}/photos-banner.gif`);
+    put(`${dir}/photos-banner.webp`);
+    put(`${dir}/banner.gif`); // ancienne bannière « photo IA » : plus servie
+    const gif = await get(`${dir}/photos-banner.gif`);
     expect([gif.status, gif.headers.get("content-type"), gif.headers.get("cache-control")]).toEqual([200, "image/gif", "public, max-age=86400"]);
-    expect((await get(`${dir}/banner.webp`)).headers.get("content-type")).toBe("image/webp");
-    for (const bad of [`${dir}/banner.png`, `${dir}/autre.gif`, `products/x/banner.gif`, `settings/logo/banner.gif`]) expect((await get(bad)).status).toBe(404);
+    expect((await get(`${dir}/photos-banner.webp`)).headers.get("content-type")).toBe("image/webp");
+    for (const bad of [`${dir}/banner.gif`, `${dir}/photos-banner.png`, `${dir}/autre.gif`, `products/x/photos-banner.gif`, `settings/logo/photos-banner.gif`]) expect((await get(bad)).status).toBe(404);
   });
 });
 

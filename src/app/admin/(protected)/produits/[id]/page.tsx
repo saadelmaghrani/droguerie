@@ -22,7 +22,7 @@ async function EditProductContent({ params }: { params: Promise<{ id: string }> 
   if (!UUID.test(id)) notFound();
   const [product, categories] = await Promise.all([getProduct(id), listCategoryOptions()]);
   if (!product) notFound();
-  // Bannière animée créée avec l'IA (rangée avec les photos du brouillon) : affichée dans la section Photos.
+  // Bannière animée SANS IA (photos réelles, créée depuis la section Photos), rangée avec les photos du produit.
   const banner = await findProductBanner(product.images.map((image) => image.storageKey));
 
   return (

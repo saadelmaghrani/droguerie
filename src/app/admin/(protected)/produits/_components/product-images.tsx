@@ -7,7 +7,7 @@
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowLeft, ArrowRight, Download, Loader2, Maximize2, RefreshCw, RotateCcw, RotateCw, Sparkles, Star, Trash2, Undo2, Wand2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Download, Film, Loader2, Maximize2, RefreshCw, RotateCcw, RotateCw, Sparkles, Star, Trash2, Undo2, Wand2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import type { QuarterTurn } from "@/lib/image-rotation";
 import { mediaUrl, productImageFileName } from "@/lib/media";
 import {
+  createProductBannerAction,
   moveProductImage,
   removeProductImage,
   replaceProductImageFile,
@@ -68,14 +69,18 @@ export function ProductImages({
   onRotate: (storageKey: string, direction: "left" | "right") => void;
   /** Mode présentation client : aucune mention de l'IA (badges, « Revenir à la photo d'origine »). */
   demo?: boolean;
-  /** Bannière animée créée avec l'IA (dossier des photos), sinon null. */
+  /** Bannière animée (photos réelles, sans IA) déjà créée, sinon null. */
   banner?: { url: string; format: "gif" | "webp" } | null;
 }) {
   const [isPending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null); // "upload" ou id de la photo
   const [toDelete, setToDelete] = useState<ProductImage | null>(null);
   const [preview, setPreview] = useState<ProductImage | null>(null);
+  const [bannerNow, setBannerNow] = useState(banner);
   const byPosition = new Map(images.map((i) => [i.position, i]));
+  // Bannière SANS IA : photos réelles seulement (les mises en scène générées par l'IA sont exclues).
+  const realPhotos = images.filter((i) => i.source !== "AI_GENERATED").length;
+  const pendingRotation = images.some((i) => (rotations[i.storageKey] ?? 0) !== 0);
   const firstFree = SLOTS.find((p) => !byPosition.has(p));
 
   function run(tag: string, action: () => Promise<Result>, after?: () => void) {
@@ -186,7 +191,38 @@ export function ProductImages({
         Jusqu&apos;à 3 photos, enregistrées telles quelles ; la 1re est la principale. Rotations appliquées à
         l&apos;enregistrement. Métadonnées (dont GPS) retirées à l&apos;envoi.
       </p>
-      {banner && <ProductBannerPreview url={banner.url} format={banner.format} fileName={productSlug} />}
+      <div className="grid gap-2 rounded-lg border p-3" data-banner-panel>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-1.5 text-sm font-medium">
+            <Film className="size-4 text-muted-foreground" aria-hidden />
+            Bannière animée
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isPending || busy !== null || realPhotos < 2 || pendingRotation}
+            onClick={() =>
+              run("banner", async () => {
+                const result = await createProductBannerAction(productId);
+                if (result.ok) setBannerNow(result.banner);
+                return result;
+              })
+            }
+          >
+            {busy === "banner" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Film className="size-4" aria-hidden />}
+            {bannerNow ? "Recréer la bannière" : "Créer la bannière animée"}
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {realPhotos < 2
+            ? "Ajoutez au moins 2 photos réelles du produit pour créer une bannière (960 × 480, fondu entre vos photos)."
+            : pendingRotation
+              ? "Enregistrez d'abord les rotations en attente : la bannière utilise les photos enregistrées."
+              : "Fondu entre vos photos réelles enregistrées (3 au plus, dans l'ordre), sur fond blanc 960 × 480. Gratuit, sans IA."}
+        </p>
+        {bannerNow && <ProductBannerPreview url={bannerNow.url} format={bannerNow.format} fileName={productSlug} />}
+      </div>
 
 
       {/* Photo à jour (mêmes id, contenu éventuellement déplacé / remplacé) avec sa rotation en attente. */}

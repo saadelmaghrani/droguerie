@@ -9,8 +9,9 @@ import { localStorage } from "@/server/media/storage";
 
 // Seuls les noms produits par le serveur sont acceptés : aucun « .. », aucune autre extension.
 const ALLOWED = /^(products\/[0-9a-f-]{36}|settings\/(logo|hero)|categories)\/[0-9a-f]{32}-(\d{3,4}|orig)\.webp$/;
-// Bannière animée d'un produit créé avec l'IA (product-banner.ts) : GIF, ou WebP fixe en repli.
-const BANNER = /^products\/[0-9a-f-]{36}\/banner\.(gif|webp)$/;
+// Bannière animée d'un produit, SANS IA (product-banner.ts : photos réelles) : GIF, ou WebP fixe en repli.
+// Les anciennes bannières « photo IA » (banner.gif) ne sont plus servies.
+const BANNER = /^products\/[0-9a-f-]{36}\/photos-banner\.(gif|webp)$/;
 const FAVICON = /^settings\/favicon\/[0-9a-f]{32}-(32|180|512)\.png$/;
 const ICON = /^icons\/[0-9a-f]{32}\.svg$/;
 

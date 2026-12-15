@@ -1,12 +1,16 @@
-// Bannière ANIMÉE (GIF) d'un produit créé avec l'IA : en boucle, la photo fond blanc (ou d'origine) puis la photo IA,
-// enchaînées par un FONDU AU BLANC (jamais deux cadrages superposés), centrées sur un bandeau blanc 2:1.
+// Bannière ANIMÉE (GIF) d'un produit, SANS IA : en boucle, les PHOTOS RÉELLES du produit (2 ou 3, dans l'ordre de la
+// fiche ; jamais une mise en scène générée par l'IA), enchaînées par un FONDU AU BLANC (jamais deux cadrages
+// superposés), centrées sur un bandeau blanc 2:1. Créée À LA DEMANDE (bouton de la section Photos), aucun appel IA.
 // Légère : peu d'images, palette réduite, pas de tramage, compression entre images ; sans texte.
-//   - rangée dans le dossier des photos du brouillon : products/<dossier>/banner.gif — retrouvée depuis les photos du
-//     produit, aucune colonne en base ;
-//   - encodage GIF impossible (bibliothèque, mémoire…) → repli propre : bannière FIXE en WebP (banner.webp, 1re vue) ;
-//   - supprimée avec le brouillon abandonné ou le produit (removeProductBanners).
+//   - rangée dans le dossier des photos du produit : products/<dossier>/photos-banner.gif — retrouvée depuis les photos
+//     du produit, aucune colonne en base ;
+//   - encodage GIF impossible (bibliothèque, mémoire…) → repli propre : bannière FIXE en WebP (1re vue) ;
+//   - supprimée avec le produit (removeProductBanners), remplacée à chaque nouvelle création.
+//   - Anciennes bannières « photo IA » (banner.gif, créées par « Générer avec l'IA » jusqu'au 15/12/2026) : plus
+//     affichées ; fichiers laissés en place, supprimés avec le produit.
 import "server-only";
 
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import { localStorage } from "./storage";
 
@@ -23,7 +27,48 @@ export const BANNER_MAX_BYTES = 900 * 1024;
 
 export type ProductBanner = { key: string; url: string; format: "gif" | "webp"; bytes: number; width: number; height: number };
 
-const fileOf = (folder: string, format: "gif" | "webp") => `products/${folder}/banner.${format}`;
+const fileOf = (folder: string, format: "gif" | "webp") => `products/${folder}/photos-banner.${format}`;
+/** Ancienne bannière « photo fond blanc + photo IA » : jamais affichée, seulement supprimée avec le produit. */
+const legacyFileOf = (folder: string, format: "gif" | "webp") => `products/${folder}/banner.${format}`;
+
+/** Photo du produit telle que la bannière la voit. */
+export type BannerPhoto = { storageKey: string; position: number; source: "ORIGINAL" | "ENHANCED" | "AI_STUDIO" | "AI_GENERATED" };
+
+/**
+ * Photos RÉELLES utilisables (ordre de la fiche, 3 au plus) : toutes sauf les mises en scène générées par l'IA
+ * (AI_GENERATED). Le fond blanc (détourage local, pixels d'origine) et les montages restent des photos réelles.
+ */
+export function bannerPhotoKeys(images: readonly BannerPhoto[]): string[] {
+  return [...images]
+    .sort((a, b) => a.position - b.position)
+    .filter((image) => image.source !== "AI_GENERATED")
+    .slice(0, 3)
+    .map((image) => image.storageKey);
+}
+
+export type BannerBuildResult = { ok: true; banner: ProductBanner } | { ok: false; message: string };
+
+/**
+ * (Re)crée la bannière d'un produit à partir de ses photos réelles : remplace l'éventuelle bannière précédente.
+ * Refus clair s'il y a moins de 2 photos réelles. `encode` : injectable pour les tests.
+ */
+export async function rebuildProductBanner(
+  images: readonly BannerPhoto[],
+  encode?: (views: readonly Buffer[], colours?: number) => Promise<Buffer>,
+): Promise<BannerBuildResult> {
+  const keys = bannerPhotoKeys(images);
+  if (keys.length < 2) {
+    return { ok: false, message: "Il faut au moins 2 photos réelles du produit (les photos générées par l'IA ne sont pas utilisées)." };
+  }
+  const folder = foldersOf(keys)[0];
+  if (!folder) return { ok: false, message: "Photos du produit introuvables." };
+  const photos = (await Promise.all(keys.map((key) => localStorage.read(`${key}-800.webp`)))).filter((p): p is Buffer => p !== null);
+  if (photos.length < 2) return { ok: false, message: "Photos du produit illisibles : bannière non créée." };
+  // Une seule bannière par produit : les précédentes (tous dossiers de ses photos) sont remplacées.
+  await removeCurrentBanners(images.map((image) => image.storageKey));
+  const banner = await createProductBanner(folder, photos, encode);
+  return banner ? { ok: true, banner } : { ok: false, message: "Bannière non créée." };
+}
 
 /** Une vue du bandeau : photo contenue dans un carré centré, sur fond blanc pur (RVB brut). */
 async function bannerView(photo: Buffer): Promise<Buffer> {
@@ -102,14 +147,25 @@ export async function createProductBanner(
 export async function findProductBanner(imageKeys: readonly string[]): Promise<{ url: string; format: "gif" | "webp" } | null> {
   for (const folder of foldersOf(imageKeys)) {
     for (const format of ["gif", "webp"] as const) {
-      if (await localStorage.read(fileOf(folder, format))) return { url: `/media/${fileOf(folder, format)}`, format };
+      const file = await localStorage.read(fileOf(folder, format));
+      // ?v= : empreinte du contenu — une bannière recréée n'est jamais servie depuis le cache (1 jour) du navigateur.
+      if (file) return { url: `/media/${fileOf(folder, format)}?v=${createHash("sha256").update(file).digest("hex").slice(0, 10)}`, format };
     }
   }
   return null;
 }
 
-/** Supprime les bannières des dossiers de ces photos (produit supprimé, brouillon abandonné). Au mieux. */
+/** Supprime les bannières (actuelles ET anciennes « photo IA ») des dossiers de ces photos (produit supprimé…). Au mieux. */
 export async function removeProductBanners(imageKeys: readonly string[]): Promise<void> {
+  await Promise.all(
+    foldersOf(imageKeys).flatMap((folder) =>
+      (["gif", "webp"] as const).flatMap((format) => [fileOf(folder, format), legacyFileOf(folder, format)].map((key) => localStorage.remove(key).catch(() => {}))),
+    ),
+  );
+}
+
+/** Supprime seulement les bannières ACTUELLES (avant d'en créer une nouvelle). */
+async function removeCurrentBanners(imageKeys: readonly string[]): Promise<void> {
   await Promise.all(
     foldersOf(imageKeys).flatMap((folder) => (["gif", "webp"] as const).map((format) => localStorage.remove(fileOf(folder, format)).catch(() => {}))),
   );

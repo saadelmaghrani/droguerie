@@ -11,6 +11,7 @@ import { processImage, readUploadedFile } from "@/server/media/images";
 import { parseRotation } from "@/lib/image-rotation";
 import { parseMontageStyles, type MontageStyle } from "@/lib/montages";
 import { createMontages } from "./montage";
+import { findProductBanner, rebuildProductBanner } from "@/server/media/product-banner";
 import {
   addProductImage,
   compactImagePositions,
@@ -139,4 +140,32 @@ export async function createProductMontages(formData: FormData): Promise<Montage
   const result = await createMontages(Buffer.from(await upload.file.arrayBuffer()), styles, parseRotation(formData.get("rotation")) ?? 0, name);
   if (!result.ok) return result;
   return { ok: true, montages: result.montages.map((m) => ({ style: m.style, label: m.label, base64: m.webp.toString("base64") })) };
+}
+
+export type ProductBannerActionResult =
+  | { ok: true; message: string; banner: { url: string; format: "gif" | "webp" } }
+  | { ok: false; message: string };
+
+/**
+ * Bannière animée (GIF 960 × 480) du produit, SANS IA : fondu entre ses photos RÉELLES enregistrées (2 ou 3, ordre de
+ * la fiche ; les mises en scène générées par l'IA sont exclues). Aucun appel IA, aucun coût. Remplace la précédente.
+ */
+export async function createProductBannerAction(productId: string): Promise<ProductBannerActionResult> {
+  await requireAdmin();
+  if (!uuid.safeParse(productId).success) return { ok: false, message: "Requête invalide." };
+  const images = await prisma.productImage.findMany({
+    where: { productId },
+    select: { storageKey: true, position: true, source: true },
+    orderBy: { position: "asc" },
+  });
+  if (images.length === 0) return { ok: false, message: "Ce produit n'a pas encore de photo enregistrée." };
+  const result = await rebuildProductBanner(images);
+  if (!result.ok) return result;
+  refresh();
+  const found = await findProductBanner(images.map((image) => image.storageKey)); // adresse versionnée (?v=)
+  return {
+    ok: true,
+    message: result.banner.format === "gif" ? "Bannière animée créée à partir de vos photos." : "Bannière fixe créée (l'animation n'a pas pu être encodée).",
+    banner: found ?? { url: result.banner.url, format: result.banner.format },
+  };
 }

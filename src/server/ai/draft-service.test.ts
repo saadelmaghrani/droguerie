@@ -172,22 +172,14 @@ describe("photo hybride emballage + contenu (détectée par l'IA texte)", () => 
   });
 });
 
-describe("bannière animée (GIF) des produits créés avec l'IA", () => {
-  it("photo IA réussie : bannière créée à partir de la photo fond blanc et de la photo IA, dans le dossier du brouillon", async () => {
-    const result = await create(1);
-    expect(result).toMatchObject({ ok: true, banner: { format: "gif", url: expect.stringMatching(/^\/media\/products\/.+\/banner\.gif$/) } });
-    expect(s.banners).toHaveLength(1);
-    expect(s.banners[0]![1]).toEqual(["products/d/studio.png-800.webp", "products/d/ai-0.png-800.webp"]);
-  });
-  it("« Aucune » photo IA : pas de bannière", async () => {
-    expect(await create(0)).toMatchObject({ ok: true, banner: null });
+describe("bannière animée : plus jamais créée par « Générer avec l'IA » (elle se fait sans IA, depuis la fiche)", () => {
+  it("avec ou sans photo IA : aucune bannière, aucune photo IA envoyée au GIF", async () => {
+    for (const count of [0, 1] as const) {
+      const result = await create(count);
+      expect(result).toMatchObject({ ok: true });
+      expect(result).not.toHaveProperty("banner");
+    }
     expect(s.banners).toEqual([]);
-  });
-  it("échec de la bannière : proposition intacte (bannière absente, erreur journalisée)", async () => {
-    const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    s.bannerFails = true;
-    expect(await create(1)).toMatchObject({ ok: true, studio: { ok: true }, extras: [{ part: { ok: true } }], banner: null });
-    expect(error).toHaveBeenCalledWith(expect.stringMatching(/bannière non créée/), expect.anything());
   });
 });
 

@@ -1,4 +1,4 @@
-// Aperçu de la bannière animée d'un produit créé avec l'IA (src/server/media/product-banner.ts) : GIF en boucle,
+// Aperçu de la bannière animée d'un produit, SANS IA (src/server/media/product-banner.ts : photos réelles) : GIF en boucle,
 // ou bannière fixe (WebP) si l'encodage GIF a échoué ; lien de téléchargement (réseaux sociaux, vitrine, WhatsApp).
 import { Download, Film } from "lucide-react";
 
@@ -34,7 +34,7 @@ export function ProductBannerPreview({
       <img src={url} alt="Bannière du produit" width={960} height={480} loading="lazy" className="aspect-[2/1] w-full max-w-md rounded-lg border bg-white object-contain" />
       <p className="text-xs text-muted-foreground">
         {format === "gif"
-          ? "Photo fond blanc puis photo IA, en fondu. À utiliser sur les réseaux sociaux, WhatsApp ou en vitrine."
+          ? "Vos photos du produit, en fondu. À utiliser sur les réseaux sociaux, WhatsApp ou en vitrine."
           : "L'animation n'a pas pu être créée : bannière fixe à la place."}
       </p>
     </div>

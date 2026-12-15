@@ -212,20 +212,24 @@ forme éparse) : refus, avec le message « Détourage automatique impossible sur
 reste disponible ». Mesuré sur les photos du magasin : la boîte « Blender Jar » (55 % d'incertitude, silhouette remplie
 à 89 %) est désormais détourée ; les 22 autres photos, inchangées.
 
-## Bannière animée (GIF) des produits créés avec l'IA (12/12/2026)
+## Bannière animée (GIF) d'un produit — SANS IA (15/12/2026)
 
-En plus des photos, « Générer avec l'IA » crée une **bannière animée** dès qu'au moins une photo IA réussit
-(`src/server/media/product-banner.ts`, testé) — rien avec « Aucune ».
-- **Contenu** : la photo fond blanc (sinon la photo d'origine) puis la 1re photo IA, centrées (440 px) sur un bandeau
-  blanc **960 × 480**, en boucle : vue tenue 1,8 s, **fondu au blanc** (jamais deux cadrages superposés), vue suivante.
-  Sans texte.
-- **Légère** : 14 images, palette réduite, sans tramage, compression entre images (`interFrameMaxError`) ; mesuré
-  ≈ 510 Ko avec fond blanc, ≈ 830 Ko avec une photo d'origine chargée ; au-delà de 900 Ko, nouvel essai à 64 couleurs.
-- **Repli** : encodage GIF impossible → **bannière fixe en WebP** (1re vue). Un échec de bannière ne fait jamais échouer
-  la proposition (journalisé).
-- **Stockage sans base** : `products/<dossier du brouillon>/banner.gif` (ou `.webp`), à côté des photos du produit ;
-  retrouvée depuis les clés des photos (`findProductBanner`), servie par `/media` (type exact, cache d'un jour),
-  supprimée avec le brouillon abandonné ou le produit (`removeProductBanners`).
-- **Affichage** : aperçu + « Télécharger » (`<slug>.gif`) dans la carte « Générer avec l'IA » et dans la section
-  Photos de la fiche du produit (`product-banner-preview.tsx`). Pas encore affichée sur le site public.
+Créée **à la demande**, bouton « Créer la bannière animée » de la section **Photos** de la fiche du produit
+(`createProductBannerAction` → `rebuildProductBanner`, `src/server/media/product-banner.ts`, testé). **Aucun appel IA,
+aucun coût.** « Générer avec l'IA » n'en crée plus (jusqu'au 15/12/2026, elle mélangeait la photo fond blanc et une photo
+générée par l'IA).
+- **Photos utilisées** : les photos **réelles** enregistrées du produit, 2 ou 3, dans l'ordre de la fiche ; les mises en
+  scène générées par l'IA (`AI_GENERATED`) sont **exclues**. Le fond blanc (détourage local, pixels d'origine) et les
+  montages comptent comme photos réelles. Moins de 2 photos réelles → bouton désactivé (message). Rotations en attente →
+  enregistrer d'abord.
+- **Contenu** : photos centrées (440 px) sur un bandeau blanc **960 × 480**, en boucle : vue tenue 1,8 s, **fondu au
+  blanc** (jamais deux cadrages superposés), vue suivante. Sans texte.
+- **Légère** : palette réduite, sans tramage, compression entre images ; au-delà de 900 Ko, nouvel essai à 64 couleurs.
+- **Repli** : encodage GIF impossible → **bannière fixe en WebP** (1re vue).
+- **Stockage sans base** : `products/<dossier des photos>/photos-banner.gif` (ou `.webp`), une seule par produit
+  (recréer = remplacer) ; retrouvée depuis les clés des photos (`findProductBanner`, adresse `?v=<empreinte>` pour ne
+  jamais servir l'ancienne depuis le cache), servie par `/media` (type exact, cache d'un jour), supprimée avec le produit.
+- **Anciennes bannières « photo IA »** (`banner.gif`) : plus affichées ni servies par `/media` ; fichiers laissés en place
+  (aucune donnée supprimée), effacés avec le produit (`removeProductBanners`).
+- **Affichage** : aperçu + « Télécharger » (`<slug>.gif`) dans la section Photos. Pas affichée sur le site public.
 

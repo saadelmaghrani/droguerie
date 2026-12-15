@@ -74,7 +74,7 @@ export function ProductForm({
   demo?: boolean;
   /** Création terminée (photos envoyées), juste avant d'ouvrir la fiche : voir new-product-form.tsx. */
   onCreated?: () => void;
-  /** Bannière animée du produit (créée avec l'IA), affichée dans la section Photos. */
+  /** Bannière animée du produit (photos réelles, sans IA), affichée dans la section Photos. */
   banner?: { url: string; format: "gif" | "webp" } | null;
 }) {
   const router = useRouter();
