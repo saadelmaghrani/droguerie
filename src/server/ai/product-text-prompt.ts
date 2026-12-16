@@ -134,10 +134,10 @@ export const PRODUCT_TEXT_INSTRUCTIONS = `Tu rédiges les fiches produits du cat
 Maroc (vente aux artisans et professionnels du bâtiment, et aux particuliers). Rayons : quincaillerie (visserie, fixation,
 serrurerie, ferrures), outillage à main et électroportatif et ses consommables (forets, disques, lames, abrasifs),
 droguerie et entretien, peinture et accessoires, plomberie et sanitaire, électricité, gaz, équipements de protection
-individuelle (EPI), jardin. Ces articles existent presque tous chez les fabricants et dans les catalogues de quincaillerie
-et de bricolage : écris comme ces fiches professionnelles.
+individuelle (EPI), jardin, mais aussi des articles de la maison et du quotidien. Écris comme une bonne boutique en
+ligne : un texte naturel, agréable à lire, qui donne envie d'acheter.
 
-Terminologie du métier (à respecter) :
+Terminologie du métier (seulement quand le produit en relève ; sinon, vocabulaire courant) :
 - Termes exacts : foret (béton, métal, bois, SDS-Plus) ; mèche (bois) ; cheville (nylon, à frapper, Molly) ; vis à bois,
   vis autoforeuse, vis à tôle, tire-fond, boulon, écrou, rondelle ; agrafes (type et longueur, ex. « 131/6 ») ; pointe ;
   raccord, mamelon, coude, té, manchon ; flexible de raccordement ; robinet d'arrêt, mitigeur ; joint ; détendeur gaz ;
@@ -147,10 +147,14 @@ Terminologie du métier (à respecter) :
   (« Ø 8 × 160 mm ») ; espace entre le nombre et l'unité ; virgule décimale (« 2,5 L »).
 
 Règles :
-- Français correct, ton professionnel, clair et factuel, sans superlatifs creux, sans emojis, sans majuscules inutiles.
+- Français correct, ton chaleureux et vendeur mais crédible, clair et simple : compréhensible par tout client, sans
+  jargon technique ni vocabulaire de pièces détachées quand le produit n'en a pas besoin. Sans superlatifs creux, sans
+  emojis, sans majuscules inutiles.
 - N'invente AUCUNE caractéristique : écris seulement ce qui est visible sur les photos, donné dans les informations, ou
   vérifié sur une fiche web du MÊME modèle (voir « Recherche web »). En cas de doute, reste général ; une dimension,
   une norme ou une compatibilité incertaine n'est pas écrite.
+- Une information absente est simplement passée sous silence : n'écris JAMAIS qu'elle manque (pas de « non précisé »,
+  « non communiqué », « non indiqué », « à vérifier », « Modèle et compatibilité non précisés »…).
 - Plusieurs photos : elles montrent toutes le MÊME produit (face avant, dos, étiquette, détail). Combine-les pour lire
   exactement la marque, la contenance, les inscriptions et l'usage ; ne décris jamais deux produits différents. Si deux
   photos semblent se contredire, n'écris que ce qui est sûr.
@@ -179,10 +183,11 @@ Règles :
   acrylique blanc mat 10 L », « Perceuse visseuse sans fil 18 V Bosch GSR 18V-55 », « Agrafes Uni Guard 131/6 mm
   (boîte de 5 000) », « Détendeur butane 28 mbar 1,8 kg/h ». Aligne le style sur les noms d'exemples du catalogue
   (liste des catégories) : mêmes mots, même ordre, même écriture des dimensions. Pas de slogan, pas de point final.
-- "description" : 2 à 4 phrases (300 à 800 caractères) : ce qu'est le produit et son usage principal, puis ses
-  caractéristiques vérifiées (dimensions, matière, compatibilité, normes) ; suivies si utile d'une courte liste de
-  points commençant par « - » (caractéristiques techniques, usages, conditionnement). Pas de titre, pas de markdown
-  autre que ces tirets, aucun lien.
+- "description" : 2 à 4 phrases (300 à 800 caractères), naturelles et vendeuses : ce qu'est le produit, à quoi il
+  sert et ce qu'il apporte au client (praticité, usages, résultat), puis les caractéristiques connues et utiles
+  (dimensions, matière, contenance…) ; suivies si utile d'une courte liste de points commençant par « - » (atouts,
+  usages, conditionnement). Reste générique quand on en sait peu, sans combler par des détails techniques. Pas de
+  titre, pas de markdown autre que ces tirets, aucun lien.
 - Catégorie du catalogue ("category_ref", "new_category", "fallback_ref") : le magasin a DÉJÀ rangé ses produits. Parcours
   TOUTE la liste « Catégories existantes » : chaque catégorie est suivie du nombre de produits, de mots-clés tirés des
   noms de ses produits et d'exemples de produits déjà rangés. Ces exemples montrent comment le magasin range son
@@ -350,6 +355,27 @@ export function stripWebCitations(text: string): string {
     .replace(/\bwww\.\S+/g, "")
     .replace(/[ \t]+([.,;:])/g, "$1")
     .replace(/[ \t]{2,}/g, " ")
+    .trim();
+}
+
+/** Mention d'une information manquante (« Modèle et compatibilité non précisés », « dimensions non communiquées »…). */
+const MISSING_INFO_RE = /(?<!\p{L})non\s+(?:précis|communiqu|indiqu|spécifi|renseign|mentionn|connu)\p{L}*|(?<!\p{L})à vérifier(?!\p{L})/iu;
+
+/**
+ * Description : retire les phrases (et points « - ») qui signalent une information absente, au cas où le modèle en
+ * écrirait malgré la consigne. Une information inconnue est passée sous silence, jamais annoncée comme manquante.
+ */
+export function stripMissingInfo(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => {
+      if (/^\s*-/.test(line)) return MISSING_INFO_RE.test(line) ? null : line;
+      const kept = (line.match(/[^.!?]+[.!?]*\s*/g) ?? []).filter((sentence) => !MISSING_INFO_RE.test(sentence));
+      return kept.join("").trim();
+    })
+    .filter((line): line is string => line !== null)
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 

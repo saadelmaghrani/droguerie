@@ -12,6 +12,7 @@ import {
   buildProductTextPrompt,
   contentsSampleOf,
   shouldForceWebSearch,
+  stripMissingInfo,
   stripWebCitations,
   type WebSource,
   PRODUCT_TEXT_INSTRUCTIONS,
@@ -92,8 +93,8 @@ export async function generateProductText(
   }
   const { sources, searches } = webSearchInfo(response.output as unknown as readonly OutputItem[]);
   const parsed = response.status === "completed" ? parseProductTextOutput(response.output_text) : null;
-  // Aucune trace de source web dans la fiche (liens, adresses, « (source : …) »), même si le modèle en écrit.
-  const output = parsed ? { ...parsed, name: stripWebCitations(parsed.name), description: stripWebCitations(parsed.description) } : null;
+  // Aucune trace de source web dans la fiche (liens, adresses, « (source : …) »), ni de mention « non précisé », même si le modèle en écrit.
+  const output = parsed ? { ...parsed, name: stripWebCitations(parsed.name), description: stripMissingInfo(stripWebCitations(parsed.description)) } : null;
   const suggestion: ProductTextSuggestion | null = output
     ? { name: output.name, description: output.description, category: learnedCategory(output.name, hints.name, corrections, categories) ?? resolveCategory(output, categories, output.name), contents: contentsSampleOf(output), ...(sources.length ? { sources } : {}) }
     : null;

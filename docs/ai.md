@@ -404,8 +404,10 @@ EPI, jardin) ; **terminologie exacte** (foret / mèche, cheville, vis autoforeus
 unités normalisées (« Ø 8 × 160 mm », « 2,5 L ») ; style aligné sur les noms d'exemples du catalogue.
 - **Nom** : TYPE précis + caractéristique principale + MARQUE + RÉFÉRENCE / modèle + dimensions, contenance ou quantité
   (« Foret béton SDS-Plus Bosch Ø 8 × 160 mm », « Agrafes Uni Guard 131/6 mm (boîte de 5 000) »).
-- **Description** : 2 à 4 phrases factuelles (produit, usage, caractéristiques vérifiées) + points « - » si utile ;
-  rien d'incertain (dimension, norme, compatibilité) ; jamais de lien.
+- **Description** : 2 à 4 phrases naturelles et vendeuses (produit, usage, ce qu'il apporte, caractéristiques connues)
+  + points « - » si utile ; ton simple, sans jargon technique quand le produit n'en a pas besoin ; rien d'incertain
+  (dimension, norme, compatibilité) ; jamais de lien. Une information absente n'est jamais annoncée (« non précisé »,
+  « Modèle et compatibilité non précisés »…) : consigne + filet `stripMissingInfo` qui retire ces phrases.
 
 **Recherche web** (outil OpenAI `web_search`, `OPENAI_WEB_SEARCH=auto`) :
 - **permise** à chaque génération : le modèle cherche **seulement si une marque, une référence ou un modèle est

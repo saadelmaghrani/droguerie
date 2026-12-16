@@ -1,7 +1,7 @@
 import { APIConnectionError, APIError } from "openai";
 import { describe, expect, it } from "vitest";
 import { AI_MESSAGES, AiError, classifyOpenAiError, KEY_ERROR_KINDS, kindFromErrorFields, TECH_HINTS, type AiErrorKind } from "./errors";
-import { buildProductTextPrompt, CATEGORY_EXAMPLES_MAX, CATEGORY_KEYWORDS_MAX, categoryFromSimilarProducts, cleanNotes, contentsSampleOf, withCategoryExamples, estimateCostUsd, NOTES_MAX_LENGTH, parseProductTextOutput, PRODUCT_TEXT_INSTRUCTIONS, PRODUCT_TEXT_SCHEMA, productNameTokens, resolveCategory } from "./product-text-prompt";
+import { buildProductTextPrompt, CATEGORY_EXAMPLES_MAX, CATEGORY_KEYWORDS_MAX, categoryFromSimilarProducts, cleanNotes, contentsSampleOf, withCategoryExamples, estimateCostUsd, NOTES_MAX_LENGTH, parseProductTextOutput, PRODUCT_TEXT_INSTRUCTIONS, PRODUCT_TEXT_SCHEMA, productNameTokens, resolveCategory, stripMissingInfo } from "./product-text-prompt";
 
 const apiError = (status: number, code?: string, type?: string) =>
   APIError.generate(status, { error: { code, type, message: "détail" } }, "détail", new Headers());
@@ -362,3 +362,21 @@ describe("corrections du magasin dans la consigne (apprentissage)", () => {
   });
 });
 
+describe("description : naturelle, sans mention d'information manquante", () => {
+  it("la consigne interdit « non précisé » et demande un ton vendeur sans jargon inutile", () => {
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/n'écris JAMAIS qu'elle manque/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/naturelles et vendeuses/);
+    expect(PRODUCT_TEXT_INSTRUCTIONS).toMatch(/sans\s+jargon technique/);
+    // Plus de compatibilité exigée dans la description.
+    expect(PRODUCT_TEXT_INSTRUCTIONS).not.toMatch(/caractéristiques vérifiées \(dimensions, matière, compatibilité, normes\)/);
+  });
+  it("retire les phrases et points qui annoncent une information absente, garde le reste", () => {
+    const text = "Pratique et robuste, ce panier facilite le rangement. Modèle et compatibilité non précisés. Idéal pour la cuisine.\n- Plastique résistant\n- Dimensions non communiquées\n- Lavable à l'eau";
+    expect(stripMissingInfo(text)).toBe("Pratique et robuste, ce panier facilite le rangement. Idéal pour la cuisine.\n- Plastique résistant\n- Lavable à l'eau");
+    expect(stripMissingInfo("Référence à vérifier auprès du magasin. Un bel objet.")).toBe("Un bel objet.");
+  });
+  it("ne touche pas un texte normal (« non » dans un autre sens)", () => {
+    const text = "Peinture non toxique, sans odeur. Finition mate.\n- Pot de 2,5 L";
+    expect(stripMissingInfo(text)).toBe(text);
+  });
+});
