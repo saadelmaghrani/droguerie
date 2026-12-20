@@ -10,17 +10,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Camera, Loader2 } from "lucide-react";
-import { ProductGrid } from "@/components/site/product-card";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Camera, Loader2, X } from "lucide-react";
+import { ProductPlaceholder } from "@/components/catalogue/product-placeholder";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { IMAGE_SEARCH_MAX_BYTES } from "@/lib/image-search";
+import { mediaUrl } from "@/lib/media";
+import { formatPrice } from "@/lib/price";
 import type { ProductCardData } from "@/server/catalogue/queries";
 
 type State =
   | { step: "idle" }
-  | { step: "analyzing"; preview: string }
-  | { step: "done"; preview: string; keywords: string[]; products: ProductCardData[] }
-  | { step: "error"; preview: string | null; message: string };
+  | { step: "analyzing" }
+  | { step: "done"; keywords: string[]; products: ProductCardData[] }
+  | { step: "error"; message: string };
 
 const Ctx = createContext<{ enabled: boolean; pick: () => void }>({ enabled: false, pick: () => {} });
 
@@ -45,20 +47,13 @@ async function shrink(file: File): Promise<Blob> {
 export function ImageSearchProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ step: "idle" });
-  const previewRef = useRef<string | null>(null);
   const runRef = useRef(0); // une seule analyse « vivante » : une fenêtre fermée ignore sa réponse
   const pathname = usePathname();
 
-  const releasePreview = useCallback(() => {
-    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
-    previewRef.current = null;
-  }, []);
   const close = useCallback(() => {
     runRef.current++;
-    releasePreview();
     setState({ step: "idle" });
-  }, [releasePreview]);
-  useEffect(() => () => releasePreview(), [releasePreview]);
+  }, []);
   // Nouvelle page (clic sur un produit…) : la fenêtre se ferme.
   const lastPath = useRef(pathname);
   useEffect(() => {
@@ -71,14 +66,11 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
 
   async function onFile(file: File) {
     const run = ++runRef.current;
-    releasePreview();
-    const preview = URL.createObjectURL(file);
-    previewRef.current = preview;
-    if (!file.type.startsWith("image/")) return setState({ step: "error", preview: null, message: "Ce fichier n'est pas une image." });
-    setState({ step: "analyzing", preview });
+    if (!file.type.startsWith("image/")) return setState({ step: "error", message: "Ce fichier n'est pas une image." });
+    setState({ step: "analyzing" });
     try {
       const blob = await shrink(file);
-      if (blob.size > IMAGE_SEARCH_MAX_BYTES) return setState({ step: "error", preview, message: "Image trop lourde (5 Mo maximum)." });
+      if (blob.size > IMAGE_SEARCH_MAX_BYTES) return setState({ step: "error", message: "Image trop lourde (5 Mo maximum)." });
       const body = new FormData();
       body.set("image", blob, "photo.jpg");
       const response = await fetch("/api/search/image", { method: "POST", body });
@@ -87,15 +79,14 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
         | { ok: false; message?: string }
         | null;
       if (run !== runRef.current) return;
-      if (data?.ok) setState({ step: "done", preview, keywords: data.keywords, products: data.products });
-      else setState({ step: "error", preview, message: data?.message ?? "La recherche par image a échoué. Réessayez." });
+      if (data?.ok) setState({ step: "done", keywords: data.keywords, products: data.products });
+      else setState({ step: "error", message: data?.message ?? "La recherche par image a échoué. Réessayez." });
     } catch {
-      if (run === runRef.current) setState({ step: "error", preview, message: "Connexion impossible. Vérifiez votre réseau et réessayez." });
+      if (run === runRef.current) setState({ step: "error", message: "Connexion impossible. Vérifiez votre réseau et réessayez." });
     }
   }
 
   const value = useMemo(() => ({ enabled, pick }), [enabled, pick]);
-  const preview = state.step === "idle" ? null : state.preview;
   const searchUrl = state.step === "done" && state.keywords[0] ? `/produits?q=${encodeURIComponent(state.keywords[0])}` : null;
 
   return (
@@ -118,51 +109,90 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
             }}
           />
           <Dialog open={state.step !== "idle"} onOpenChange={(open) => !open && close()}>
-            <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" data-image-search-dialog>
-              <DialogHeader>
-                <DialogTitle>Recherche par image</DialogTitle>
+            {/* Popover sous la barre d'en-tête : pleine largeur sur mobile, collée à droite sur ordinateur. */}
+            <DialogContent
+              showCloseButton={false}
+              className="top-[4.5rem] max-h-[calc(100vh-6rem)] translate-y-0 gap-0 overflow-y-auto p-0 sm:right-4 sm:left-auto sm:w-[26rem] sm:max-w-none sm:translate-x-0"
+              data-image-search-dialog
+              onOpenAutoFocus={(event) => event.preventDefault()}
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+                <DialogTitle className="text-base font-bold text-slate-900">Produits trouvés</DialogTitle>
                 <DialogDescription className="sr-only">Produits du catalogue qui ressemblent à votre photo.</DialogDescription>
-              </DialogHeader>
-              <div className="flex items-center gap-3">
-                {preview && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={preview} alt="Votre photo" className="size-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-200" />
-                )}
-                <div className="min-w-0 text-sm" aria-live="polite">
-                  {state.step === "analyzing" && (
-                    <p className="flex items-center gap-2 text-slate-700" data-image-search-status="analyzing">
-                      <Loader2 className="size-4 animate-spin" aria-hidden /> Analyse de l&apos;image…
-                    </p>
-                  )}
-                  {state.step === "done" && (
-                    <div data-image-search-status="done">
-                      <p className="text-slate-700">{state.products.length ? "Produits correspondant à votre photo :" : "Aucun produit correspondant à cette photo."}</p>
-                      {state.keywords.length > 0 && (
-                        <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                          {state.keywords.map((keyword) => (
-                            <li key={keyword} className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs text-slate-700">{keyword}</li>
-                          ))}
-                        </ul>
-                      )}
-                    </div>
-                  )}
-                  {state.step === "error" && (
-                    <p className="text-red-700" role="alert" data-image-search-status="error">{state.message}</p>
-                  )}
-                </div>
-              </div>
-              {state.step === "done" && state.products.length > 0 && <ProductGrid products={state.products} />}
-              {state.step === "done" && state.products.length === 0 && (
-                <p className="text-sm text-slate-600">Essayez une autre photo (produit seul, bien éclairé) ou la recherche par mots.</p>
-              )}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button type="button" onClick={pick} className="inline-flex h-9 items-center gap-2 rounded-full border border-slate-300 px-4 text-sm text-slate-800 hover:bg-slate-50">
-                  <Camera className="size-4" aria-hidden /> Autre photo
+                <button
+                  type="button"
+                  aria-label="Fermer"
+                  onClick={close}
+                  className="inline-flex size-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
+                >
+                  <X className="size-4" aria-hidden />
                 </button>
-                {searchUrl && (
-                  <Link href={searchUrl} className="text-sm font-medium text-[var(--brand)] underline-offset-2 hover:underline">
-                    Voir tout dans le catalogue
-                  </Link>
+              </div>
+              <div aria-live="polite">
+                {state.step === "analyzing" && (
+                  <div data-image-search-status="analyzing">
+                    <p className="flex items-center gap-2.5 px-4 py-3 text-sm text-slate-700">
+                      <Loader2 className="size-4 animate-spin text-[var(--brand)]" aria-hidden /> Recherche en cours...
+                    </p>
+                    <ul aria-hidden>
+                      {[0, 1, 2].map((row) => (
+                        <li key={row} className="flex items-center gap-3 border-t border-slate-200 px-4 py-3">
+                          <div className="size-14 shrink-0 animate-pulse rounded-xl bg-slate-200" />
+                          <div className="grid flex-1 gap-2">
+                            <div className="h-3.5 w-11/12 animate-pulse rounded bg-slate-200" />
+                            <div className="h-3 w-1/3 animate-pulse rounded bg-slate-200" />
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {state.step === "done" && state.products.length > 0 && (
+                  <ul data-image-search-status="done">
+                    {state.products.map((product) => (
+                      <li key={product.id} className="border-t border-slate-200 first:border-t-0">
+                        <Link href={`/produits/${product.slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand)]">
+                          <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+                            {product.image ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={mediaUrl(product.image.key, 320)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain" />
+                            ) : (
+                              <ProductPlaceholder icon={product.categoryIcon} className="absolute inset-0" />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900">{product.name}</p>
+                            <p className="mt-0.5 truncate text-xs text-slate-500">
+                              {product.price !== null ? (
+                                <span className="font-semibold text-slate-900 tabular-nums">
+                                  {product.priceFrom && <span className="font-normal text-slate-500">À partir de </span>}
+                                  {formatPrice(product.price)}
+                                </span>
+                              ) : (
+                                product.categoryName
+                              )}
+                            </p>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                    {searchUrl && (
+                      <li className="border-t border-slate-200 px-4 py-3 text-center">
+                        <Link href={searchUrl} className="text-sm font-medium text-[var(--brand)] underline-offset-2 hover:underline">Voir tout dans le catalogue</Link>
+                      </li>
+                    )}
+                  </ul>
+                )}
+                {state.step === "done" && state.products.length === 0 && (
+                  <div className="px-4 py-6 text-center text-sm text-slate-600" data-image-search-status="empty">
+                    <p className="font-medium text-slate-800">Aucun produit ne correspond à cette photo.</p>
+                    <p className="mt-1">Essayez une photo du produit seul, bien éclairée, ou la recherche par mots.</p>
+                  </div>
+                )}
+                {state.step === "error" && (
+                  <div className="px-4 py-6 text-center text-sm text-red-700" role="alert" data-image-search-status="error">
+                    {state.message}
+                  </div>
                 )}
               </div>
             </DialogContent>
