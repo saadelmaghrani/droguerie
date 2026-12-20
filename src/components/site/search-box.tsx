@@ -5,6 +5,7 @@
 import Form from "next/form";
 import { Search } from "lucide-react";
 import type { FormEventHandler, ReactNode, Ref } from "react";
+import { ImageSearchButton } from "./image-search";
 
 export function SearchBox({
   action = "/produits",
@@ -44,9 +45,13 @@ export function SearchBox({
         maxLength={100}
         enterKeyHint="search"
         autoComplete="off"
-        className={`w-full rounded-full border border-slate-300 bg-white pl-10 text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-[var(--brand)] focus:ring-3 focus:ring-[var(--brand)]/20 ${trailing ? "pr-11" : "pr-4"} ${size === "lg" ? "h-12 text-base" : "h-10 text-base md:text-sm"}`}
+        className={`w-full rounded-full border border-slate-300 bg-white pl-10 text-slate-900 shadow-sm outline-none placeholder:text-slate-400 focus:border-[var(--brand)] focus:ring-3 focus:ring-[var(--brand)]/20 ${trailing ? "pr-20" : "pr-11"} ${size === "lg" ? "h-12 text-base" : "h-10 text-base md:text-sm"}`}
       />
-      {trailing && <div className="absolute top-1/2 right-1 -translate-y-1/2">{trailing}</div>}
+      {/* Caméra (recherche par image, si disponible) puis bouton éventuel (ex. ✕) */}
+      <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
+        <ImageSearchButton />
+        {trailing}
+      </div>
     </Form>
   );
 }

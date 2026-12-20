@@ -443,3 +443,19 @@ Rendu visé : photo studio e-commerce soignée, sur blanc pur (`scenes-openai.ts
   « Photo hybride emballage + contenu ») pour comparer avec la version restaurée.
 - Qualité : `OPENAI_IMAGE_QUALITY` (`medium` par défaut ; `high` pour des textes d'emballage plus nets, ≈ 4 × le coût).
 
+
+
+## Recherche par image (site public)
+
+Bouton caméra dans les champs de recherche (en-tête, accueil, catalogue, page introuvable). Le visiteur choisit ou prend une photo
+(`accept="image/*"`), elle est réduite dans le navigateur (1024 px), envoyée à `POST /api/search/image`, et les produits trouvés
+s'affichent dans une fenêtre.
+
+- **Affichage** : le bouton n'existe que si l'IA est activée (Paramètres › Assistant IA) ET une clé est configurée (même clé et même
+  modèle que le reste de l'IA, `OPENAI_MODEL`). Sinon le site est inchangé.
+- **Serveur** : photo lue en MÉMOIRE (aucun fichier écrit, `store: false` côté OpenAI) → 3 à 6 mots-clés français (type de produit
+  d'abord, puis catégorie, couleur, matière…) → `searchByKeywords()` (`src/server/catalogue/queries.ts`) : produits visibles
+  correspondant à au moins un mot-clé (nom, marque, référence, description, catégorie), triés par pertinence (le 1er mot-clé pèse 3 fois plus).
+- **Protections** : 5 Mo max (Content-Length exigé), vrai format JPEG/PNG/WebP vérifié par sharp, 8 recherches par IP et par 10 min,
+  plafond mensuel `AI_MONTHLY_BUDGET_USD` (chaque appel est suivi dans `ai_generations`, ≈ 0,0001 $), messages d'erreur neutres pour le visiteur
+  (le détail est dans le journal du serveur).

@@ -4,6 +4,8 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense, type CSSProperties } from "react";
+import { ImageSearchProvider } from "@/components/site/image-search";
+import { isAiConfigured, isAiFeatureEnabled } from "@/server/ai/client";
 import { AnalyticsTracker } from "@/components/site/analytics-tracker";
 import { MetaPixel } from "@/components/site/meta-pixel";
 import { SiteFooter } from "@/components/site/site-footer";
@@ -33,10 +35,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function SiteShell({ children }: { children: React.ReactNode }) {
   await connection();
-  const [settings, categories] = await Promise.all([getPublicSettings(), getPublicCategories()]);
+  const [settings, categories, imageSearch] = await Promise.all([
+    getPublicSettings(),
+    getPublicCategories(),
+    // Recherche par image : bouton caméra seulement si l'IA est activée ET configurée (sinon le site est inchangé).
+    Promise.all([isAiFeatureEnabled(), isAiConfigured()]).then(([on, ok]) => on && ok, () => false),
+  ]);
   // Couleur principale choisie dans les Paramètres, texte lisible calculé (contraste WCAG).
   const brand = { "--brand": settings.primaryColor, "--brand-foreground": readableTextColor(settings.primaryColor) } as CSSProperties;
   return (
+    <ImageSearchProvider enabled={imageSearch}>
     <div style={brand} className="flex min-h-screen flex-col bg-white text-slate-900">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow">
         Aller au contenu
@@ -48,6 +56,7 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       {/* Pixels Meta : rien n'est chargé si aucun Pixel actif et valide n'est activé dans les Paramètres. */}
       {settings.metaPixelIds.length > 0 && <MetaPixel pixelIds={settings.metaPixelIds} />}
     </div>
+    </ImageSearchProvider>
   );
 }
 

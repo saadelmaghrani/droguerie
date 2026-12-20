@@ -299,6 +299,45 @@ export async function searchCatalogue(query: CatalogueQuery): Promise<CatalogueR
   };
 }
 
+/**
+ * Recherche par image : produits visibles correspondant à AU MOINS UN des mots-clés (nom, marque, référence,
+ * description, ou nom de la catégorie), les plus pertinents d'abord (le 1er mot-clé — le type de produit — compte
+ * davantage). Pas de cache : le résultat dépend de la photo. Valeurs toujours passées en paramètres SQL.
+ */
+export async function searchByKeywords(keywords: readonly string[], limit = 12): Promise<ProductCardData[]> {
+  const terms = keywords.map((k) => k.trim().toLowerCase().slice(0, 40)).filter(Boolean).slice(0, 6);
+  if (!terms.length) return [];
+  const document = Prisma.sql`public.product_search_document(p.name, p.brand, p.reference, p.description)`;
+  const nameNormalized = Prisma.sql`public.immutable_unaccent(lower(p.name))`;
+  const categoryNormalized = Prisma.sql`public.immutable_unaccent(lower(c.name))`;
+  const perTerm = terms.map((term, index) => {
+    const tsQuery = Prisma.sql`websearch_to_tsquery('pg_catalog.french'::regconfig, public.immutable_unaccent(${term}))`;
+    const plain = Prisma.sql`public.immutable_unaccent(${term})`;
+    const like = `%${term.replace(/[\\%_]/g, "\\$&")}%`;
+    const weight = index === 0 ? 3 : 1;
+    return {
+      match: Prisma.sql`(${document} @@ ${tsQuery} OR ${plain} <% ${nameNormalized} OR ${categoryNormalized} LIKE public.immutable_unaccent(${like}))`,
+      score: Prisma.sql`${weight}::float8 * (
+        (CASE WHEN ${document} @@ ${tsQuery} THEN 1 ELSE 0 END)
+        + ts_rank(${document}, ${tsQuery})
+        + word_similarity(${plain}, ${nameNormalized})
+        + (CASE WHEN ${categoryNormalized} LIKE public.immutable_unaccent(${like}) THEN 0.5 ELSE 0 END)
+      )`,
+    };
+  });
+  const matches = await prisma.$queryRaw<{ id: string }[]>`
+    SELECT p.id
+    FROM products p JOIN categories c ON c.id = p.category_id
+    WHERE p.status = 'PUBLISHED' AND c.is_active AND (${Prisma.join(perTerm.map((t) => t.match), " OR ")})
+    ORDER BY (${Prisma.join(perTerm.map((t) => t.score), " + ")}) DESC, p.published_at DESC NULLS LAST
+    LIMIT ${limit}
+  `;
+  const ids = matches.map((m) => m.id);
+  const products = ids.length ? await prisma.product.findMany({ where: { id: { in: ids } }, select: cardSelect }) : [];
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return ids.flatMap((id) => (byId.has(id) ? [toCard(byId.get(id)!)] : []));
+}
+
 /* ───────────────────────────── Fiche produit ───────────────────────────── */
 
 export type PublicProduct = ProductDetailData & { categoryId: string; updatedAt: Date };
