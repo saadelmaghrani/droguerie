@@ -108,10 +108,10 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
             }}
           />
           <Dialog open={state.step !== "idle"} onOpenChange={(open) => !open && close()}>
-            {/* Popover sous la barre d'en-tête : pleine largeur sur mobile, collée à droite sur ordinateur. */}
+            {/* Popover ancrée sous la barre d'en-tête : pleine largeur sur mobile ; sur ordinateur, large (44 rem) et alignée sur le bord droit du contenu du site. */}
             <DialogContent
               showCloseButton={false}
-              className="top-[4.5rem] flex max-h-[min(32rem,calc(100dvh-6rem))] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:right-4 sm:left-auto sm:w-[26rem] sm:max-w-none sm:translate-x-0"
+              className="top-[4.5rem] flex max-h-[min(32rem,calc(100dvh-6rem))] translate-y-0 flex-col gap-0 overflow-hidden p-0 border border-slate-200 bg-white shadow-xl ring-0 sm:right-[max(1rem,calc((100vw-72rem)/2+1rem))] sm:left-auto sm:w-[min(44rem,calc(100vw-2rem))] sm:max-w-none sm:translate-x-0"
               data-image-search-dialog
               onOpenAutoFocus={(event) => event.preventDefault()}
             >
