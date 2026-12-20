@@ -15,7 +15,6 @@ import { ProductPlaceholder } from "@/components/catalogue/product-placeholder";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { IMAGE_SEARCH_MAX_BYTES } from "@/lib/image-search";
 import { mediaUrl } from "@/lib/media";
-import { formatPrice } from "@/lib/price";
 import type { ProductCardData } from "@/server/catalogue/queries";
 
 type State =
@@ -112,11 +111,11 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
             {/* Popover sous la barre d'en-tête : pleine largeur sur mobile, collée à droite sur ordinateur. */}
             <DialogContent
               showCloseButton={false}
-              className="top-[4.5rem] max-h-[calc(100vh-6rem)] translate-y-0 gap-0 overflow-y-auto p-0 sm:right-4 sm:left-auto sm:w-[26rem] sm:max-w-none sm:translate-x-0"
+              className="top-[4.5rem] flex max-h-[min(32rem,calc(100dvh-6rem))] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:right-4 sm:left-auto sm:w-[26rem] sm:max-w-none sm:translate-x-0"
               data-image-search-dialog
               onOpenAutoFocus={(event) => event.preventDefault()}
             >
-              <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
                 <DialogTitle className="text-base font-bold text-slate-900">Produits trouvés</DialogTitle>
                 <DialogDescription className="sr-only">Produits du catalogue qui ressemblent à votre photo.</DialogDescription>
                 <button
@@ -128,7 +127,7 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
                   <X className="size-4" aria-hidden />
                 </button>
               </div>
-              <div aria-live="polite">
+              <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-image-search-scroll>
                 {state.step === "analyzing" && (
                   <div data-image-search-status="analyzing">
                     <p className="flex items-center gap-2.5 px-4 py-3 text-sm text-slate-700">
@@ -150,30 +149,30 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
                 {state.step === "done" && state.products.length > 0 && (
                   <ul data-image-search-status="done">
                     {state.products.map((product) => (
-                      <li key={product.id} className="border-t border-slate-200 first:border-t-0">
-                        <Link href={`/produits/${product.slug}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--brand)]">
-                          <div className="relative size-14 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
-                            {product.image ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={mediaUrl(product.image.key, 320)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain" />
-                            ) : (
-                              <ProductPlaceholder icon={product.categoryIcon} className="absolute inset-0" />
-                            )}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="line-clamp-2 text-sm font-medium leading-snug text-slate-900">{product.name}</p>
-                            <p className="mt-0.5 truncate text-xs text-slate-500">
-                              {product.price !== null ? (
-                                <span className="font-semibold text-slate-900 tabular-nums">
-                                  {product.priceFrom && <span className="font-normal text-slate-500">À partir de </span>}
-                                  {formatPrice(product.price)}
-                                </span>
-                              ) : (
-                                product.categoryName
-                              )}
-                            </p>
-                          </div>
-                        </Link>
+                      <li key={product.id} className="flex items-center gap-3 border-t border-slate-200 px-4 py-3 first:border-t-0">
+                        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-white ring-1 ring-slate-200">
+                          {product.image ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={mediaUrl(product.image.key, 320)} alt="" loading="lazy" className="absolute inset-0 size-full object-contain" />
+                          ) : (
+                            <ProductPlaceholder icon={product.categoryIcon} className="absolute inset-0" />
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="line-clamp-2 text-sm leading-snug font-bold text-slate-900">{product.name}</p>
+                          {product.reference && <p className="mt-0.5 truncate text-xs text-slate-500">Réf. {product.reference}</p>}
+                          <Link
+                            href={`/produits/${product.slug}`}
+                            className="mt-1.5 inline-flex h-7 items-center rounded-full border border-slate-300 px-3 text-xs font-medium text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]"
+                          >
+                            Voir le produit
+                          </Link>
+                        </div>
+                        {product.price !== null && (
+                          <p className="shrink-0 self-start text-sm font-bold whitespace-nowrap text-red-600 tabular-nums" data-image-search-price>
+                            {product.price.toFixed(2)} MAD
+                          </p>
+                        )}
                       </li>
                     ))}
                     {searchUrl && (

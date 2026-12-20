@@ -166,6 +166,8 @@ export type ProductCardData = {
   name: string;
   slug: string;
   brand: string | null;
+  /** Référence du produit (déjà publique : affichée sur la fiche). */
+  reference: string | null;
   categoryName: string;
   /** Pictogramme de la catégorie : image par défaut si le produit n'a pas de photo. */
   categoryIcon: IconKey;
@@ -185,6 +187,7 @@ const cardSelect = {
   name: true,
   slug: true,
   brand: true,
+  reference: true,
   price: true,
   showPrice: true,
   variantLabel: true,
@@ -201,6 +204,7 @@ function toCard(p: CardRow): ProductCardData {
     name: p.name,
     slug: p.slug,
     brand: p.brand,
+    reference: p.reference,
     categoryName: p.category.name,
     categoryIcon: categoryIconKey(p.category.icon, p.category.name),
     image: image ? { key: image.storageKey, width: image.width, height: image.height } : null,
