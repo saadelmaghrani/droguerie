@@ -54,8 +54,11 @@ async function HomeContent() {
   return (
     <>
       {/* Bannière */}
-      <section className="relative isolate overflow-hidden bg-slate-900 text-white">
-        <HeroBackground imageKeys={settings.heroImageKeys} />
+      <section className="relative isolate z-10 bg-slate-900 text-white">
+        {/* Le fond est rogné ici (et non sur la bannière) : la popover de la recherche par image peut dépasser sous la barre. */}
+        <div className="absolute inset-0 -z-10 overflow-hidden" aria-hidden>
+          <HeroBackground imageKeys={settings.heroImageKeys} />
+        </div>
         <div className="mx-auto grid max-w-6xl gap-5 px-4 py-12 sm:py-20">
           <h1 className="max-w-2xl text-3xl font-semibold tracking-tight text-balance [text-shadow:0_1px_3px_rgb(0_0_0/0.35)] sm:text-5xl">
             {settings.heroTitle ?? settings.storeName}

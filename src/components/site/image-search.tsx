@@ -1,8 +1,9 @@
 "use client";
 
 // Recherche par image : bouton caméra du champ de recherche + fenêtre de résultats.
-// Tout l'état vit ICI, dans un fournisseur monté une fois pour tout le site (SiteShell) : la fenêtre ne disparaît
-// pas quand la recherche de l'en-tête se replie. Le bouton caméra n'existe que si le serveur l'autorise
+// L'état vit dans un fournisseur monté une fois pour tout le site (SiteShell) ; CHAQUE barre de recherche affiche sa
+// propre popover juste sous elle (ImageSearchPanel), et un seul panneau est ouvert à la fois (celui de la barre où l'on
+// a cliqué sur la caméra). Le bouton caméra n'existe que si le serveur l'autorise
 // (IA activée et configurée) — sinon ce fournisseur n'affiche rien.
 //   - choix du fichier : accept="image/*" (sur mobile : appareil photo OU galerie, au choix du système) ;
 //   - la photo est réduite dans le navigateur (1024 px, JPEG) avant l'envoi : rapide, et loin sous la limite de 5 Mo ;
@@ -12,7 +13,6 @@ import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import { ProductPlaceholder } from "@/components/catalogue/product-placeholder";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { IMAGE_SEARCH_MAX_BYTES } from "@/lib/image-search";
 import { mediaUrl } from "@/lib/media";
 import type { ProductCardData } from "@/server/catalogue/queries";
@@ -23,7 +23,18 @@ type State =
   | { step: "done"; keywords: string[]; products: ProductCardData[] }
   | { step: "error"; message: string };
 
-const Ctx = createContext<{ enabled: boolean; pick: () => void }>({ enabled: false, pick: () => {} });
+type Api = {
+  enabled: boolean;
+  /** Identifiant de la barre de recherche dont la popover est ouverte (null : aucune). */
+  active: string | null;
+  state: State;
+  /** Ouvre le sélecteur de photo ; les résultats s'afficheront sous la barre `anchor`. */
+  pick: (anchor: string) => void;
+  close: () => void;
+  /** Ferme la popover seulement si elle appartient à cette barre (barre repliée, retirée de la page…). */
+  closeIfAnchor: (anchor: string) => void;
+};
+const Ctx = createContext<Api>({ enabled: false, active: null, state: { step: "idle" }, pick: () => {}, close: () => {}, closeIfAnchor: () => {} });
 
 /** Photo réduite (1024 px, JPEG) ; en cas d'échec (format que le navigateur ne lit pas), la photo d'origine si elle est assez légère. */
 async function shrink(file: File): Promise<Blob> {
@@ -46,13 +57,31 @@ async function shrink(file: File): Promise<Blob> {
 export function ImageSearchProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<State>({ step: "idle" });
+  const [active, setActive] = useState<string | null>(null);
+  const activeRef = useRef<string | null>(null);
   const runRef = useRef(0); // une seule analyse « vivante » : une fenêtre fermée ignore sa réponse
   const pathname = usePathname();
 
   const close = useCallback(() => {
     runRef.current++;
+    activeRef.current = null;
+    setActive(null);
     setState({ step: "idle" });
   }, []);
+  const closeIfAnchor = useCallback(
+    (anchor: string) => {
+      if (activeRef.current === anchor) close();
+    },
+    [close],
+  );
+  // Recherche par mots lancée dans une barre (envoi du formulaire) : le panneau de l'autre barre se ferme.
+  useEffect(() => {
+    const onSubmit = (event: Event) => {
+      if ((event.target as HTMLElement | null)?.getAttribute?.("role") === "search") close();
+    };
+    document.addEventListener("submit", onSubmit, true);
+    return () => document.removeEventListener("submit", onSubmit, true);
+  }, [close]);
   // Nouvelle page (clic sur un produit…) : la fenêtre se ferme.
   const lastPath = useRef(pathname);
   useEffect(() => {
@@ -61,10 +90,15 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
     close();
   }, [pathname, close]);
 
-  const pick = useCallback(() => inputRef.current?.click(), []);
+  const pick = useCallback((anchor: string) => {
+    activeRef.current = anchor; // le panneau s'ouvrira sous CETTE barre ; l'autre se ferme
+    setActive(anchor);
+    inputRef.current?.click();
+  }, []);
 
   async function onFile(file: File) {
     const run = ++runRef.current;
+    if (!activeRef.current) return; // sélecteur ouvert sans barre (ne devrait pas arriver)
     if (!file.type.startsWith("image/")) return setState({ step: "error", message: "Ce fichier n'est pas une image." });
     setState({ step: "analyzing" });
     try {
@@ -85,8 +119,7 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
     }
   }
 
-  const value = useMemo(() => ({ enabled, pick }), [enabled, pick]);
-  const searchUrl = state.step === "done" && state.keywords[0] ? `/produits?q=${encodeURIComponent(state.keywords[0])}` : null;
+  const value = useMemo<Api>(() => ({ enabled, active, state, pick, close, closeIfAnchor }), [enabled, active, state, pick, close, closeIfAnchor]);
 
   return (
     <Ctx.Provider value={value}>
@@ -107,17 +140,52 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
               if (file) void onFile(file);
             }}
           />
-          <Dialog open={state.step !== "idle"} onOpenChange={(open) => !open && close()}>
-            {/* Popover ancrée sous la barre d'en-tête : pleine largeur sur mobile ; sur ordinateur, large (44 rem) et alignée sur le bord droit du contenu du site. */}
-            <DialogContent
-              showCloseButton={false}
-              className="top-[4.5rem] flex max-h-[min(32rem,calc(100dvh-6rem))] translate-y-0 flex-col gap-0 overflow-hidden p-0 border border-slate-200 bg-white shadow-xl ring-0 sm:right-[max(1rem,calc((100vw-72rem)/2+1rem))] sm:left-auto sm:w-[min(44rem,calc(100vw-2rem))] sm:max-w-none sm:translate-x-0"
-              data-image-search-dialog
-              onOpenAutoFocus={(event) => event.preventDefault()}
-            >
+        </>
+      )}
+    </Ctx.Provider>
+  );
+}
+
+
+/** Popover « Produits trouvés » ancrée juste sous la barre de recherche `anchor` (rien si ce n'est pas elle qui est ouverte). */
+export function ImageSearchPanel({ anchor }: { anchor: string }) {
+  const { active, state, close, closeIfAnchor } = useContext(Ctx);
+  const ref = useRef<HTMLDivElement>(null);
+  const open = active === anchor && state.step !== "idle";
+  const searchUrl = state.step === "done" && state.keywords[0] ? `/produits?q=${encodeURIComponent(state.keywords[0])}` : null;
+
+  // Barre repliée ou retirée de la page : son panneau se ferme avec elle.
+  useEffect(() => () => closeIfAnchor(anchor), [anchor, closeIfAnchor]);
+  // Échap ou clic ailleurs : fermeture (le bouton caméra d'une barre ne compte pas : il rouvre ailleurs).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (ref.current?.contains(target) || target?.closest("[data-image-search-button]")) return;
+      close();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open, close]);
+
+  if (!open) return null;
+  return (
+    <div
+      ref={ref}
+      role="region"
+      aria-label="Produits trouvés"
+      data-image-search-dialog
+      data-anchor={anchor}
+      // Sous la barre (8 px), au moins aussi large qu'elle (alignée sur son bord droit), au-dessus du contenu.
+      className="absolute top-[calc(100%+8px)] right-0 z-[60] flex max-h-[min(26rem,60dvh)] w-full min-w-[min(28rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-slate-200 bg-white text-left text-sm text-slate-900 shadow-xl"
+    >
               <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3">
-                <DialogTitle className="text-base font-bold text-slate-900">Produits trouvés</DialogTitle>
-                <DialogDescription className="sr-only">Produits du catalogue qui ressemblent à votre photo.</DialogDescription>
+                <h2 className="text-base font-bold text-slate-900">Produits trouvés</h2>
                 <button
                   type="button"
                   aria-label="Fermer"
@@ -194,16 +262,12 @@ export function ImageSearchProvider({ enabled, children }: { enabled: boolean; c
                   </div>
                 )}
               </div>
-            </DialogContent>
-          </Dialog>
-        </>
-      )}
-    </Ctx.Provider>
+    </div>
   );
 }
 
 /** Bouton caméra du champ de recherche. N'affiche rien si la recherche par image n'est pas disponible. */
-export function ImageSearchButton() {
+export function ImageSearchButton({ anchor }: { anchor: string }) {
   const { enabled, pick } = useContext(Ctx);
   if (!enabled) return null;
   return (
@@ -211,7 +275,7 @@ export function ImageSearchButton() {
       type="button"
       aria-label="Rechercher par image"
       title="Rechercher par image"
-      onClick={pick}
+      onClick={() => pick(anchor)}
       data-image-search-button
       className="inline-flex size-8 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-2 focus-visible:outline-[var(--brand)]"
     >

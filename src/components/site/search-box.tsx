@@ -5,7 +5,7 @@
 import Form from "next/form";
 import { Search } from "lucide-react";
 import type { FormEventHandler, ReactNode, Ref } from "react";
-import { ImageSearchButton } from "./image-search";
+import { ImageSearchButton, ImageSearchPanel } from "./image-search";
 
 export function SearchBox({
   action = "/produits",
@@ -49,9 +49,10 @@ export function SearchBox({
       />
       {/* Caméra (recherche par image, si disponible) puis bouton éventuel (ex. ✕) */}
       <div className="absolute top-1/2 right-1 flex -translate-y-1/2 items-center">
-        <ImageSearchButton />
+        <ImageSearchButton anchor={id} />
         {trailing}
       </div>
+      <ImageSearchPanel anchor={id} />
     </Form>
   );
 }
