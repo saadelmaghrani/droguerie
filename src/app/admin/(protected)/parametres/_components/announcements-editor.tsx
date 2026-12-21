@@ -1,0 +1,212 @@
+"use client";
+
+// Éditeur du bandeau d'annonce (Paramètres › Bandeau d'annonce) : messages (texte, lien facultatif, actif),
+// ordre (flèches ↑ ↓), suppression, couleurs, défilement automatique, aperçu en direct.
+// Tout est enregistré d'un coup par « Enregistrer » (une transaction côté serveur) ; « Fermer » abandonne les
+// modifications non enregistrées (la fenêtre garde son état tant que la page n'est pas rechargée).
+import { useState, useTransition } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { AnnouncementBar } from "@/components/site/announcement-bar";
+import { Button } from "@/components/ui/button";
+import { DialogClose } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import {
+  ANNOUNCEMENT_DEFAULT_BG,
+  ANNOUNCEMENT_DEFAULT_TEXT,
+  ANNOUNCEMENT_LINK_MAX,
+  ANNOUNCEMENT_MAX_COUNT,
+  ANNOUNCEMENT_ROTATIONS,
+  ANNOUNCEMENT_TEXT_MAX,
+  type AnnouncementInput,
+} from "@/lib/announcements";
+import { isHexColor } from "@/lib/color";
+import { saveAnnouncementsAction } from "@/server/announcements/actions";
+import { SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
+
+const rotationLabel = (s: number) => (s === 0 ? "Manuel (flèches seulement)" : `Toutes les ${s} secondes`);
+
+function ColorField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="grid gap-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={`${label} (sélecteur)`}
+          value={isHexColor(value) ? value : "#000000"}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-9 w-12 cursor-pointer rounded-md border bg-transparent p-0.5"
+        />
+        <Input id={id} value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={7} className="w-28 font-mono" spellCheck={false} />
+      </div>
+    </div>
+  );
+}
+
+export function AnnouncementsEditor({
+  initialItems,
+  initialBgColor,
+  initialTextColor,
+  initialRotation,
+}: {
+  initialItems: AnnouncementInput[];
+  initialBgColor: string;
+  initialTextColor: string;
+  initialRotation: number;
+}) {
+  const [items, setItems] = useState(initialItems);
+  const [bg, setBg] = useState(initialBgColor);
+  const [fg, setFg] = useState(initialTextColor);
+  const [rotation, setRotation] = useState(initialRotation);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  const patch = (index: number, change: Partial<AnnouncementInput>) => setItems((list) => list.map((it, i) => (i === index ? { ...it, ...change } : it)));
+  const move = (index: number, delta: -1 | 1) =>
+    setItems((list) => {
+      const target = index + delta;
+      if (target < 0 || target >= list.length) return list;
+      const next = [...list];
+      [next[index], next[target]] = [next[target]!, next[index]!];
+      return next;
+    });
+
+  const save = () =>
+    startTransition(async () => {
+      setError(null);
+      try {
+        const result = await saveAnnouncementsAction({ items, bgColor: bg, textColor: fg, rotationSeconds: rotation });
+        if (result.ok) toast.success(result.message);
+        else setError(result.message);
+      } catch {
+        setError("Enregistrement impossible. Vérifiez la connexion et réessayez.");
+      }
+    });
+
+  const previewItems = items.filter((i) => i.isActive && i.text.trim()).map((i) => ({ id: i.id, text: i.text.trim(), linkUrl: null }));
+  const colorsOk = isHexColor(bg) && isHexColor(fg);
+
+  return (
+    <>
+      <SettingsDialogBody className="gap-4">
+        <div className="grid gap-1.5">
+          <p className="text-sm font-medium">Aperçu</p>
+          {previewItems.length && colorsOk ? (
+            <div className="overflow-hidden rounded-lg border">
+              <AnnouncementBar items={previewItems} bgColor={bg} textColor={fg} rotationSeconds={0} preview />
+            </div>
+          ) : (
+            <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
+              {colorsOk ? "Aucun message actif : le bandeau est masqué sur le site." : "Couleur invalide (format #RRGGBB)."}
+            </p>
+          )}
+        </div>
+
+        <ol className="grid gap-3" aria-label="Messages du bandeau">
+          {items.map((item, index) => (
+            <li key={item.id} className="grid gap-2 rounded-lg border p-3" data-announcement-item>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Message {index + 1}</span>
+                <div className="flex items-center gap-1">
+                  <label className="mr-2 flex items-center gap-2 text-xs text-muted-foreground">
+                    Affiché
+                    <Switch checked={item.isActive} onCheckedChange={(v) => patch(index, { isActive: v })} aria-label={`Message ${index + 1} affiché`} />
+                  </label>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => move(index, -1)} disabled={index === 0} aria-label="Monter">
+                    <ArrowUp />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => move(index, 1)} disabled={index === items.length - 1} aria-label="Descendre">
+                    <ArrowDown />
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon-sm" onClick={() => setItems((l) => l.filter((_, i) => i !== index))} aria-label="Supprimer le message">
+                    <Trash2 />
+                  </Button>
+                </div>
+              </div>
+              <Input
+                value={item.text}
+                onChange={(e) => patch(index, { text: e.target.value })}
+                maxLength={ANNOUNCEMENT_TEXT_MAX}
+                placeholder="Ex. Livraison gratuite à partir de 500 DH"
+                aria-label={`Texte du message ${index + 1}`}
+              />
+              <Input
+                value={item.linkUrl}
+                onChange={(e) => patch(index, { linkUrl: e.target.value })}
+                maxLength={ANNOUNCEMENT_LINK_MAX}
+                placeholder="Lien facultatif : /produits ou https://…"
+                aria-label={`Lien du message ${index + 1}`}
+                inputMode="url"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </li>
+          ))}
+        </ol>
+        {items.length === 0 && <p className="text-sm text-muted-foreground">Aucun message. Ajoutez-en un pour afficher le bandeau.</p>}
+        <div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setItems((l) => [...l, { id: crypto.randomUUID(), text: "", linkUrl: "", isActive: true }])}
+            disabled={items.length >= ANNOUNCEMENT_MAX_COUNT}
+          >
+            <Plus /> Ajouter un message
+          </Button>
+        </div>
+
+        <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+          <ColorField id="ann-bg" label="Couleur du fond" value={bg} onChange={setBg} />
+          <ColorField id="ann-fg" label="Couleur du texte" value={fg} onChange={setFg} />
+          <div className="grid gap-1.5 sm:col-span-2">
+            <Label htmlFor="ann-rotation">Défilement automatique</Label>
+            <select
+              id="ann-rotation"
+              value={rotation}
+              onChange={(e) => setRotation(Number(e.target.value))}
+              className="h-9 w-full rounded-md border bg-transparent px-2 text-sm sm:max-w-xs"
+            >
+              {ANNOUNCEMENT_ROTATIONS.map((s) => (
+                <option key={s} value={s}>
+                  {rotationLabel(s)}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-muted-foreground">Les flèches du bandeau restent toujours disponibles quand il y a plusieurs messages.</p>
+          </div>
+          <div className="sm:col-span-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setBg(ANNOUNCEMENT_DEFAULT_BG);
+                setFg(ANNOUNCEMENT_DEFAULT_TEXT);
+              }}
+            >
+              Remettre rouge et blanc
+            </Button>
+          </div>
+        </div>
+        {error && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            {error}
+          </p>
+        )}
+      </SettingsDialogBody>
+      <SettingsDialogFooter>
+        <DialogClose asChild>
+          <Button type="button" variant="outline">
+            Fermer
+          </Button>
+        </DialogClose>
+        <Button type="button" onClick={save} disabled={pending} data-announcements-save>
+          {pending ? "Enregistrement…" : "Enregistrer"}
+        </Button>
+      </SettingsDialogFooter>
+    </>
+  );
+}

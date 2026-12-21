@@ -102,6 +102,32 @@ export async function getPublicSettings(): Promise<PublicSettings> {
   };
 }
 
+/* ───────────────────────────── Bandeau d'annonce ───────────────────────────── */
+
+export type PublicAnnouncements = {
+  items: { id: string; text: string; linkUrl: string | null }[];
+  bgColor: string;
+  textColor: string;
+  /** Secondes entre deux messages ; 0 = manuel. */
+  rotationSeconds: number;
+};
+
+/** Messages ACTIFS, dans l'ordre, + couleurs et rotation. Liste vide : le bandeau n'est pas affiché. */
+export async function getPublicAnnouncements(): Promise<PublicAnnouncements> {
+  "use cache";
+  cached();
+  const [items, row] = await Promise.all([
+    prisma.announcement.findMany({ where: { isActive: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, text: true, linkUrl: true } }),
+    prisma.storeSettings.findUnique({ where: { id: 1 }, select: { announcementBgColor: true, announcementTextColor: true, announcementRotationSeconds: true } }),
+  ]);
+  return {
+    items,
+    bgColor: row?.announcementBgColor ?? "#dc2626",
+    textColor: row?.announcementTextColor ?? "#ffffff",
+    rotationSeconds: row?.announcementRotationSeconds ?? 5,
+  };
+}
+
 /* ───────────────────────────── Catégories ───────────────────────────── */
 
 export type PublicCategory = {

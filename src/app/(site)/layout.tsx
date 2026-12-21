@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense, type CSSProperties } from "react";
+import { AnnouncementBar } from "@/components/site/announcement-bar";
 import { ImageSearchProvider } from "@/components/site/image-search";
 import { isAiConfigured, isAiFeatureEnabled } from "@/server/ai/client";
 import { AnalyticsTracker } from "@/components/site/analytics-tracker";
@@ -15,7 +16,7 @@ import { priceMention } from "@/lib/price";
 import { faviconIcons } from "@/lib/favicon";
 import { DEFAULT_FAVICON_VERSION } from "@/server/media/default-favicon";
 import { siteUrl } from "@/lib/site-url";
-import { getPublicCategories, getPublicSettings } from "@/server/catalogue/queries";
+import { getPublicAnnouncements, getPublicCategories, getPublicSettings } from "@/server/catalogue/queries";
 
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
@@ -35,9 +36,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 async function SiteShell({ children }: { children: React.ReactNode }) {
   await connection();
-  const [settings, categories, imageSearch] = await Promise.all([
+  const [settings, categories, announcements, imageSearch] = await Promise.all([
     getPublicSettings(),
     getPublicCategories(),
+    getPublicAnnouncements(),
     // Recherche par image : bouton caméra seulement si l'IA est activée ET configurée (sinon le site est inchangé).
     Promise.all([isAiFeatureEnabled(), isAiConfigured()]).then(([on, ok]) => on && ok, () => false),
   ]);
@@ -49,6 +51,8 @@ async function SiteShell({ children }: { children: React.ReactNode }) {
       <a href="#contenu" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow">
         Aller au contenu
       </a>
+      {/* Bandeau d'annonce (Paramètres › Bandeau d'annonce) : absent si aucun message actif. */}
+      {announcements.items.length > 0 && <AnnouncementBar {...announcements} />}
       <SiteHeader settings={settings} categories={categories} />
       <main id="contenu" className="flex-1">{children}</main>
       <SiteFooter settings={settings} categories={categories} />

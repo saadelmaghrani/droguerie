@@ -177,9 +177,30 @@ model StoreSettings {
   openaiApiKeyLast4     String?   @map("openai_api_key_last4")
   openaiApiKeyUpdatedAt DateTime? @map("openai_api_key_updated_at")
 
+  // Bandeau d'annonce (haut du site, table announcements) : couleurs communes à tous les messages et
+  // défilement automatique (secondes entre deux messages ; 0 = manuel, flèches seulement).
+  announcementBgColor         String @default("#dc2626") @map("announcement_bg_color") // #RRGGBB
+  announcementTextColor       String @default("#ffffff") @map("announcement_text_color") // #RRGGBB
+  announcementRotationSeconds Int    @default(5) @map("announcement_rotation_seconds")
+
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("store_settings")
+}
+
+/// Message du bandeau d'annonce (haut du site public), dans l'ordre d'affichage (position croissante).
+/// Visible seulement si actif. Lien facultatif : adresse du site (/…) ou https://…
+model Announcement {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  text      String
+  linkUrl   String?  @map("link_url")
+  isActive  Boolean  @default(true) @map("is_active")
+  position  Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@index([position])
+  @@map("announcements")
 }
 
 // ════════════════════════════════ CATALOGUE ═════════════════════════════════

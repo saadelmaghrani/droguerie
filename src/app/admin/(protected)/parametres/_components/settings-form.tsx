@@ -150,6 +150,7 @@ export function SettingsForm({
   faviconKey,
   heroImageKeys,
   aiRow,
+  announcementsRow,
   demo = false,
 }: {
   initial: Values;
@@ -159,6 +160,8 @@ export function SettingsForm({
   heroImageKeys: string[];
   /** Ligne « Assistant IA » (composant serveur), en tête de liste. */
   aiRow?: React.ReactNode;
+  /** Ligne « Bandeau d'annonce » (composant serveur). */
+  announcementsRow?: React.ReactNode;
   /** Mode présentation client : paramètres avancés masqués (Assistant IA, message WhatsApp, Google, Pixel Meta). */
   demo?: boolean;
 }) {
@@ -428,6 +431,7 @@ export function SettingsForm({
       {/* 2 cartes par ligne sur écran large, 1 sur mobile ; cartes d'une même ligne à la même hauteur. */}
       <ul className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Modèles de configuration">
         {!demo && aiRow}
+        {announcementsRow}
         {panel("identite", "Identité", "Nom affiché sur le site, couleur principale des boutons et liens, logo, favicon.", (
           <>
               <Field id="s-storeName" label="Nom du magasin" error={errorOf("storeName")}>

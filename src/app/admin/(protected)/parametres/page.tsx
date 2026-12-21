@@ -5,6 +5,7 @@ import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
 import { getStoreSettings, toFormValues } from "@/server/settings/service";
 import { PageHeader } from "../_components/page-header";
+import { AnnouncementsRow } from "./_components/announcements-row";
 import { AiSettingsRow } from "./_components/ai-settings-card";
 import { SettingsForm } from "./_components/settings-form";
 
@@ -20,6 +21,7 @@ async function SettingsContent() {
       faviconKey={settings.faviconKey}
       heroImageKeys={settings.heroImageKeys}
       aiRow={<AiSettingsRow />}
+      announcementsRow={<AnnouncementsRow />}
       demo={isDemoClientStage()}
     />
   );
