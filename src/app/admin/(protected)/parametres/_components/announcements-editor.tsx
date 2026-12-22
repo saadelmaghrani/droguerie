@@ -16,7 +16,9 @@ import { Switch } from "@/components/ui/switch";
 import {
   ANNOUNCEMENT_LINK_MAX,
   ANNOUNCEMENT_MAX_COUNT,
-  ANNOUNCEMENT_ROTATIONS,
+  ANNOUNCEMENT_DEFAULT_SECONDS,
+  ANNOUNCEMENT_MAX_SECONDS,
+  ANNOUNCEMENT_MIN_SECONDS,
   ANNOUNCEMENT_TEXT_MAX,
   type AnnouncementInput,
 } from "@/lib/announcements";
@@ -24,12 +26,10 @@ import { isHexColor } from "@/lib/color";
 import { saveAnnouncementsAction } from "@/server/announcements/actions";
 import { SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
 
-const rotationLabel = (s: number) => (s === 0 ? "Manuel (flèches seulement)" : `Toutes les ${s} secondes`);
-
 /** Couleur libre. Vide = couleur du site (le sélecteur montre alors la couleur du site, sans rien enregistrer). */
 function ColorField({ id, label, value, fallback, onChange }: { id: string; label: string; value: string; fallback: string; onChange: (v: string) => void }) {
   return (
-    <div className="grid min-w-0 gap-1.5">
+    <div className="grid min-w-0 content-start gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       <div className="flex min-w-0 items-center gap-2">
         <input
@@ -69,7 +69,9 @@ export function AnnouncementsEditor({
   const [items, setItems] = useState(initialItems);
   const [bg, setBg] = useState(initialBgColor);
   const [fg, setFg] = useState(initialTextColor);
-  const [rotation, setRotation] = useState(initialRotation);
+  // Défilement automatique : interrupteur + curseur. Enregistré en secondes (0 = coupé).
+  const [auto, setAuto] = useState(initialRotation > 0);
+  const [seconds, setSeconds] = useState(initialRotation > 0 ? initialRotation : ANNOUNCEMENT_DEFAULT_SECONDS);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
@@ -87,7 +89,7 @@ export function AnnouncementsEditor({
     startTransition(async () => {
       setError(null);
       try {
-        const result = await saveAnnouncementsAction({ items, bgColor: bg, textColor: fg, rotationSeconds: rotation });
+        const result = await saveAnnouncementsAction({ items, bgColor: bg, textColor: fg, rotationSeconds: auto ? seconds : 0 });
         if (result.ok) toast.success(result.message);
         else setError(result.message);
       } catch {
@@ -170,21 +172,32 @@ export function AnnouncementsEditor({
         <div className="grid min-w-0 grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
           <ColorField id="ann-bg" label="Couleur du fond" value={bg} fallback={themeBgColor} onChange={setBg} />
           <ColorField id="ann-fg" label="Couleur du texte" value={fg} fallback={themeTextColor} onChange={setFg} />
-          <div className="grid min-w-0 gap-1.5 sm:col-span-2">
-            <Label htmlFor="ann-rotation">Défilement automatique</Label>
-            <select
-              id="ann-rotation"
-              value={rotation}
-              onChange={(e) => setRotation(Number(e.target.value))}
-              className="h-9 w-full rounded-md border bg-transparent px-2 text-sm sm:max-w-xs"
-            >
-              {ANNOUNCEMENT_ROTATIONS.map((s) => (
-                <option key={s} value={s}>
-                  {rotationLabel(s)}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-muted-foreground">Les flèches du bandeau restent toujours disponibles quand il y a plusieurs messages.</p>
+          <div className="grid min-w-0 gap-2 sm:col-span-2">
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="ann-auto">Défilement automatique</Label>
+              <Switch id="ann-auto" checked={auto} onCheckedChange={setAuto} aria-label="Défilement automatique" />
+            </div>
+            <div className="flex min-w-0 items-center gap-3">
+              <input
+                id="ann-rotation"
+                type="range"
+                min={ANNOUNCEMENT_MIN_SECONDS}
+                max={ANNOUNCEMENT_MAX_SECONDS}
+                step={1}
+                value={seconds}
+                disabled={!auto}
+                onChange={(e) => setSeconds(Number(e.target.value))}
+                aria-label="Délai entre deux messages, en secondes"
+                aria-valuetext={`${seconds} secondes`}
+                className="h-2 min-w-0 flex-1 cursor-pointer accent-slate-900 disabled:cursor-not-allowed disabled:opacity-40"
+              />
+              <output htmlFor="ann-rotation" className="w-9 shrink-0 text-right text-sm font-medium tabular-nums" data-announcement-seconds>
+                {seconds}s
+              </output>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {auto ? `Le message change toutes les ${seconds} secondes.` : "Défilement coupé : on change de message avec les flèches."} Les flèches restent disponibles dès qu&apos;il y a plusieurs messages.
+            </p>
           </div>
         </div>
         {error && (

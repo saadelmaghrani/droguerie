@@ -4,8 +4,10 @@ import { isHexColor } from "./color";
 export const ANNOUNCEMENT_TEXT_MAX = 140;
 export const ANNOUNCEMENT_LINK_MAX = 300;
 export const ANNOUNCEMENT_MAX_COUNT = 10;
-/** Secondes entre deux messages ; 0 = défilement manuel (flèches seulement). */
-export const ANNOUNCEMENT_ROTATIONS = [0, 3, 5, 8, 12] as const;
+/** Délai entre deux messages (curseur de l'admin) : 2 à 15 secondes. Enregistré tel quel ; 0 = défilement automatique coupé. */
+export const ANNOUNCEMENT_MIN_SECONDS = 2;
+export const ANNOUNCEMENT_MAX_SECONDS = 15;
+export const ANNOUNCEMENT_DEFAULT_SECONDS = 5;
 
 export type AnnouncementInput = { id: string; text: string; linkUrl: string; isActive: boolean };
 
@@ -27,9 +29,11 @@ export function parseAnnouncementLink(raw: string): { ok: true; url: string | nu
   }
 }
 
+/** 0 (manuel) ou un nombre entier de secondes entre 2 et 15 ; toute autre valeur → 5 s. */
 export function normalizeRotation(value: unknown): number {
   const n = Number(value);
-  return (ANNOUNCEMENT_ROTATIONS as readonly number[]).includes(n) ? n : 5;
+  if (n === 0) return 0;
+  return Number.isInteger(n) && n >= ANNOUNCEMENT_MIN_SECONDS && n <= ANNOUNCEMENT_MAX_SECONDS ? n : ANNOUNCEMENT_DEFAULT_SECONDS;
 }
 
 export type AnnouncementValidation =

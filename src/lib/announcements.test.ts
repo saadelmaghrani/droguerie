@@ -28,9 +28,14 @@ describe("validateAnnouncements", () => {
 });
 
 describe("normalizeRotation", () => {
-  it("valeurs autorisées seulement", () => {
+  it("0 ou 2 à 15 secondes (entier), sinon 5", () => {
     expect(normalizeRotation("8")).toBe(8);
+    expect(normalizeRotation(2)).toBe(2);
+    expect(normalizeRotation(15)).toBe(15);
     expect(normalizeRotation(0)).toBe(0);
+    expect(normalizeRotation(1)).toBe(5);
+    expect(normalizeRotation(16)).toBe(5);
+    expect(normalizeRotation(3.5)).toBe(5);
     expect(normalizeRotation(999)).toBe(5);
     expect(normalizeRotation("abc")).toBe(5);
   });
