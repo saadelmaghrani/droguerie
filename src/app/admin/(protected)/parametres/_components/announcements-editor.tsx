@@ -29,23 +29,23 @@ const rotationLabel = (s: number) => (s === 0 ? "Manuel (flèches seulement)" : 
 /** Couleur libre. Vide = couleur du site (le sélecteur montre alors la couleur du site, sans rien enregistrer). */
 function ColorField({ id, label, value, fallback, onChange }: { id: string; label: string; value: string; fallback: string; onChange: (v: string) => void }) {
   return (
-    <div className="grid gap-1.5">
+    <div className="grid min-w-0 gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <input
           type="color"
           aria-label={`${label} (sélecteur)`}
           value={isHexColor(value) ? value : fallback}
           onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-12 cursor-pointer rounded-md border bg-transparent p-0.5"
+          className="h-9 w-12 shrink-0 cursor-pointer rounded-md border bg-transparent p-0.5"
         />
-        <Input id={id} value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={7} placeholder="Couleur du site" className="w-36 font-mono" spellCheck={false} />
-        {value !== "" && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
-            Couleur du site
-          </Button>
-        )}
+        <Input id={id} value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={7} placeholder="Couleur du site" className="min-w-0 flex-1 font-mono" spellCheck={false} />
       </div>
+      {value !== "" && (
+        <button type="button" onClick={() => onChange("")} className="w-fit text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+          Utiliser la couleur du site
+        </button>
+      )}
     </div>
   );
 }
@@ -100,7 +100,7 @@ export function AnnouncementsEditor({
 
   return (
     <>
-      <SettingsDialogBody className="gap-4">
+      <SettingsDialogBody className="gap-4 px-4 sm:px-6">
         <div className="grid gap-1.5">
           <p className="text-sm font-medium">Aperçu</p>
           {previewItems.length && colorsOk ? (
@@ -116,8 +116,8 @@ export function AnnouncementsEditor({
 
         <ol className="grid gap-3" aria-label="Messages du bandeau">
           {items.map((item, index) => (
-            <li key={item.id} className="grid gap-2 rounded-lg border p-3" data-announcement-item>
-              <div className="flex items-center justify-between gap-2">
+            <li key={item.id} className="grid min-w-0 gap-2 rounded-lg border p-3" data-announcement-item>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-medium text-muted-foreground">Message {index + 1}</span>
                 <div className="flex items-center gap-1">
                   <label className="mr-2 flex items-center gap-2 text-xs text-muted-foreground">
@@ -167,10 +167,10 @@ export function AnnouncementsEditor({
           </Button>
         </div>
 
-        <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-4 border-t pt-4 sm:grid-cols-2">
           <ColorField id="ann-bg" label="Couleur du fond" value={bg} fallback={themeBgColor} onChange={setBg} />
           <ColorField id="ann-fg" label="Couleur du texte" value={fg} fallback={themeTextColor} onChange={setFg} />
-          <div className="grid gap-1.5 sm:col-span-2">
+          <div className="grid min-w-0 gap-1.5 sm:col-span-2">
             <Label htmlFor="ann-rotation">Défilement automatique</Label>
             <select
               id="ann-rotation"

@@ -19,6 +19,7 @@ export function SettingsRow({
   badge,
   icon,
   actionLabel,
+  wide = false,
   open: controlledOpen,
   onOpenChange,
   children,
@@ -31,6 +32,8 @@ export function SettingsRow({
   /** Icône (élément déjà rendu, ex. <Store /> : transmissible depuis un composant serveur) et libellé du bouton. */
   icon: React.ReactNode;
   actionLabel: string;
+  /** Fenêtre plus large (672 px au lieu de 512) pour les éditeurs à plusieurs colonnes. */
+  wide?: boolean;
   /** Ouverture contrôlée par le parent (formulaire) ; sinon gérée ici. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -67,7 +70,7 @@ export function SettingsRow({
       </div>
       <Dialog open={open} onOpenChange={setOpen}>
         {/* Centrée (composant Dialog), compacte, hauteur selon le contenu ; seul le corps défile si besoin. */}
-        <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 shadow-xl sm:max-w-lg">
+        <DialogContent className={cn("flex max-h-[90vh] w-full flex-col gap-0 overflow-hidden p-0 shadow-xl", wide ? "sm:max-w-2xl" : "sm:max-w-lg")}>
           <DialogHeader className="gap-1 border-b p-4 pr-12">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
@@ -81,7 +84,7 @@ export function SettingsRow({
 
 /** Corps de la fenêtre : défile seulement si le contenu dépasse la hauteur disponible. */
 export function SettingsDialogBody({ className, children }: { className?: string; children: React.ReactNode }) {
-  return <div className={cn("grid min-h-0 flex-1 content-start gap-5 overflow-y-auto p-4", className)}>{children}</div>;
+  return <div className={cn("grid min-h-0 flex-1 content-start gap-5 overflow-x-hidden overflow-y-auto p-4", className)}>{children}</div>;
 }
 
 /** Pied de la fenêtre (Annuler / Enregistrer alignés à droite), toujours visible. */

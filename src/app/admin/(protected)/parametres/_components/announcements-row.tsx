@@ -23,6 +23,7 @@ export async function AnnouncementsRow() {
       summary={rows.length === 0 ? "Aucun message" : `${active} message${active > 1 ? "s" : ""} affiché${active > 1 ? "s" : ""} sur ${rows.length}`}
       icon={<Megaphone aria-hidden />}
       actionLabel="Gérer le bandeau"
+      wide
       badge={active === 0 ? <Badge variant="outline">Masqué</Badge> : null}
     >
       <AnnouncementsEditor
