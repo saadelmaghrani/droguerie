@@ -14,8 +14,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import {
-  ANNOUNCEMENT_DEFAULT_BG,
-  ANNOUNCEMENT_DEFAULT_TEXT,
   ANNOUNCEMENT_LINK_MAX,
   ANNOUNCEMENT_MAX_COUNT,
   ANNOUNCEMENT_ROTATIONS,
@@ -28,7 +26,8 @@ import { SettingsDialogBody, SettingsDialogFooter } from "./settings-row";
 
 const rotationLabel = (s: number) => (s === 0 ? "Manuel (flèches seulement)" : `Toutes les ${s} secondes`);
 
-function ColorField({ id, label, value, onChange }: { id: string; label: string; value: string; onChange: (v: string) => void }) {
+/** Couleur libre. Vide = couleur du site (le sélecteur montre alors la couleur du site, sans rien enregistrer). */
+function ColorField({ id, label, value, fallback, onChange }: { id: string; label: string; value: string; fallback: string; onChange: (v: string) => void }) {
   return (
     <div className="grid gap-1.5">
       <Label htmlFor={id}>{label}</Label>
@@ -36,11 +35,16 @@ function ColorField({ id, label, value, onChange }: { id: string; label: string;
         <input
           type="color"
           aria-label={`${label} (sélecteur)`}
-          value={isHexColor(value) ? value : "#000000"}
+          value={isHexColor(value) ? value : fallback}
           onChange={(e) => onChange(e.target.value)}
           className="h-9 w-12 cursor-pointer rounded-md border bg-transparent p-0.5"
         />
-        <Input id={id} value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={7} className="w-28 font-mono" spellCheck={false} />
+        <Input id={id} value={value} onChange={(e) => onChange(e.target.value.trim())} maxLength={7} placeholder="Couleur du site" className="w-36 font-mono" spellCheck={false} />
+        {value !== "" && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>
+            Couleur du site
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -51,11 +55,16 @@ export function AnnouncementsEditor({
   initialBgColor,
   initialTextColor,
   initialRotation,
+  themeBgColor,
+  themeTextColor,
 }: {
   initialItems: AnnouncementInput[];
   initialBgColor: string;
   initialTextColor: string;
   initialRotation: number;
+  /** Couleurs du site, utilisées quand aucune couleur n'est choisie (aperçu et sélecteurs). */
+  themeBgColor: string;
+  themeTextColor: string;
 }) {
   const [items, setItems] = useState(initialItems);
   const [bg, setBg] = useState(initialBgColor);
@@ -87,7 +96,7 @@ export function AnnouncementsEditor({
     });
 
   const previewItems = items.filter((i) => i.isActive && i.text.trim()).map((i) => ({ id: i.id, text: i.text.trim(), linkUrl: null }));
-  const colorsOk = isHexColor(bg) && isHexColor(fg);
+  const colorsOk = (bg === "" || isHexColor(bg)) && (fg === "" || isHexColor(fg));
 
   return (
     <>
@@ -96,7 +105,7 @@ export function AnnouncementsEditor({
           <p className="text-sm font-medium">Aperçu</p>
           {previewItems.length && colorsOk ? (
             <div className="overflow-hidden rounded-lg border">
-              <AnnouncementBar items={previewItems} bgColor={bg} textColor={fg} rotationSeconds={0} preview />
+              <AnnouncementBar items={previewItems} bgColor={bg || themeBgColor} textColor={fg || themeTextColor} rotationSeconds={0} preview />
             </div>
           ) : (
             <p className="rounded-lg border border-dashed px-3 py-4 text-center text-sm text-muted-foreground">
@@ -159,8 +168,8 @@ export function AnnouncementsEditor({
         </div>
 
         <div className="grid gap-4 border-t pt-4 sm:grid-cols-2">
-          <ColorField id="ann-bg" label="Couleur du fond" value={bg} onChange={setBg} />
-          <ColorField id="ann-fg" label="Couleur du texte" value={fg} onChange={setFg} />
+          <ColorField id="ann-bg" label="Couleur du fond" value={bg} fallback={themeBgColor} onChange={setBg} />
+          <ColorField id="ann-fg" label="Couleur du texte" value={fg} fallback={themeTextColor} onChange={setFg} />
           <div className="grid gap-1.5 sm:col-span-2">
             <Label htmlFor="ann-rotation">Défilement automatique</Label>
             <select
@@ -176,19 +185,6 @@ export function AnnouncementsEditor({
               ))}
             </select>
             <p className="text-xs text-muted-foreground">Les flèches du bandeau restent toujours disponibles quand il y a plusieurs messages.</p>
-          </div>
-          <div className="sm:col-span-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setBg(ANNOUNCEMENT_DEFAULT_BG);
-                setFg(ANNOUNCEMENT_DEFAULT_TEXT);
-              }}
-            >
-              Remettre rouge et blanc
-            </Button>
           </div>
         </div>
         {error && (

@@ -4,8 +4,6 @@ import { isHexColor } from "./color";
 export const ANNOUNCEMENT_TEXT_MAX = 140;
 export const ANNOUNCEMENT_LINK_MAX = 300;
 export const ANNOUNCEMENT_MAX_COUNT = 10;
-export const ANNOUNCEMENT_DEFAULT_BG = "#dc2626";
-export const ANNOUNCEMENT_DEFAULT_TEXT = "#ffffff";
 /** Secondes entre deux messages ; 0 = défilement manuel (flèches seulement). */
 export const ANNOUNCEMENT_ROTATIONS = [0, 3, 5, 8, 12] as const;
 
@@ -54,6 +52,9 @@ export function validateAnnouncements(list: readonly AnnouncementInput[]): Annou
   return { ok: true, items };
 }
 
-export function validateAnnouncementColors(bg: string, fg: string): { ok: true } | { ok: false; message: string } {
-  return isHexColor(bg) && isHexColor(fg) ? { ok: true } : { ok: false, message: "Couleur invalide (format #RRGGBB)." };
+/** Couleur du bandeau : vide → null (= couleur du site) ; sinon #RRGGBB (mis en minuscules). */
+export function parseAnnouncementColor(raw: unknown): { ok: true; color: string | null } | { ok: false; message: string } {
+  const value = String(raw ?? "").trim();
+  if (!value) return { ok: true, color: null };
+  return isHexColor(value) ? { ok: true, color: value.toLowerCase() } : { ok: false, message: "Couleur invalide (format #RRGGBB, ou vide pour la couleur du site)." };
 }

@@ -106,8 +106,9 @@ export async function getPublicSettings(): Promise<PublicSettings> {
 
 export type PublicAnnouncements = {
   items: { id: string; text: string; linkUrl: string | null }[];
-  bgColor: string;
-  textColor: string;
+  /** #RRGGBB choisi dans l'admin, ou null = couleur du site (le bandeau reprend alors --brand). */
+  bgColor: string | null;
+  textColor: string | null;
   /** Secondes entre deux messages ; 0 = manuel. */
   rotationSeconds: number;
 };
@@ -122,8 +123,8 @@ export async function getPublicAnnouncements(): Promise<PublicAnnouncements> {
   ]);
   return {
     items,
-    bgColor: row?.announcementBgColor ?? "#dc2626",
-    textColor: row?.announcementTextColor ?? "#ffffff",
+    bgColor: row?.announcementBgColor ?? null,
+    textColor: row?.announcementTextColor ?? null,
     rotationSeconds: row?.announcementRotationSeconds ?? 5,
   };
 }

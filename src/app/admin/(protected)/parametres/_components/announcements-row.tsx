@@ -3,15 +3,17 @@
 import { Megaphone } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { prisma } from "@/lib/prisma";
-import { ANNOUNCEMENT_DEFAULT_BG, ANNOUNCEMENT_DEFAULT_TEXT, normalizeRotation } from "@/lib/announcements";
+import { normalizeRotation } from "@/lib/announcements";
+import { DEFAULT_PRIMARY_COLOR, readableTextColor } from "@/lib/color";
 import { AnnouncementsEditor } from "./announcements-editor";
 import { SettingsRow } from "./settings-row";
 
 export async function AnnouncementsRow() {
   const [settings, rows] = await Promise.all([
-    prisma.storeSettings.findUnique({ where: { id: 1 }, select: { announcementBgColor: true, announcementTextColor: true, announcementRotationSeconds: true } }),
+    prisma.storeSettings.findUnique({ where: { id: 1 }, select: { primaryColor: true, announcementBgColor: true, announcementTextColor: true, announcementRotationSeconds: true } }),
     prisma.announcement.findMany({ orderBy: [{ position: "asc" }, { createdAt: "asc" }], select: { id: true, text: true, linkUrl: true, isActive: true } }),
   ]);
+  const theme = settings?.primaryColor ?? DEFAULT_PRIMARY_COLOR;
   const active = rows.filter((r) => r.isActive).length;
   return (
     <SettingsRow
@@ -25,8 +27,10 @@ export async function AnnouncementsRow() {
     >
       <AnnouncementsEditor
         initialItems={rows.map((r) => ({ id: r.id, text: r.text, linkUrl: r.linkUrl ?? "", isActive: r.isActive }))}
-        initialBgColor={settings?.announcementBgColor ?? ANNOUNCEMENT_DEFAULT_BG}
-        initialTextColor={settings?.announcementTextColor ?? ANNOUNCEMENT_DEFAULT_TEXT}
+        initialBgColor={settings?.announcementBgColor ?? ""}
+        initialTextColor={settings?.announcementTextColor ?? ""}
+        themeBgColor={theme}
+        themeTextColor={readableTextColor(theme)}
         initialRotation={normalizeRotation(settings?.announcementRotationSeconds)}
       />
     </SettingsRow>

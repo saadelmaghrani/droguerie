@@ -4,13 +4,14 @@
 // en UNE transaction : liste complète (ordre, actif, suppressions) + couleurs + rotation.
 import { refresh } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { normalizeRotation, validateAnnouncementColors, validateAnnouncements, type AnnouncementInput } from "@/lib/announcements";
+import { normalizeRotation, parseAnnouncementColor, validateAnnouncements, type AnnouncementInput } from "@/lib/announcements";
 import { requireAdmin } from "@/server/auth/dal";
 import { invalidateCatalogue } from "@/server/catalogue/cache";
 import { getStoreSettings } from "@/server/settings/service";
 
 export type AnnouncementsPayload = {
   items: AnnouncementInput[];
+  /** #RRGGBB, ou "" = couleur du site. */
   bgColor: string;
   textColor: string;
   rotationSeconds: number;
@@ -28,8 +29,10 @@ export async function saveAnnouncementsAction(payload: AnnouncementsPayload): Pr
   }));
   const valid = validateAnnouncements(items);
   if (!valid.ok) return valid;
-  const colors = validateAnnouncementColors(String(payload.bgColor), String(payload.textColor));
-  if (!colors.ok) return colors;
+  const bg = parseAnnouncementColor(payload.bgColor);
+  if (!bg.ok) return bg;
+  const fg = parseAnnouncementColor(payload.textColor);
+  if (!fg.ok) return fg;
 
   await getStoreSettings(); // garantit l'existence de la ligne de paramètres
   await prisma.$transaction(async (tx) => {
@@ -44,8 +47,8 @@ export async function saveAnnouncementsAction(payload: AnnouncementsPayload): Pr
     await tx.storeSettings.update({
       where: { id: 1 },
       data: {
-        announcementBgColor: String(payload.bgColor).toLowerCase(),
-        announcementTextColor: String(payload.textColor).toLowerCase(),
+        announcementBgColor: bg.color,
+        announcementTextColor: fg.color,
         announcementRotationSeconds: normalizeRotation(payload.rotationSeconds),
       },
     });

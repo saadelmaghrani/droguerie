@@ -179,9 +179,10 @@ model StoreSettings {
 
   // Bandeau d'annonce (haut du site, table announcements) : couleurs communes à tous les messages et
   // défilement automatique (secondes entre deux messages ; 0 = manuel, flèches seulement).
-  announcementBgColor         String @default("#dc2626") @map("announcement_bg_color") // #RRGGBB
-  announcementTextColor       String @default("#ffffff") @map("announcement_text_color") // #RRGGBB
-  announcementRotationSeconds Int    @default(5) @map("announcement_rotation_seconds")
+  // Couleurs : #RRGGBB choisi dans l'admin ; null = couleur du site (primaryColor et son texte lisible).
+  announcementBgColor         String? @map("announcement_bg_color")
+  announcementTextColor       String? @map("announcement_text_color")
+  announcementRotationSeconds Int     @default(5) @map("announcement_rotation_seconds")
 
   updatedAt DateTime @updatedAt @map("updated_at")
 

@@ -45,7 +45,8 @@ export function AnnouncementBar({ items, bgColor, textColor, rotationSeconds, pr
       aria-roledescription="carrousel"
       aria-label="Annonces"
       data-announcement-bar={preview ? "preview" : ""}
-      style={{ backgroundColor: bgColor, color: textColor }}
+      // Pas de couleur choisie : celles du site (variables posées par le layout du site public).
+      style={{ backgroundColor: bgColor ?? "var(--brand)", color: textColor ?? "var(--brand-foreground)" }}
       className="relative z-50"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

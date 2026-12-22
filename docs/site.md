@@ -108,7 +108,7 @@ inactif. Colonnes `meta_pixel_enabled` (interrupteur) et `meta_pixels` (JSON `[{
 
 Bande en haut du site (au-dessus de l'en-tête), gérée dans **Paramètres › Bandeau d'annonce** : messages (texte ≤ 140 caractères,
 lien facultatif — adresse du site `/…` ou `https://…` seulement), actif / inactif, ordre (↑ ↓), couleur du fond et du texte
-(rouge / blanc par défaut), défilement automatique (manuel, 3, 5, 8 ou 12 s). Flèches < > dès qu'il y a 2 messages ; pause au
+(libres ; si vide : couleur du site — aucune couleur imposée), défilement automatique (manuel, 3, 5, 8 ou 12 s). Flèches < > dès qu'il y a 2 messages ; pause au
 survol ; pas d'animation si le visiteur a demandé « réduire les animations ». Aucun message actif → bandeau absent.
 
 - Données : table `announcements` + 3 colonnes de `store_settings` (migration additive, valeurs par défaut).

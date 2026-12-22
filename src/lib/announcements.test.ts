@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeRotation, parseAnnouncementLink, validateAnnouncements } from "./announcements";
+import { normalizeRotation, parseAnnouncementColor, parseAnnouncementLink, validateAnnouncements } from "./announcements";
 
 describe("parseAnnouncementLink", () => {
   it("accepte vide, adresse du site et https", () => {
@@ -33,5 +33,14 @@ describe("normalizeRotation", () => {
     expect(normalizeRotation(0)).toBe(0);
     expect(normalizeRotation(999)).toBe(5);
     expect(normalizeRotation("abc")).toBe(5);
+  });
+});
+
+describe("parseAnnouncementColor", () => {
+  it("vide → couleur du site (null), #RRGGBB → minuscules, le reste refusé", () => {
+    expect(parseAnnouncementColor("  ")).toEqual({ ok: true, color: null });
+    expect(parseAnnouncementColor(undefined)).toEqual({ ok: true, color: null });
+    expect(parseAnnouncementColor("#AABBCC")).toEqual({ ok: true, color: "#aabbcc" });
+    for (const bad of ["red", "#fff", "#12345g", "rgb(0,0,0)"]) expect(parseAnnouncementColor(bad).ok, bad).toBe(false);
   });
 });
