@@ -5,6 +5,7 @@ import { isDemoClientStage } from "@/lib/demo-stage";
 import { requireAdmin } from "@/server/auth/dal";
 import { getStoreSettings, toFormValues } from "@/server/settings/service";
 import { PageHeader } from "../_components/page-header";
+import { Settings as SettingsIcon } from "lucide-react";
 import { AnnouncementsRow } from "./_components/announcements-row";
 import { AiSettingsRow } from "./_components/ai-settings-card";
 import { SettingsForm } from "./_components/settings-form";
@@ -38,7 +39,7 @@ function SettingsSkeleton() {
 export default function SettingsPage() {
   return (
     <>
-      <PageHeader title="Paramètres" description="Informations du magasin et apparence du site." />
+      <PageHeader icon={SettingsIcon} title="Paramètres" description="Informations du magasin et apparence du site." />
       <Suspense fallback={<SettingsSkeleton />}>
         <SettingsContent />
       </Suspense>

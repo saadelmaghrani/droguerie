@@ -9,6 +9,7 @@ import { statusFromUrl, STATUS_INFO } from "@/lib/product-status";
 import { requireAdmin } from "@/server/auth/dal";
 import { listCategoryOptions, listProducts } from "@/server/products/service";
 import { PageHeader } from "../_components/page-header";
+import { Package as PackageIcon } from "lucide-react";
 import { ProductFilters } from "./_components/product-filters";
 import { ProductsTable } from "./_components/products-table";
 import { isDemoClientStage } from "@/lib/demo-stage";
@@ -144,6 +145,7 @@ export default function ProductsPage({ searchParams }: { searchParams: SearchPar
   return (
     <>
       <PageHeader
+        icon={PackageIcon}
         title="Produits"
         description="Recherchez, créez et publiez les produits du catalogue."
         actions={

@@ -29,13 +29,13 @@ function UserMenu() {
 export default function ProtectedAdminLayout({ children }: { children: React.ReactNode }) {
   const demo = isDemoClientStage(); // mode présentation client : menu réduit
   return (
-    <div className="min-h-screen bg-muted/40 lg:grid lg:grid-cols-[16rem_1fr]">
+    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[16.5rem_1fr]">
       {/* Menu latéral : ordinateur uniquement */}
       <aside className="sticky top-0 hidden h-screen flex-col border-r border-sidebar-border bg-sidebar lg:flex">
-        <div className="border-b border-sidebar-border px-4 py-4">
+        <div className="px-5 pt-5 pb-4">
           <AdminBrand />
         </div>
-        <div className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="flex-1 overflow-y-auto px-3 pb-4">
           {/* usePathname() lit l'URL : frontière Suspense obligatoire (pages à adresse variable). */}
           <Suspense fallback={<AdminNavLinks pathname="" demo={demo} />}>
             <AdminNav demo={demo} />
@@ -48,12 +48,12 @@ export default function ProtectedAdminLayout({ children }: { children: React.Rea
 
       <div className="flex min-w-0 flex-col">
         {/* Barre supérieure : mobile et tablette uniquement */}
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b bg-background/90 px-2 backdrop-blur supports-backdrop-filter:bg-background/70 lg:hidden">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-border bg-card/95 px-2 backdrop-blur supports-backdrop-filter:bg-card/80 lg:hidden">
           <MobileNav brand={<AdminBrand />} footer={<UserMenu />} demo={demo} />
           <AdminBrand />
         </header>
 
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           <div className="mx-auto w-full max-w-6xl">{children}</div>
         </main>
       </div>

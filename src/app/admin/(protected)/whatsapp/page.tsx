@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/server/auth/dal";
 import { listWhatsappNumbers } from "@/server/whatsapp/service";
 import { PageHeader } from "../_components/page-header";
+import { MessageCircle as MessageCircleIcon } from "lucide-react";
 import { WhatsappManager } from "./_components/whatsapp-manager";
 
 export const metadata: Metadata = { title: "WhatsApp" };
@@ -28,7 +29,7 @@ function WhatsappSkeleton() {
 export default function WhatsappPage() {
   return (
     <>
-      <PageHeader title="WhatsApp" description="Numéros vers lesquels les clients sont redirigés depuis les produits." />
+      <PageHeader icon={MessageCircleIcon} title="WhatsApp" description="Numéros vers lesquels les clients sont redirigés depuis les produits." />
       <Suspense fallback={<WhatsappSkeleton />}>
         <WhatsappContent />
       </Suspense>

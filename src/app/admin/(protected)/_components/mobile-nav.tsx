@@ -29,12 +29,12 @@ export function MobileNav({ brand, footer, demo = false }: { brand: React.ReactN
         </Button>
       </SheetTrigger>
       <SheetContent side="left" className="flex w-72 flex-col gap-0 bg-sidebar p-0">
-        <SheetHeader className="border-b border-sidebar-border px-4 py-4">
+        <SheetHeader className="px-5 pt-5 pb-4">
           <SheetTitle className="sr-only">Menu d&apos;administration</SheetTitle>
           <SheetDescription className="sr-only">Navigation entre les sections de l&apos;administration.</SheetDescription>
           {brand}
         </SheetHeader>
-        <div className="flex-1 overflow-y-auto px-3 py-4">
+        <div className="flex-1 overflow-y-auto px-3 pb-4">
           <Suspense fallback={<AdminNavLinks pathname="" demo={demo} />}>
             <AdminNav onNavigate={() => setOpen(false)} demo={demo} />
           </Suspense>

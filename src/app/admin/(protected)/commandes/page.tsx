@@ -13,6 +13,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/server/auth/dal";
 import { countOrdersByStatus, listOrders } from "@/server/orders/service";
 import { PageHeader } from "../_components/page-header";
+import { ShoppingBag as ShoppingBagIcon } from "lucide-react";
 import { OrderActions } from "./_components/order-actions";
 
 export const metadata: Metadata = { title: "Commandes" };
@@ -143,7 +144,7 @@ async function OrdersContent() {
 export default function OrdersPage() {
   return (
     <>
-      <PageHeader title="Commandes" description="Demandes envoyées avec le bouton « Acheter » (commande directe), les plus récentes en premier." />
+      <PageHeader icon={ShoppingBagIcon} title="Commandes" description="Demandes envoyées avec le bouton « Acheter » (commande directe), les plus récentes en premier." />
       <Suspense fallback={<Skeleton className="h-64 rounded-xl" />}>
         <OrdersContent />
       </Suspense>

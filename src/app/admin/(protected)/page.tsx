@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { getWeekSummary } from "@/server/analytics/stats";
 import { requireAdmin } from "@/server/auth/dal";
 import { PageHeader } from "./_components/page-header";
+import { LayoutDashboard as LayoutDashboardIcon } from "lucide-react";
 
 export const metadata: Metadata = { title: "Tableau de bord" };
 
@@ -127,7 +128,7 @@ function DashboardSkeleton() {
 export default function DashboardPage() {
   return (
     <>
-      <PageHeader title="Tableau de bord" />
+      <PageHeader icon={LayoutDashboardIcon} title="Tableau de bord" />
       <Suspense fallback={<DashboardSkeleton />}>
         <DashboardContent />
       </Suspense>

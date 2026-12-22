@@ -6,6 +6,7 @@ import { isAiConfigured, isAiFeatureEnabled } from "@/server/ai/client";
 import { listCustomIcons } from "@/server/categories/custom-icons";
 import { listCategories, listWhatsappOptions } from "@/server/categories/service";
 import { PageHeader } from "../_components/page-header";
+import { Tags as TagsIcon } from "lucide-react";
 import { CategoriesManager } from "./_components/categories-manager";
 
 export const metadata: Metadata = { title: "Catégories" };
@@ -44,6 +45,7 @@ export default function CategoriesPage() {
   return (
     <>
       <PageHeader
+        icon={TagsIcon}
         title="Catégories"
         description="Organisez le catalogue et choisissez le numéro WhatsApp de chaque catégorie."
       />

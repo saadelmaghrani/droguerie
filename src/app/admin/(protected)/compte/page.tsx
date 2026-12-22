@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireAdmin } from "@/server/auth/dal";
 import { PageHeader } from "../_components/page-header";
+import { UserCog as UserCogIcon } from "lucide-react";
 import { EmailForm, NameForm, PasswordForm } from "./_components/account-forms";
 
 export const metadata: Metadata = { title: "Mon compte" };
@@ -31,7 +32,7 @@ function AccountSkeleton() {
 export default function AccountPage() {
   return (
     <>
-      <PageHeader title="Mon compte" description="Nom affiché, mot de passe et email de connexion." />
+      <PageHeader icon={UserCogIcon} title="Mon compte" description="Nom affiché, mot de passe et email de connexion." />
       <Suspense fallback={<AccountSkeleton />}>
         <AccountContent />
       </Suspense>

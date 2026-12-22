@@ -17,5 +17,5 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function AdminRootLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-full flex-1 bg-slate-50 text-slate-900">{children}</div>;
+  return <div className="min-h-full flex-1 bg-background text-foreground">{children}</div>;
 }

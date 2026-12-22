@@ -13,6 +13,7 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/server/auth/dal";
 import { getStatsReport, periodFromUrl, PERIODS, type PeriodKey, type StatsReport } from "@/server/analytics/stats";
 import { PageHeader } from "../_components/page-header";
+import { ChartColumn as ChartColumnIcon } from "lucide-react";
 import { DonutCardBody } from "./_components/donut-card";
 import { KpiCard } from "./_components/kpi-card";
 import { RankedBars } from "./_components/ranked-bars";
@@ -211,7 +212,7 @@ function StatsSkeleton() {
 export default function StatisticsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <>
-      <PageHeader title="Statistiques" description="Visites, consultations et clics WhatsApp." />
+      <PageHeader icon={ChartColumnIcon} title="Statistiques" description="Visites, consultations et clics WhatsApp." />
       <Suspense fallback={<StatsSkeleton />}>
         <StatsContent searchParams={searchParams} />
       </Suspense>

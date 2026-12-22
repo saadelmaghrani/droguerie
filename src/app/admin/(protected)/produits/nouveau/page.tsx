@@ -6,6 +6,7 @@ import { aiWebSearchEnabled, isAiConfigured, isAiFeatureEnabled } from "@/server
 import { requireAdmin } from "@/server/auth/dal";
 import { listCategoryOptions } from "@/server/products/service";
 import { PageHeader } from "../../_components/page-header";
+import { Package as PackageIcon } from "lucide-react";
 import { NewProductForm } from "../_components/new-product-form";
 
 export const metadata: Metadata = { title: "Nouveau produit" };
@@ -20,7 +21,7 @@ async function NewProductContent() {
 export default function NewProductPage() {
   return (
     <>
-      <PageHeader title="Nouveau produit" description="Publié dès sa création (photo principale obligatoire). « Brouillon » pour le préparer sans le montrer." />
+      <PageHeader icon={PackageIcon} title="Nouveau produit" description="Publié dès sa création (photo principale obligatoire). « Brouillon » pour le préparer sans le montrer." />
       <Suspense fallback={<Skeleton className="h-[32rem] rounded-xl" />}>
         <NewProductContent />
       </Suspense>

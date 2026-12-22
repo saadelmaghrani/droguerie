@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { adminNavItems, isNavItemActive } from "./nav-items";
 
 const linkClass =
-  "group flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors " +
+  "group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
@@ -22,7 +22,7 @@ export function AdminNav({ onNavigate, demo = false }: { onNavigate?: () => void
 /** Liens du menu. `onNavigate` sert au menu mobile (fermer le panneau après un clic) ; `demo` : mode présentation client. */
 export function AdminNavLinks({ pathname, onNavigate, demo = false }: { pathname: string; onNavigate?: () => void; demo?: boolean }) {
   return (
-    <nav aria-label="Administration" className="flex flex-col gap-1">
+    <nav aria-label="Administration" className="flex flex-col gap-0.5">
       {adminNavItems(demo).map(({ href, label, icon: Icon }) => {
         const active = isNavItemActive(href, pathname);
         return (
@@ -35,13 +35,13 @@ export function AdminNavLinks({ pathname, onNavigate, demo = false }: { pathname
               linkClass,
               active
                 ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                : "text-slate-600 hover:bg-muted hover:text-sidebar-foreground",
             )}
           >
             <Icon
               className={cn(
                 "size-4 shrink-0",
-                active ? "text-sidebar-foreground" : "text-muted-foreground group-hover:text-sidebar-foreground",
+                active ? "text-primary" : "text-slate-400 group-hover:text-slate-600",
               )}
               aria-hidden
             />
@@ -57,9 +57,9 @@ export function AdminNavLinks({ pathname, onNavigate, demo = false }: { pathname
         target="_blank"
         rel="noopener"
         onClick={onNavigate}
-        className={cn(linkClass, "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground")}
+        className={cn(linkClass, "text-slate-600 hover:bg-muted hover:text-sidebar-foreground")}
       >
-        <ExternalLink className="size-4 shrink-0" aria-hidden />
+        <ExternalLink className="size-4 shrink-0 text-slate-400 group-hover:text-slate-600" aria-hidden />
         Voir le site
         <span className="sr-only">(nouvel onglet)</span>
       </a>
